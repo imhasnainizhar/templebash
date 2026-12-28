@@ -304,48 +304,6 @@ piece("circuit-board-small", "Circuit board", "neutral", "small", "line-drawing"
       ["line-drawing"], bg="any")(circuit_small)
 
 
-def mountains_neutral(W, H):
-    rng = rngs(80)
-    L = Layer(W, H)
-    s = W / 72.0
-    sky_gradient(L, 0, int(H * .5), 'f', '.', p0=15, p1=6)
-    L.over(sun_disc(W, H, int(W * .8), int(H * .2) * 2, 4, "t", ramp=" .:-=+*#"))
-    for (x, y, a) in [(.12, .1, CLOUD_M), (.5, .06, CLOUD_S), (.62, .2, CLOUD_S)]:
-        L.sprite(int(x * W), int(y * H), a, "d")
-    base = int(H * .8)
-    main = [(-6, base), (W * .1, H * .5), (W * .22, H * .36), (W * .3, H * .22), (W * .35, H * .12), (W * .4, H * .2), (W * .46, H * .3), (W * .58, H * .26), (W * .64, H * .4), (W * .7, H * .52), (W * .8, H * .6), (W + 6, H * .66)]
-    far = [(-6, H * .6), (W * .5, H * .5), (W * .66, H * .4), (W * .86, H * .56), (W + 5, H * .5)]
-    mountains(L, far, base, edge="f", fill="f", fade=H * .18, gap=4)
-    f = mountains(L, main, base, edge="t", fill="d", fade=H * .42, gap=2, strata=0, light="right", lit_dots=True)
-    # snow caps: the top rows of each high peak
-    for (px, py) in main:
-        if py < H * .4:
-            for dy in range(0, 3):
-                for dx in range(-(3 + dy * 2), 4 + dy * 2):
-                    x, y = int(px) + dx, int(py) + 1 + dy
-                    if 0 <= x < W and y <= f(x + .5) + 3 and y > f(x + .5) + .2 and rng.random() < .7:
-                        L.put(x, y, "^" if (x + y) % 3 else ":", "t")
-    # lake with a reflection of the peaks, pines
-    for y in range(base + 1, H):
-        k = (y - base) / (H - base)
-        for x in range(W):
-            if rng.random() < .22 - .08 * k:
-                L.put(x, y, "~" if rng.random() < .6 else "-", "d" if k > .3 else "f")
-    for x in range(int(W * .3), int(W * .46)):
-        for y in range(base + 1, min(H, base + 4)):
-            if (x + y) % 3 == 0:
-                L.put(x, y, "|" if y % 2 else "'", "t")
-    for (x, b, h) in [(.04, .82, 9), (.1, .86, 7), (.16, .82, 6), (.9, .84, 8), (.95, .88, 6)]:
-        pine(L, int(x * W), int(b * H), max(3, int(h * H / 22)), "d", fill=":", trunk=1)
-    for (x, y, i) in [(.5, .4, 1), (.56, .36, 0), (.2, .3, 3)]:
-        pass
-    return L
-
-
-piece("mountains", "Mountains", "neutral", "large", "line-drawing",
-      ["line-drawing", "ascii-shading"], fallback="forest-pine", bg="any")(mountains_neutral)
-
-
 FONT5 = {
     "T": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
     "E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],

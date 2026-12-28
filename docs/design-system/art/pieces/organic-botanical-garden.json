@@ -8,7 +8,7 @@
  "bg": "light",
  "columns": 104,
  "rows": 30,
- "fallback": "organic-trees",
+ "fallback": "organic-leaf",
  "note": "",
  "lines": [
   ".           .           .           .           .           .           .           .           .       ",

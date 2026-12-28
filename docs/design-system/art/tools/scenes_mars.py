@@ -43,43 +43,47 @@ def moon_small(W, H, cx, cy, r, role="t", seed=2, ramp=" .:-=+*#", noise=.12):
 
 
 def mars_dunes(W, H):
+    """four ranks of dunes under a hazy sky and two moons; crests are drawn, the lee sides shaded"""
     rng = rngs(4)
     L = Layer(W, H)
-    s = W / 104.0
-    VH = 2 * H
-    stars(L, rng, int(30 * s * s), 0, int(H * .45), roles="d", chars="....'`+")
-    sky_gradient(L, int(H * .15), int(H * .52), 'a', '.', p0=16, p1=4)
-    L.over(moon_small(W, H, int(W * .22), int(H * .26) * 2, max(5, int(H * .2)), "t", 2))
-    L.over(moon_small(W, H, int(W * .7), int(H * .15) * 2, max(3, int(H * .1)), "d", 5))
-    F = Field(W, H)
-    def dune(base, amp, lam, ph, curve=1.0):
-        def fn(u):
-            t = (u / lam + ph) % 1.0
-            rise = np.where(t < .72, np.sin(np.clip(t / .72, 0, 1) * np.pi / 2) ** curve, np.cos(np.clip((t - .72) / .28, 0, 1) * np.pi / 2) ** 1.4)
-            return VH * base - amp * rise
-        return fn
-    layers = [(dune(.56, 7, 46 * s, .1), "f", .45), (dune(.66, 10, 38 * s, .5), "d", .6), (dune(.8, 15, 52 * s, .25), "a", .75), (dune(.97, 20, 70 * s, .7), "t", .85)]
-    for fn, role, k in layers:
-        yy = fn(F.U)
-        sl = np.gradient(yy, axis=1) * SX
-        shade = np.clip(.04 + (sl > .02) * .9, 0, 1)   # lee side (falling to the right) is in shadow
-        ripple = .5 + .5 * np.sin((F.V - yy) * 1.1 + F.U * .2)
-        ink = np.clip(k * (.12 + .88 * shade) * (1 - .8 * np.clip((F.V - yy) / 12, 0, 1)) * (.7 + .3 * ripple), 0, 1)
-        F.paint(F.V >= yy, ink=ink, role=role)
-        us = np.linspace(0, W, W * 3)
-        F.paint(F.stroke(list(zip(us, fn(us))), .6), 1.0, role)
-    L.over(F.braille(dither=True))
-    # a lone rover track and rocks
-    for (x, y, w) in [(.1, .9, 5), (.82, .86, 4), (.55, .93, 3), (.35, .8, 3)]:
-        rock(L, int(x * W), int(y * H), w, "t" if y > .85 else "d")
-    L.text(int(W * .6), int(H * .75), "(_)", "d") if False else None
+    stars(L, rng, int(W * H * .012), 0, int(H * .4), roles="d", chars="....'`+")
+    sky_gradient(L, int(H * .2), int(H * .5), 'a', '.', p0=16, p1=4)
+    L.over(moon_small(W, H, int(W * .22), int(H * .22) * 2, max(5, int(H * .17)), "t", 2))
+    L.over(moon_small(W, H, int(W * .72), int(H * .14) * 2, max(3, int(H * .09)), "d", 5))
+    ranks = [(.54, 1.3, 46, 0.3, "f"), (.64, 2.0, 38, 1.7, "d"), (.78, 2.6, 50, 0.9, "a"), (.93, 2.8, 64, 2.4, "t")]
+    for base, amp, lam, ph, role in ranks:
+        k = H / 22.0
+        lam = lam * W / 72.0
+
+        def crest(x, base=base, amp=amp * k, lam=lam, ph=ph):
+            t = 2 * np.pi * x / lam + ph
+            return H * base - amp * (.62 * np.sin(t) + .38 * np.sin(2 * t + ph))
+        for x in range(W):
+            yc = crest(x)
+            yi = int(np.floor(yc))
+            fr = yc - yi
+            sl = crest(x + 1.5) - crest(x - 1.5)
+            if abs(sl) > 1.7:
+                ch = "/" if sl < 0 else "\\"
+            else:
+                ch = "'" if fr < .34 else "-" if fr < .67 else "_"
+            L.put(x, yi, ch, role)
+            for y in range(yi + 1, H):
+                d = y - yi
+                if sl > .2:                         # lee side, in shadow
+                    ch = ":" if d <= 2 and (x + y) % 2 == 0 else ("." if d <= 4 and (x + 2 * y) % 3 == 0 else " ")
+                else:                               # windward side, lit
+                    ch = "." if d == 1 and x % 3 == 0 else " "
+                L.put(x, y, ch, role)
+    for (x, y, w) in [(.1, .96, 5), (.84, .94, 4), (.5, .82, 2)]:
+        rock(L, int(x * W), int(y * H), w, "t" if y > .9 else "d")
     return L
 
 
-piece("mars-dunes-two-moons", "Dunes and two moons", "mars", "full", "braille",
-      ["braille", "ascii-shading"], fallback="mars-dunes-two-moons-large", bg="dark")(mars_dunes)
-piece("mars-dunes-two-moons-large", "Dunes and two moons", "mars", "large", "braille",
-      ["braille", "ascii-shading"], fallback="mars-planet", bg="dark")(mars_dunes)
+piece("mars-dunes-two-moons", "Dunes and two moons", "mars", "full", "ascii-shading",
+      ["ascii-shading", "line-drawing"], fallback="mars-dunes-two-moons-large", bg="dark")(mars_dunes)
+piece("mars-dunes-two-moons-large", "Dunes and two moons", "mars", "large", "ascii-shading",
+      ["ascii-shading", "line-drawing"], fallback="mars-planet", bg="dark")(mars_dunes)
 
 
 def mars_rover(W, H):
@@ -124,25 +128,23 @@ piece("mars-rover", "Rover on the plain", "mars", "large", "line-drawing",
 
 
 def mars_planet(W, H):
+    """a whole planet, lit from the upper left, dark seas, a pale cap and one small moon"""
     L = Layer(W, H)
     rng = rngs(1)
     F = Field(W, H)
-    cx, cy, r = W * .42, H, H * .86
+    cx, cy, r = W * .4, H, H * .86
     d = np.sqrt((F.U - cx) ** 2 + (F.V - cy) ** 2)
     nx = (F.U - cx) / r; ny = (F.V - cy) / r
     nz = np.sqrt(np.clip(1 - nx ** 2 - ny ** 2, 0, 1))
-    lit = np.clip(.12 + 1.05 * (nx * -.45 + ny * -.3 + nz * .85), 0, 1)
-    bands = .75 + .25 * np.sin(ny * 9 + 1.5 * fbm(F.U * .12, F.V * .12, 9, 3))
-    cap = smooth(.82, .9, -ny)
-    ink = np.clip(lit * bands + .4 * cap * lit, 0, 1)
-    for (mx, my, mr) in [(.2, .2, .22), (-.35, .0, .16), (.1, -.35, .12), (-.1, .45, .18)]:
-        dd = np.sqrt((nx - mx) ** 2 + (ny - my) ** 2)
-        ink = ink * (1 - .4 * smooth(mr, mr * .55, dd))
+    lit = np.clip(.1 + 1.0 * (nx * -.5 + ny * -.4 + nz * .8), 0, 1)
+    sea = smooth(.45, .62, fbm(F.U * .09 + 3, F.V * .09, 5, 3))
+    ink = np.clip(lit * (1 - .55 * sea), 0, 1)
     F.paint(d <= r, ink=ink, role="a")
-    F.paint((d <= r) & (cap > .5), ink=ink, role="t")
-    L.over(F.ascii(ramp=" .:-=+*#%", gain=1.15))
-    L.over(moon_small(W, H, int(W * .84), int(H * .5) * 2 * .5 + 4, 2.5, "t", 4, noise=.18))
-    stars(L, rng, 14, 0, H, 0, W, roles="dd", chars="..'`+")
+    cap = smooth(.72, .84, -ny)
+    F.paint((d <= r) & (cap > .5), ink=np.clip(lit * 1.1, 0, 1), role="t")
+    L.over(F.ascii(ramp=" .:-=+*#%", gain=1.1))
+    L.over(moon_small(W, H, int(W * .86), int(H * .22) * 2, 2.2, "t", 4, noise=.15))
+    stars(L, rng, 12, 0, H, 0, W, roles="dd", chars="..'`+")
     return L
 
 

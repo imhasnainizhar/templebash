@@ -90,60 +90,7 @@ def garden(W, H):
 
 
 piece("organic-botanical-garden", "Botanical garden", "organic", "full", "line-drawing",
-      ["line-drawing", "ascii-shading"], fallback="organic-trees", bg="light")(garden)
-
-
-def trees(W, H):
-    rng = rngs(5)
-    L = Layer(W, H)
-    s = W / 72.0
-    sky_gradient(L, 0, int(H * .6), 'f', '.', p0=11, p1=11)
-    L.over(sun_disc(W, H, int(W * .84), int(H * .22) * 2, 4, "y", ramp=" .:-=+*#"))
-    # far hills
-    hills = [(-4, H * .66), (W * .3, H * .56), (W * .6, H * .62), (W + 5, H * .55)]
-    mountains(L, hills, H, edge="f", fill="f", fade=H * .12, gap=4)
-    ground = int(H * .88)
-    # birch (white trunk with marks)
-    bx = int(W * .08)
-    for y in range(int(H * .3), ground + 1):
-        L.put(bx, y, "|", "t"); L.put(bx + 1, y, "|", "t")
-        if y % 3 == 0:
-            L.put(bx, y, "=", "d")
-    for (dx, dy, ch) in [(-1, 0, "\\"), (2, 1, "/"), (-2, 3, "\\"), (3, 4, "/")]:
-        L.put(bx + dx, int(H * .3) + dy, ch, "t")
-    F = Field(W, H)
-    for (cx, cy, r) in [(bx + .5, H * 2 * .3, 7), (bx - 5, H * 2 * .34, 4), (bx + 6, H * 2 * .35, 4.5)]:
-        d = np.sqrt((F.U - cx) ** 2 + (F.V - cy) ** 2)
-        F.paint(d <= r, ink=np.clip(.75 - .3 * d / r, .1, 1), role="g")
-    L.over(leafy(F, 12))
-    # oak
-    tree_round(L, int(W * .3), ground, int(H * .7), int(12 * s), "g", seed=4)
-    # pines
-    for (x, h) in [(.52, 11), (.62, 8), (.72, 13)]:
-        pine(L, int(x * W), ground - 1, max(5, int(h * H / 22)), "g", fill=":")
-    # willow
-    wx = int(W * .9)
-    tree_round(L, wx, ground, int(H * .5), int(10 * s), "g", seed=8)
-    for k in range(-5, 6):
-        for y in range(int(H * .5), int(H * .74)):
-            if rng.random() < .55:
-                L.put(wx + k * 1, y, "|" if rng.random() < .5 else ":", "g", opaque=False)
-    # ground: grass tufts, flowers, a stump
-    for x in range(W):
-        yy = ground + 1 + (1 if rng.random() < .35 else 0)
-        L.put(x, ground + (0 if x % 2 else 1), "_" if x % 3 else "^", "g", opaque=False)
-    for y in range(ground + 2, H):
-        for x in range(W):
-            if rng.random() < .14:
-                L.put(x, y, ",\"'`;"[int(rng.integers(0, 5))], "g", opaque=False)
-    for x in range(3, W - 3, 5):
-        if rng.random() < .6:
-            L.put(x, ground + 2, "*" if rng.random() < .5 else "o", ["r", "y", "m"][int(rng.integers(0, 3))])
-    return L
-
-
-piece("organic-trees", "Trees in a meadow", "organic", "large", "ascii-shading",
-      ["ascii-shading", "line-drawing"], fallback="organic-leaf", bg="light")(trees)
+      ["line-drawing", "ascii-shading"], fallback="organic-leaf", bg="light")(garden)
 
 
 HOUSE = [" /\\ ", "/__\\", "|[]|"]
