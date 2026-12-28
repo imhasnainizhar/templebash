@@ -31,17 +31,26 @@ enum Ran {
 
 fn run_check(c: &Candidate, f: CheckFn) -> Ran {
     let (tx, rx) = mpsc::channel();
-    let cand = Candidate { name: c.name.clone(), program: c.program.clone(), args: c.args.clone() };
+    let cand = Candidate {
+        name: c.name.clone(),
+        program: c.program.clone(),
+        args: c.args.clone(),
+    };
     let t0 = Instant::now();
     std::thread::spawn(move || {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&cand)));
         let _ = tx.send(r);
     });
     match rx.recv_timeout(HARD_LIMIT) {
-        Ok(Ok(result)) => Ran::Done(Outcome { result, ms: t0.elapsed().as_millis() }),
+        Ok(Ok(result)) => Ran::Done(Outcome {
+            result,
+            ms: t0.elapsed().as_millis(),
+        }),
         Ok(Err(_)) => Ran::HarnessBroke("check panicked".into()),
         Err(_) => Ran::Done(Outcome {
-            result: Err(format!("HANG: no result within {HARD_LIMIT:?} (check or PTY teardown stuck)")),
+            result: Err(format!(
+                "HANG: no result within {HARD_LIMIT:?} (check or PTY teardown stuck)"
+            )),
             ms: t0.elapsed().as_millis(),
         }),
     }
@@ -58,7 +67,11 @@ fn main() {
                 let spec = args.next().unwrap_or_default();
                 let mut p = spec.split('|').map(str::to_string);
                 if let (Some(name), Some(program)) = (p.next(), p.next()) {
-                    cands.push(Candidate { name, program, args: p.collect() });
+                    cands.push(Candidate {
+                        name,
+                        program,
+                        args: p.collect(),
+                    });
                 }
             }
             other => {
@@ -93,7 +106,10 @@ fn main() {
                 Ran::HarnessBroke(m) => {
                     println!("CHECK {} / {id}: HARNESS BROKE {m}", c.name);
                     broke = true;
-                    outs.push(Outcome { result: Err(format!("harness: {m}")), ms: 0 });
+                    outs.push(Outcome {
+                        result: Err(format!("harness: {m}")),
+                        ms: 0,
+                    });
                 }
             }
         }
@@ -110,7 +126,11 @@ fn main() {
     for (i, (id, _)) in CHECKS.iter().enumerate() {
         table += &format!("| {id} |");
         for (_, outs) in &results {
-            table += if outs[i].result.is_ok() { " ok |" } else { " FAIL |" };
+            table += if outs[i].result.is_ok() {
+                " ok |"
+            } else {
+                " FAIL |"
+            };
         }
         table += "\n";
     }
@@ -124,7 +144,11 @@ fn main() {
     }
     println!("\n{table}");
     if let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") {
-        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(path) {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)
+        {
             let _ = writeln!(f, "### {}\n\n{table}", std::env::consts::OS);
         }
     }
