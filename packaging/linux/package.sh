@@ -42,7 +42,7 @@ Version: ${label//-/\~}
 Architecture: amd64
 Maintainer: templebash contributors
 Depends: libc6 (>= $glibc), libgcc-s1
-Recommends: libx11-6, libxcursor1, libxi6, libxrandr2, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libegl1, libgl1, libvulkan1
+Recommends: libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, libegl1, libgl1, libvulkan1
 Section: x11
 Priority: optional
 Homepage: https://github.com/imhasnainizhar/templebash
