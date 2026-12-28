@@ -602,14 +602,14 @@ impl Terminal {
         let (origin, size) = self.area();
         let mut grid = match &session.shell {
             Ok(view) => view.snapshot(),
-            Err(error) => chrome::message(
-                size,
-                &[
-                    "templebash could not start a shell.",
-                    error,
-                    "Press Enter to close this tab.",
-                ],
-            ),
+            Err(error) => {
+                let mut lines = vec!["templebash could not start a shell.", error];
+                if cfg!(windows) {
+                    lines.push("Install Git for Windows: https://git-scm.com/download/win");
+                }
+                lines.push("Press Enter to close this tab.");
+                chrome::message(size, &lines)
+            }
         };
         if self.composing() {
             chrome::preedit(&mut grid, &self.preedit);
