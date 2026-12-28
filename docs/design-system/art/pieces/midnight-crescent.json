@@ -1,0 +1,41 @@
+{
+ "id": "midnight-crescent",
+ "name": "Crescent moon",
+ "theme": "midnight",
+ "size": "small",
+ "technique": "ascii-shading",
+ "techniques": ["ascii-shading"],
+ "bg": "dark",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  " .       ................  .   .  ",
+  "    '  .....:---:..........       ",
+  "   -+-...:-===-.       ......'  . ",
+  "    ....:====: + .       ...-+-   ",
+  "    ...:===== `      .    ....    ",
+  "   ....-=====             .....   ",
+  "   ....-=====.      ' +   .....   ",
+  "    ...:======.        .  ....    ",
+  " `  ....:======:.        .....    ",
+  "     ....:-=====--:..........     ",
+  "       .....:-----::::.....       ",
+  "         ................         "
+ ],
+ "roles": [
+  ".t.......ffffffffffffffff..d...d..",
+  "....d..ffffffttttffffffffff.......",
+  "...dtdfffftttttt.......ffffffd..d.",
+  "....dffffttttt.t.d.......fffdtd...",
+  "....ffffttttt.t......d....fffd....",
+  "...fffftttttt.............fffff...",
+  "...ffffttttttt......d.d...fffff...",
+  "....ffffttttttt........d..ffff....",
+  ".t..ffffftttttttt........fffff....",
+  ".....ffffftttttttttttttffffff.....",
+  ".......ffffffttttttttffffff.......",
+  ".........ffffffffffffffff........."
+ ]
+}
