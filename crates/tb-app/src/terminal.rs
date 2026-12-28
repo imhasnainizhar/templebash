@@ -1,13 +1,15 @@
 //! What one window holds and how input changes it, without the window itself: tabs, their shells,
 //! the bars and the questions.
 
+mod closing;
+mod draw;
 mod splits;
+mod views;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use tb_core::action::Shortcut;
@@ -16,10 +18,10 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::ViewId;
 use tb_core::input::{Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::PaneStyle;
-use tb_panes::{Closed, DividerId, SplitDirection, TabId, Workspace};
-use tb_term::{ShellCommand, View, ViewEvent, ViewOptions};
+use tb_panes::{DividerId, SplitDirection, TabId, Workspace};
+use tb_term::{ShellCommand, View, ViewEvent};
 
-use crate::chrome::{self, BarHit, Hover, Question, Slot};
+use crate::chrome::{self, BarHit, Hover};
 use crate::keys::{self, Command, Scroll, Zoom};
 
 const SCROLLBACK: usize = 10_000;
@@ -219,215 +221,6 @@ impl Terminal {
         self.relayout();
     }
 
-    /// Gives every shell, in every tab, the size of its view.
-    fn relayout(&mut self) {
-        let area = area(self.size, self.tabs.len() > 1);
-        let Tabs { panes, sessions } = &mut self.tabs;
-        panes.resize(area);
-        let front = panes.active_tab();
-        for tab in panes.tabs() {
-            // The tab is from the list, so it is there.
-            let _ = panes.select_tab(tab);
-            for pane in panes.layout().panes {
-                if let Some(view) = sessions.get_mut(&pane.view).and_then(Session::view_mut) {
-                    let size = pane.inner.size;
-                    // Fails only for a shell that just exited.
-                    let _ = view.resize(GridSize::new(size.cols.max(2), size.rows));
-                }
-            }
-        }
-        let _ = panes.select_tab(front);
-        self.dirty = true;
-    }
-
-    /// Forgets what belonged to the view that had the focus.
-    fn switched(&mut self) {
-        self.grab = None;
-        self.drag = None;
-        self.preedit.clear();
-        self.dirty = true;
-    }
-
-    /// Where a new view starts: the folder of the one in front, when its shell reports it.
-    fn folder_in_front(&self) -> Option<PathBuf> {
-        let folder = self.view().and_then(View::cwd)?;
-        folder.is_dir().then(|| folder.to_owned())
-    }
-
-    /// Runs a shell in the view `id`, which already has its place.
-    fn start(&mut self, id: ViewId, folder: Option<PathBuf>) {
-        let mut command = self.spawner.command.clone();
-        command.cwd = folder.or(command.cwd);
-        let program = command
-            .program
-            .file_stem()
-            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-        let wake = Arc::clone(&self.spawner.wake);
-        let layout = self.tabs.panes.layout();
-        let pane = layout.panes.iter().find(|p| p.view == id);
-        let size = pane.map_or(self.size, |p| p.inner.size);
-        let options = ViewOptions {
-            command,
-            size: GridSize::new(size.cols.max(2), size.rows.max(1)),
-            scrollback_lines: SCROLLBACK,
-        };
-        let shell = View::spawn(id, options, Arc::new(move || wake(id)));
-        let session = Session {
-            id,
-            shell: shell.map_err(|error| error.to_string()),
-            program,
-            born: Instant::now(),
-            typed: false,
-            ended: None,
-        };
-        self.tabs.sessions.insert(id, session);
-        self.switched();
-        self.relayout();
-    }
-
-    fn next_id(&self) -> ViewId {
-        ViewId(self.spawner.ids.fetch_add(1, Ordering::Relaxed))
-    }
-
-    fn new_tab(&mut self) {
-        let folder = self.folder_in_front();
-        let id = self.next_id();
-        self.tabs.panes.new_tab(id);
-        // The top bar appears with the second tab and takes a row.
-        self.tabs.panes.resize(area(self.size, self.tabs.len() > 1));
-        self.start(id, folder);
-    }
-
-    /// Splits the view in front. Nothing happens when there is no room (BH-term-04).
-    fn split(&mut self, direction: SplitDirection) {
-        let folder = self.folder_in_front();
-        let id = self.next_id();
-        let target = self.tabs.panes.focused();
-        if self.tabs.panes.split(target, direction, id).is_ok() {
-            self.start(id, folder);
-        }
-    }
-
-    fn select(&mut self, index: usize) {
-        if let Some(&tab) = self.tabs.panes.tabs().get(index)
-            && self.tabs.panes.select_tab(tab).is_ok()
-        {
-            self.switched();
-        }
-    }
-
-    /// The next tab for `1`, the one before for `-1`, wrapping around.
-    fn step(&mut self, by: isize) {
-        let len = self.tabs.len().cast_signed();
-        let next = (self.tabs.active_index().cast_signed() + by).rem_euclid(len);
-        self.select(next.cast_unsigned());
-    }
-
-    fn focus(&mut self, id: ViewId) {
-        if id != self.tabs.panes.focused() && self.tabs.panes.focus(id).is_ok() {
-            self.switched();
-        }
-    }
-
-    /// Takes the view away without asking; its neighbour gets the space.
-    fn close(&mut self, id: ViewId) -> Vec<Effect> {
-        let Some(session) = self.tabs.sessions.remove(&id) else {
-            return Vec::new();
-        };
-        let in_front = self.tabs.panes.focused() == id;
-        // Waits for the shell to die, so not on this thread.
-        if let Ok(view) = session.shell {
-            thread::spawn(move || drop(view));
-        }
-        let closed = self.tabs.panes.close(id);
-        let gone = match self.ask {
-            Some(Ask::CloseView(a) | Ask::Paste(a, _)) => a == id,
-            Some(Ask::CloseTab(tab)) => self.tabs.views(tab).is_empty(),
-            _ => false,
-        };
-        if gone {
-            self.ask = None;
-        }
-        if closed == Ok(Closed::LastView) {
-            return vec![Effect::CloseWindow];
-        }
-        if in_front {
-            self.switched();
-        }
-        self.drag = None;
-        self.relayout();
-        Vec::new()
-    }
-
-    /// Closes the view, or asks first when it runs a program (BR-term-07).
-    fn close_view(&mut self, id: ViewId) -> Vec<Effect> {
-        if self.tabs.sessions.get(&id).is_some_and(Session::busy) {
-            self.ask = Some(Ask::CloseView(id));
-            self.dirty = true;
-            return Vec::new();
-        }
-        self.close(id)
-    }
-
-    /// Closes every view of a tab, or asks first when one runs a program.
-    fn close_tab(&mut self, index: usize) -> Vec<Effect> {
-        let Some(&tab) = self.tabs.panes.tabs().get(index) else {
-            return Vec::new();
-        };
-        let busy = self
-            .tabs
-            .views(tab)
-            .into_iter()
-            .find(|id| self.tabs.sessions.get(id).is_some_and(Session::busy));
-        if let Some(busy) = busy {
-            // The user sees what they are about to close.
-            self.select(index);
-            self.focus(busy);
-            self.ask = Some(Ask::CloseTab(tab));
-            self.dirty = true;
-            return Vec::new();
-        }
-        self.close_all(tab)
-    }
-
-    fn close_all(&mut self, tab: TabId) -> Vec<Effect> {
-        let views = self.tabs.views(tab);
-        views.into_iter().flat_map(|id| self.close(id)).collect()
-    }
-
-    /// The user asked to close the window.
-    pub fn request_close(&mut self) -> Vec<Effect> {
-        if self.tabs.sessions.values().any(Session::busy) {
-            self.ask = Some(Ask::CloseWindow);
-            self.dirty = true;
-            return Vec::new();
-        }
-        vec![Effect::CloseWindow]
-    }
-
-    fn answer(&mut self, yes: bool) -> Vec<Effect> {
-        let Some(ask) = self.ask.take() else {
-            return Vec::new();
-        };
-        self.dirty = true;
-        match ask {
-            _ if !yes => Vec::new(),
-            Ask::CloseView(id) => self.close(id),
-            Ask::CloseTab(tab) => self.close_all(tab),
-            Ask::CloseWindow => vec![Effect::CloseWindow],
-            Ask::Paste(id, text) => {
-                if let Some(session) = self.tabs.sessions.get_mut(&id) {
-                    session.typed = true;
-                    if let Some(view) = session.view_mut() {
-                        // Fails only for a shell that just exited.
-                        let _ = view.paste(&text);
-                    }
-                }
-                Vec::new()
-            }
-        }
-    }
-
     pub fn key(&mut self, event: &KeyEvent) -> Vec<Effect> {
         if self.ask.is_some() {
             return match event.key {
@@ -568,96 +361,6 @@ impl Terminal {
         }
     }
 
-    fn slots(&self) -> Vec<Slot> {
-        let titles: Vec<String> = self
-            .tabs
-            .panes
-            .tabs()
-            .into_iter()
-            .map(|tab| {
-                let view = self.tabs.panes.focused_in(tab).ok();
-                let session = view.and_then(|id| self.tabs.sessions.get(&id));
-                session.map_or_else(String::new, |s| self.title_of(s))
-            })
-            .collect();
-        chrome::tab_slots(&titles, self.tabs.active_index(), self.size.cols)
-    }
-
-    fn folder_name(&self, path: &Path) -> String {
-        let home = self.spawner.home.as_deref();
-        match home.and_then(|h| path.strip_prefix(h).ok()) {
-            Some(rest) if rest.as_os_str().is_empty() => "~".into(),
-            Some(rest) => format!("~/{}", rest.display()),
-            None => path.display().to_string(),
-        }
-    }
-
-    /// The program's title, else the last part of its folder, else the shell's name.
-    fn title_of(&self, session: &Session) -> String {
-        let view = session.view();
-        let title = view.and_then(View::title).map(|t| {
-            let printable: String = t.chars().filter(|c| !c.is_control()).collect();
-            printable.trim().to_owned()
-        });
-        if let Some(title) = title.filter(|t| !t.is_empty()) {
-            return title;
-        }
-        if let Some(folder) = view.and_then(View::cwd) {
-            let name = self.folder_name(folder);
-            return name.rsplit(['/', '\\']).next().unwrap_or(&name).to_owned();
-        }
-        session.program.clone()
-    }
-
-    /// The active tab's name, for the window.
-    pub fn title(&self) -> String {
-        self.tabs
-            .active()
-            .map_or_else(String::new, |s| self.title_of(s))
-    }
-
-    /// The open question and where it stands.
-    fn question(&self) -> Option<(CellPos, Question)> {
-        let (lines, yes, no) = match self.ask.as_ref()? {
-            Ask::CloseView(_) if self.tabs.views(self.tabs.panes.active_tab()).len() > 1 => (
-                vec!["A program is still running in this view.".to_owned()],
-                "[y] close view",
-                "[n] keep",
-            ),
-            Ask::CloseView(_) | Ask::CloseTab(_) => (
-                vec!["A program is still running in this tab.".to_owned()],
-                "[y] close tab",
-                "[n] keep",
-            ),
-            Ask::CloseWindow => (
-                vec!["A program is still running.".to_owned()],
-                "[y] close window",
-                "[n] keep",
-            ),
-            Ask::Paste(_, text) => {
-                let total = text.lines().count();
-                let what = if total == 1 {
-                    "a line that runs at once?".to_owned()
-                } else {
-                    format!("{total} lines? Each line may run as a command.")
-                };
-                let mut lines = vec![format!("Paste {what}"), String::new()];
-                lines.extend(text.lines().take(4).map(|l| format!("  {l}")));
-                if total > 4 {
-                    lines.push(format!("  … {} more", total - 4));
-                }
-                (lines, "[y] paste", "[n] cancel")
-            }
-        };
-        let question = chrome::question(self.size, &lines, yes, no);
-        let size = question.grid.size();
-        let origin = CellPos::new(
-            self.size.cols.saturating_sub(size.cols) / 2,
-            self.size.rows.saturating_sub(size.rows) / 2,
-        );
-        Some((origin, question))
-    }
-
     /// A mouse event at a cell of the window.
     pub fn mouse(&mut self, event: MouseEvent) -> Vec<Effect> {
         let pressed = match event.kind {
@@ -731,32 +434,6 @@ impl Terminal {
             }
         }
         effects
-    }
-
-    /// Everything on screen, back to front. The first pane is the focused view's.
-    pub fn panes(&self, focused: bool) -> Vec<Pane> {
-        let Some(session) = self.tabs.active() else {
-            return Vec::new();
-        };
-        let mut panes = self.view_panes(focused && self.ask.is_none());
-        if self.top() == 1 {
-            let active = self.tabs.active_index();
-            let bar = chrome::tab_bar(self.size.cols, &self.slots(), active, self.hover);
-            panes.push(Pane::chrome(CellPos::new(0, 0), bar));
-        }
-        let folder = session.view().and_then(View::cwd);
-        let folder = folder.map_or_else(String::new, |f| self.folder_name(f));
-        let ended = session.ended.map(|code| {
-            format!("The shell ended at once with exit code {code}. Press Enter to close.")
-        });
-        let notice = ended.as_deref().or(self.notice.as_deref());
-        let status = chrome::status_bar(self.size.cols, &folder, notice);
-        let last = self.size.rows.saturating_sub(1);
-        panes.push(Pane::chrome(CellPos::new(0, last), status));
-        if let Some((origin, question)) = self.question() {
-            panes.push(Pane::chrome(origin, question.grid));
-        }
-        panes
     }
 }
 

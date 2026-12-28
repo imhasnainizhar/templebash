@@ -1,0 +1,110 @@
+//! Closing views, tabs and the window, and the question before a program is killed or a paste
+//! runs.
+
+use std::thread;
+
+use tb_core::id::ViewId;
+use tb_panes::{Closed, TabId};
+
+use super::{Ask, Effect, Session, Terminal};
+
+impl Terminal {
+    /// Takes the view away without asking; its neighbour gets the space.
+    pub(super) fn close(&mut self, id: ViewId) -> Vec<Effect> {
+        let Some(session) = self.tabs.sessions.remove(&id) else {
+            return Vec::new();
+        };
+        let in_front = self.tabs.panes.focused() == id;
+        // Waits for the shell to die, so not on this thread.
+        if let Ok(view) = session.shell {
+            thread::spawn(move || drop(view));
+        }
+        let closed = self.tabs.panes.close(id);
+        let gone = match self.ask {
+            Some(Ask::CloseView(a) | Ask::Paste(a, _)) => a == id,
+            Some(Ask::CloseTab(tab)) => self.tabs.views(tab).is_empty(),
+            _ => false,
+        };
+        if gone {
+            self.ask = None;
+        }
+        if closed == Ok(Closed::LastView) {
+            return vec![Effect::CloseWindow];
+        }
+        if in_front {
+            self.switched();
+        }
+        self.drag = None;
+        self.relayout();
+        Vec::new()
+    }
+
+    /// Closes the view, or asks first when it runs a program (BR-term-07).
+    pub(super) fn close_view(&mut self, id: ViewId) -> Vec<Effect> {
+        if self.tabs.sessions.get(&id).is_some_and(Session::busy) {
+            self.ask = Some(Ask::CloseView(id));
+            self.dirty = true;
+            return Vec::new();
+        }
+        self.close(id)
+    }
+
+    /// Closes every view of a tab, or asks first when one runs a program.
+    pub(super) fn close_tab(&mut self, index: usize) -> Vec<Effect> {
+        let Some(&tab) = self.tabs.panes.tabs().get(index) else {
+            return Vec::new();
+        };
+        let busy = self
+            .tabs
+            .views(tab)
+            .into_iter()
+            .find(|id| self.tabs.sessions.get(id).is_some_and(Session::busy));
+        if let Some(busy) = busy {
+            // The user sees what they are about to close.
+            self.select(index);
+            self.focus(busy);
+            self.ask = Some(Ask::CloseTab(tab));
+            self.dirty = true;
+            return Vec::new();
+        }
+        self.close_all(tab)
+    }
+
+    pub(super) fn close_all(&mut self, tab: TabId) -> Vec<Effect> {
+        let views = self.tabs.views(tab);
+        views.into_iter().flat_map(|id| self.close(id)).collect()
+    }
+
+    /// The user asked to close the window.
+    pub fn request_close(&mut self) -> Vec<Effect> {
+        if self.tabs.sessions.values().any(Session::busy) {
+            self.ask = Some(Ask::CloseWindow);
+            self.dirty = true;
+            return Vec::new();
+        }
+        vec![Effect::CloseWindow]
+    }
+
+    pub(super) fn answer(&mut self, yes: bool) -> Vec<Effect> {
+        let Some(ask) = self.ask.take() else {
+            return Vec::new();
+        };
+        self.dirty = true;
+        match ask {
+            _ if !yes => Vec::new(),
+            Ask::CloseView(id) => self.close(id),
+            Ask::CloseTab(tab) => self.close_all(tab),
+            Ask::CloseWindow => vec![Effect::CloseWindow],
+            Ask::Paste(id, text) => {
+                if let Some(session) = self.tabs.sessions.get_mut(&id) {
+                    session.typed = true;
+                    if let Some(view) = session.view_mut() {
+                        // Fails only for a shell that just exited.
+                        let _ = view.paste(&text);
+                    }
+                }
+                Vec::new()
+            }
+        }
+    }
+}
