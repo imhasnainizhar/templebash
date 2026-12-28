@@ -1,4 +1,4 @@
-Rev: 1 | Updated: 2026-12-28
+Rev: 2 | Updated: 2026-12-28
 
 # Interface contract
 
@@ -35,7 +35,7 @@ Stub crates start with `#![allow(unused_variables)]`; the slice that implements 
 
 Dependencies: every library depends on `tb-core` only. `tb-app` depends on all.
 
-## tb-core (implemented, except `layout::arrange`)
+## tb-core
 
 | Module | Types |
 |---|---|
@@ -48,11 +48,12 @@ Dependencies: every library depends on `tb-core` only. `tb-app` depends on all.
 | `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` (Ctrl+Shift on Linux and Windows, Cmd on macOS; bash keeps its Alt keys, BR-term-16) |
 | `theme` | `Theme`, `ThemeColors` (with `ansi: [Rgb; 16]`, `role()`), `CursorStyle`, `CursorShape` |
 | `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits |
-| `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected |
+| `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected; `library()` is the pieces built into the program |
 | `settings` | `Settings` (serde, missing keys take defaults), `CursorSettings`, `WindowSettings`, `PaneStyle`, `ShellChoice` |
 | `change` | `Change`, `ThemeEdit`, `TemplateEdit`, `ColorSlot` |
 | `builtin` | `themes()`, `templates()` |
-| `layout` | `arrange(&Template, columns: u16) -> Vec<Placed>` (stub, slice 7) |
+| `layout` | `arrange(&Template, columns) -> Vec<Placed>`, `area(&Layout, columns, cell_width) -> Area`, `place(&Template, columns, cell_width, size) -> Vec<Placed>` |
+| `start` | `compose(&Screen) -> Canvas`: the start screen as cells with colour roles |
 
 ### Grid snapshot
 
@@ -97,6 +98,7 @@ Renderer::offscreen(size, scale_factor, style, clock)        // both -> Result<R
 r.set_style(RenderStyle), resize(PixelSize, f64), cell_metrics(), grid_size()
 r.render(&Frame, overlay: Option<&mut dyn FnMut(Overlay)>) -> Result<FrameStatus, RenderError>
 r.render_to_image(&Frame) -> Result<Image, RenderError>      // Image { size, rgba }
+transparency_limit(&ThemeColors) -> u8   // most transparency, in percent, "keep text readable" allows
 ```
 
 - `Frame { size: GridSize, layers: &[Layer] }`; `Layer { view: Option<ViewId>, origin: CellPos, grid: &GridSnapshot, focused }`.
@@ -152,6 +154,12 @@ layout() -> PaneLayout { panes: [PaneRect { view, outer, inner }], dividers: [Di
 
 ```rust
 SettingsUi::default(): open(Section), close(), is_open(), show(&mut egui::Ui, &Settings, History) -> Vec<Request>
+  set_environment(Environment)                  // what the system and the program allow
+  key(&KeyEvent, &Settings) -> Option<Vec<Request>>   // Esc, undo, redo, a new chord; None: forward to egui
+  theme_path() -> &str                          // typed for import and export
+  say(message, warning: bool)                   // one line at the bottom
+Environment { blur, reduced_motion, reserved: Vec<(KeyChord, &str)>,
+              transparency_limit: Option<fn(&ThemeColors) -> u8> }   // tb-app passes the renderer's
 ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), show(&mut egui::Ui) -> Option<Action>
 ```
 
