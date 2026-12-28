@@ -200,7 +200,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                     (false, false) => chords.join(", "),
                 };
                 let ink = if waiting { kit::WARN } else { kit::TEXT };
-                let (rect, _) = ui.allocate_exact_size(vec2(136.0, 24.0), Sense::hover());
+                let (rect, _) = ui.allocate_exact_size(vec2(150.0, 24.0), Sense::hover());
                 ui.painter().text(
                     rect.left_center(),
                     egui::Align2::LEFT_CENTER,
