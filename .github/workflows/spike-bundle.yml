@@ -79,6 +79,13 @@ jobs:
           ./spikes/bundle/measure.ps1 -Path $b -Label FULL -Top 60 | Select-Object -Skip 1 > out-windows\full-dirs.txt
           "--- licence-like files in the full tree (outside share\licenses):"
           Get-ChildItem $b -Recurse -File -Force -Include 'COPYING*', 'LICENSE*', 'LICENCE*', 'COPYRIGHT*', 'CYGWIN_LICENSE*' | Where-Object { $_.FullName -notmatch '\\share\\licenses\\' } | ForEach-Object { '{0,9:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\licence-files-full.txt
+          "--- LICENSE.txt, last 25 lines:"; Get-Content "$b\LICENSE.txt" -Tail 25
+          "--- README.portable:"; Get-Content "$b\README.portable"
+          "--- usr\share\doc package directories:"; (Get-ChildItem "$b\usr\share\doc" -Directory | Select-Object -ExpandProperty Name) -join ' '
+          "--- text files under share\doc that name Cygwin, MSYS2 or the GNU GPL:"
+          Get-ChildItem "$b\usr\share\doc", "$b\ucrt64\share\doc" -Recurse -File -Include *.txt, README*, NEWS*, CYGWIN* -ErrorAction SilentlyContinue | Select-String -Pattern 'Cygwin|MSYS2|GNU General Public' -List | ForEach-Object { '{0}: {1}' -f $_.Path.Substring($b.Length + 1), $_.Line.Trim().Substring(0, [Math]::Min(100, $_.Line.Trim().Length)) } | Select-Object -First 40
+          "--- ReleaseNotes.html lines mentioning licen[cs]e:"
+          Select-String -Path "$b\ReleaseNotes.html" -Pattern 'licen[cs]e' | Select-Object -First 8 | ForEach-Object { $_.Line.Trim().Substring(0, [Math]::Min(160, $_.Line.Trim().Length)) }
           "FULL: $((Get-Content out-windows\full.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
 
       - name: Trim
