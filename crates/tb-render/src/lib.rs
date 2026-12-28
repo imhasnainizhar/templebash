@@ -1,7 +1,12 @@
 //! Draws grids: glyphs, borders, cursor animation, transparency.
 
-// Stubs: the slice that implements this crate removes this line.
-#![allow(unused_variables)]
+mod atlas;
+mod cursor;
+mod fonts;
+mod gpu;
+mod paint;
+mod shapes;
+mod window;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -88,8 +93,19 @@ pub enum RenderError {
 
 /// Owns the graphics device, the glyph cache and the cursor animation.
 pub struct Renderer {
-    _private: (),
+    // The window's surface is dropped before the device.
+    window: Option<window::Window>,
+    gpu: gpu::Gpu,
+    fonts: fonts::Fonts,
+    cursors: cursor::Animator,
+    style: RenderStyle,
+    clock: Arc<dyn Clock>,
+    size: PixelSize,
+    metrics: fonts::Metrics,
 }
+
+/// How soon to try again when the window could not be drawn.
+const SKIPPED: Duration = Duration::from_millis(100);
 
 impl Renderer {
     /// Draws to a window.
@@ -100,7 +116,17 @@ impl Renderer {
         style: RenderStyle,
         clock: Arc<dyn Clock>,
     ) -> Result<Self, RenderError> {
-        todo!()
+        let fonts = fonts::Fonts::new()?;
+        let (window, gpu) = window::Window::new(target.into(), size)?;
+        Ok(Self::new(
+            Some(window),
+            gpu,
+            fonts,
+            size,
+            scale_factor,
+            style,
+            clock,
+        ))
     }
 
     /// Draws to an image only. For tests.
@@ -110,24 +136,78 @@ impl Renderer {
         style: RenderStyle,
         clock: Arc<dyn Clock>,
     ) -> Result<Self, RenderError> {
-        todo!()
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let (_, device, queue) = gpu::Gpu::request(&instance, None)?;
+        let gpu = gpu::Gpu::new(device, queue, wgpu::TextureFormat::Rgba8Unorm);
+        gpu.check()?;
+        let fonts = fonts::Fonts::new()?;
+        Ok(Self::new(
+            None,
+            gpu,
+            fonts,
+            size,
+            scale_factor,
+            style,
+            clock,
+        ))
+    }
+
+    fn new(
+        window: Option<window::Window>,
+        gpu: gpu::Gpu,
+        fonts: fonts::Fonts,
+        size: PixelSize,
+        scale_factor: f64,
+        style: RenderStyle,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        let metrics = fonts::Metrics::new(style.font_size, scale_factor);
+        Self {
+            window,
+            gpu,
+            fonts,
+            cursors: cursor::Animator::default(),
+            style,
+            clock,
+            size,
+            metrics,
+        }
     }
 
     pub fn set_style(&mut self, style: RenderStyle) {
-        todo!()
+        let scale = f64::from(self.metrics.scale);
+        let metrics = fonts::Metrics::new(style.font_size, scale);
+        self.style = style;
+        self.set_metrics(metrics);
     }
 
     pub fn resize(&mut self, size: PixelSize, scale_factor: f64) {
-        todo!()
+        self.size = size;
+        self.set_metrics(fonts::Metrics::new(self.style.font_size, scale_factor));
+        if let Some(window) = &mut self.window {
+            window.resize(&self.gpu, size);
+        }
+    }
+
+    fn set_metrics(&mut self, metrics: fonts::Metrics) {
+        if metrics != self.metrics {
+            self.metrics = metrics;
+            self.fonts.clear();
+            self.gpu.atlas.clear();
+        }
     }
 
     pub fn cell_metrics(&self) -> CellMetrics {
-        todo!()
+        self.metrics.cell
     }
 
     /// How many cells fit in the current size.
     pub fn grid_size(&self) -> GridSize {
-        todo!()
+        let fit = |pixels: u32, cell: u32| u16::try_from(pixels / cell).unwrap_or(u16::MAX);
+        GridSize::new(
+            fit(self.size.width, self.metrics.cell.width),
+            fit(self.size.height, self.metrics.cell.height),
+        )
     }
 
     /// Draws to the window. `overlay` runs after the grid, on the same surface.
@@ -136,11 +216,87 @@ impl Renderer {
         frame: &Frame<'_>,
         overlay: Option<&mut dyn FnMut(Overlay<'_>)>,
     ) -> Result<FrameStatus, RenderError> {
-        todo!()
+        let Some(window) = &self.window else {
+            return Err(RenderError::Surface(
+                "an offscreen renderer has no window".into(),
+            ));
+        };
+        if self.size.width == 0 || self.size.height == 0 {
+            return Ok(FrameStatus::default());
+        }
+        let opaque = !window.transparent();
+        let (scene, status) = self.scene(frame, opaque);
+        let Some(window) = &mut self.window else {
+            return Ok(status);
+        };
+        let texture = match window.acquire(&self.gpu)? {
+            window::Next::Draw(texture) => texture,
+            window::Next::Skip => {
+                return Ok(FrameStatus {
+                    redraw_after: Some(status.redraw_after.map_or(SKIPPED, |d| d.max(SKIPPED))),
+                });
+            }
+        };
+        let size = window.size();
+        let view = texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        self.gpu.draw(&scene, &mut encoder, &view, size);
+        if let Some(overlay) = overlay {
+            overlay(Overlay {
+                device: &self.gpu.device,
+                queue: &self.gpu.queue,
+                encoder: &mut encoder,
+                target: &view,
+                format: self.gpu.format,
+                size,
+            });
+        }
+        self.gpu.queue.submit([encoder.finish()]);
+        self.gpu.queue.present(texture);
+        self.gpu.check()?;
+        Ok(status)
     }
 
     /// Draws to an image of the current size, at the clock's time.
     pub fn render_to_image(&mut self, frame: &Frame<'_>) -> Result<Image, RenderError> {
-        todo!()
+        let size = self.size;
+        if size.width == 0 || size.height == 0 {
+            return Ok(Image {
+                size,
+                rgba: Vec::new(),
+            });
+        }
+        let (scene, _) = self.scene(frame, false);
+        let rgba = self.gpu.image(&scene, size)?;
+        Ok(Image { size, rgba })
+    }
+
+    fn scene(&mut self, frame: &Frame<'_>, opaque: bool) -> (gpu::Scene, FrameStatus) {
+        let alpha = if opaque {
+            1.0
+        } else {
+            paint::background_alpha(&self.style)
+        };
+        let mut painter = paint::Painter {
+            gpu: &mut self.gpu,
+            fonts: &mut self.fonts,
+            cursors: &mut self.cursors,
+            style: &self.style,
+            metrics: self.metrics,
+            alpha,
+            now: self.clock.now(),
+            scene: gpu::Scene::default(),
+            next: None,
+        };
+        painter.frame(frame);
+        let status = FrameStatus {
+            redraw_after: painter.next,
+        };
+        (painter.scene, status)
     }
 }
