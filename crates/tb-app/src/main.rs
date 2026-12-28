@@ -7,6 +7,7 @@ mod app;
 mod chrome;
 mod keys;
 mod platform;
+mod report;
 mod tabs;
 mod terminal;
 mod window;
@@ -24,5 +25,6 @@ fn main() -> ExitCode {
         );
         return ExitCode::SUCCESS;
     }
+    report::log_start_up_panics();
     app::run()
 }

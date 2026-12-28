@@ -14,6 +14,7 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorIcon, WindowAttributes, WindowId};
 
 use crate::keys;
+use crate::report;
 use crate::terminal::{Effect, Spawner, Terminal};
 
 /// Presses closer together than this on one cell count as a double or triple click.
@@ -262,9 +263,12 @@ impl Window {
             layers: &layers,
         };
         self.redraw_at = match self.renderer.render(&frame, None) {
-            Ok(status) => status.redraw_after.map(|after| Instant::now() + after),
+            Ok(status) => {
+                report::started();
+                status.redraw_after.map(|after| Instant::now() + after)
+            }
             Err(error) => {
-                eprintln!("templebash: cannot draw: {error}");
+                report::draw_failed(&format!("cannot draw: {error}"));
                 None
             }
         };

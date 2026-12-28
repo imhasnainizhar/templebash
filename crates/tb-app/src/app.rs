@@ -19,6 +19,7 @@ use winit::window::WindowId;
 
 use crate::keys::Zoom;
 use crate::platform;
+use crate::report;
 use crate::terminal::{Effect, Spawner};
 use crate::window::{self, Window};
 
@@ -62,10 +63,13 @@ impl App {
                 self.windows.insert(window.id(), window);
             }
             Err(error) => {
-                eprintln!("templebash: cannot open a window: {error}");
+                let reason = format!("cannot open a window: {error}");
                 if self.windows.is_empty() {
+                    report::failure(&reason);
                     self.failed = true;
                     event_loop.exit();
+                } else {
+                    eprintln!("templebash: {reason}");
                 }
             }
         }
@@ -212,7 +216,7 @@ pub fn run() -> ExitCode {
     let event_loop = match builder.build() {
         Ok(event_loop) => event_loop,
         Err(error) => {
-            eprintln!("templebash: {error}");
+            report::failure(&format!("cannot start: {error}"));
             return ExitCode::FAILURE;
         }
     };
@@ -239,7 +243,7 @@ pub fn run() -> ExitCode {
         Ok(()) if !app.failed => ExitCode::SUCCESS,
         Ok(()) => ExitCode::FAILURE,
         Err(error) => {
-            eprintln!("templebash: {error}");
+            report::failure(&format!("stopped: {error}"));
             ExitCode::FAILURE
         }
     }
