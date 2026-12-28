@@ -1,5 +1,5 @@
 #!/bin/bash
-# Throwaway proof: build bash + GNU tools from pinned official tarballs into one
+# Throwaway proof: build bash + GNU tools from pinned official tarballs into one prefix, on macOS (no network at run time).
 # prefix, on macOS. Usage: build-macos.sh ARCH WORK   (ARCH = arm64 | x86_64)
 # Resumable: a finished package leaves WORK/prefix/.built/<name> holding its seconds.
 set -euo pipefail
