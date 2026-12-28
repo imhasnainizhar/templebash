@@ -1,0 +1,2 @@
+// Gives templebash.exe its icon. Compiled by package.sh.
+1 ICON "../icon/templebash.ico"
