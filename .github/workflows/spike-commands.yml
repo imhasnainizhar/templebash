@@ -1,0 +1,160 @@
+name: spike-commands
+
+# Throwaway proof: which bundled shell + commands behaves most like Linux.
+# See spikes/commands/RESULTS.md.
+
+on:
+  push:
+    branches: [claude/adoring-clarke-rhcb08]
+    paths:
+      - "spikes/commands/**"
+      - ".github/workflows/spike-commands.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  H: spikes/commands/harness.py
+  CASES: spikes/commands/cases
+  PYTHONUTF8: "1"
+
+jobs:
+  expected:
+    name: expected (ubuntu bash + GNU tools)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate expected output
+        run: python3 "$H" gen --cases "$CASES" --out expected
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expected
+          path: expected
+          if-no-files-found: error
+
+  candidate:
+    name: ${{ matrix.name }}
+    needs: expected
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: rust-ubuntu, os: ubuntu-24.04, kind: rust, py: python3 }
+          - { name: rust-windows, os: windows-latest, kind: rust, py: python }
+          - { name: gitbash-windows, os: windows-latest, kind: gitbash, py: python }
+          - { name: rust-macos, os: macos-latest, kind: rust, py: python3 }
+          - { name: brew-macos, os: macos-latest, kind: brew, py: python3 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: expected
+          path: expected
+
+      # ---------------------------------------------------------- rust bundle
+      - name: Cache rust bundle
+        if: matrix.kind == 'rust'
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/rustbundle
+          key: rustbundle-v1-${{ matrix.os }}-${{ runner.arch }}-brush0.5.0-coreutils0.13.0-findutils0.11.0-sed0.3.0-uugrep0.2.0
+      - name: Build rust bundle
+        if: matrix.kind == 'rust' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          rustup update stable --no-self-update
+          rustc --version
+          ROOT="$RUNNER_TEMP/rustbundle"
+          FEAT=feat_os_unix
+          [ "$RUNNER_OS" = Windows ] && FEAT=feat_os_windows
+          cargo install --locked --root "$ROOT" brush-shell@0.5.0 findutils@0.11.0 sed@0.3.0 uu_grep@0.2.0
+          cargo install --locked --root "$ROOT" coreutils@0.13.0 --features "$FEAT"
+      - name: Install size and run (rust bundle)
+        if: matrix.kind == 'rust'
+        run: |
+          ROOT="$RUNNER_TEMP/rustbundle"; EXE=""
+          [ "$RUNNER_OS" = Windows ] && EXE=.exe
+          {
+            echo "install size, cargo-installed binaries (shims are links to coreutils$EXE):"
+            ${{ matrix.py }} "$H" size "$ROOT/bin"
+            ${{ matrix.py }} "$H" size "$ROOT/bin/brush$EXE" "$ROOT/bin/coreutils$EXE" "$ROOT/bin/find$EXE" "$ROOT/bin/xargs$EXE" "$ROOT/bin/sed$EXE" "$ROOT/bin/grep$EXE"
+          } | tee sizes.txt
+          ${{ matrix.py }} "$H" shims --coreutils "$ROOT/bin/coreutils$EXE" --out "$RUNNER_TEMP/shims"
+          ${{ matrix.py }} "$H" run --candidate "${{ matrix.name }}" --shell "$ROOT/bin/brush$EXE" \
+            --path "$RUNNER_TEMP/shims" --path "$ROOT/bin" --allow "$RUNNER_TEMP/shims" --allow "$ROOT/bin" \
+            --expected expected --cases "$CASES" --out results
+
+      # ------------------------------------------------- git for windows bash
+      - name: Git for Windows bash
+        if: matrix.kind == 'gitbash'
+        run: |
+          GIT="C:/Program Files/Git"
+          {
+            "$GIT/cmd/git.exe" --version
+            head -n 5 "$GIT/LICENSE.txt" || true
+            ls "$GIT/usr/share/licenses" 2>/dev/null | head -n 40 || true
+            echo "install size:"
+            ${{ matrix.py }} "$H" size "$GIT" "$GIT/usr" "$GIT/usr/bin"
+          } | tee sizes.txt
+          ${{ matrix.py }} "$H" run --candidate "${{ matrix.name }}" --shell "$GIT/usr/bin/bash.exe" \
+            --path "$GIT/usr/bin" --allow "$GIT/usr/bin" --allow /usr/bin \
+            --expected expected --cases "$CASES" --out results
+
+      # -------------------------------------------- homebrew bash + gnu tools
+      - name: Homebrew bash and GNU tools
+        if: matrix.kind == 'brew'
+        run: |
+          F="bash coreutils findutils gnu-sed grep gawk gnu-tar diffutils gzip"
+          brew install $F
+          BIN="$RUNNER_TEMP/brewbin"; mkdir -p "$BIN"
+          for f in $F; do
+            P="$(brew --prefix $f)"
+            for d in "$P/libexec/gnubin" "$P/bin"; do
+              [ -d "$d" ] || continue
+              for x in "$d"/*; do [ -e "$BIN/$(basename "$x")" ] || ln -s "$x" "$BIN/$(basename "$x")"; done
+            done
+          done
+          [ -e "$BIN/awk" ] || ln -s "$BIN/gawk" "$BIN/awk"
+          {
+            echo "formulae and runtime deps (Cellar size):"
+            ALL="$(brew deps --union --formula $F) $F"
+            for f in $(echo $ALL | tr ' ' '\n' | sort -u); do
+              d="$(brew --cellar "$f")"; [ -d "$d" ] && ${{ matrix.py }} "$H" size "$d" | head -n 1 | sed "s|\$| ($f)|"
+            done
+            echo "licences (brew metadata):"
+            brew info --json=v2 $F | ${{ matrix.py }} -c 'import json,sys; [print(f["name"], f["versions"]["stable"], f["license"]) for f in json.load(sys.stdin)["formulae"]]'
+          } | tee sizes.txt
+          ${{ matrix.py }} "$H" run --candidate "${{ matrix.name }}" --shell "$BIN/bash" \
+            --path "$BIN" --allow "$BIN" \
+            --expected expected --cases "$CASES" --out results
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.name }}
+          path: |
+            results
+            sizes.txt
+          if-no-files-found: warn
+
+  table:
+    name: result table
+    needs: candidate
+    if: always() && needs.candidate.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: all
+      - name: Print table
+        run: |
+          python3 "$H" table all | tee table.txt
+          { echo '### pass / differ / missing'; echo '```'; cat table.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
