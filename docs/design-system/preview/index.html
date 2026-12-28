@@ -2235,7 +2235,7 @@ function artGroups(){
   const g=new Map();
   const lib=id=>{const q=ART.find(x=>x.id===id);return q&&q.grp?q.grp:id};
   artAll().forEach(p=>{const k=p.lines&&p.grp?p.grp:SCAL[p.id]&&ART.some(x=>x.id===SCAL[p.id])?lib(SCAL[p.id]):p.id;if(!g.has(k))g.set(k,[]);g.get(k).push(p)});
-  return [...g.values()].map(ms=>ms.sort((a,b)=>SORD[a.size]-SORD[b.size])).filter(ms=>artPass(ms[ms.length-1])&&ms.some(sizePass));
+  return [...g.values()].map(ms=>ms.sort((a,b)=>SORD[a.size]-SORD[b.size])).filter(ms=>artPass(ms[ms.length-1])&&(SW.af.size==='all'||ms.some(m=>m.size===SW.af.size)||(ms.length===1&&ms[0].size==='any')));
 }
 /* use a piece; one that is bigger than the art box widens the box around its centre */
 const useArt=id=>{const q=artById(id);tedit('a-img',t=>{const x=artItem(t);x.img=id;if(q&&q.lines&&q.columns>x.w){const cx=x.x+x.w/2;x.w=q.columns;x.h=q.rows;x.x=clamp(Math.round(cx-q.columns/2),0,Math.max(0,DW-q.columns))}},{render:true})};
@@ -2442,7 +2442,7 @@ function boot(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(resize);
 }
 boot();
-window.__tb={items:()=>ITEMS.map(i=>({id:i.id,kind:i.kind,x:i.x,y:i.y,w:i.w,h:i.h||1})),S:()=>S,paint,dims:()=>({cols,rows,cw,lh}),floor:()=>floorMix(),dimFloor:()=>dimFloor(),text:()=>grid.textContent,tabs:()=>tabs,scr:()=>SCR,themes:()=>THEMES,pal:()=>PAL,registerArt,tpls:()=>allTpls(),cur:()=>curTpl(),layout:(w,t)=>layoutStart(w,t||curTpl())};
+window.__tb={items:()=>ITEMS.map(i=>({id:i.id,kind:i.kind,x:i.x,y:i.y,w:i.w,h:i.h||1})),S:()=>S,paint,dims:()=>({cols,rows,cw,lh}),floor:()=>floorMix(),dimFloor:()=>dimFloor(),text:()=>grid.textContent,tabs:()=>tabs,scr:()=>SCR,themes:()=>THEMES,pal:()=>PAL,registerArt,tpls:()=>allTpls(),cur:()=>curTpl(),layout:(w,t,H)=>layoutStart(w,t||curTpl(),H)};
 })();
 </script>
 </body>
