@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>templebash preview</title>
-<meta name="claude:search" content="Clickable preview of templebash, an offline terminal emulator drawn entirely as a text interface in the spirit of btop. Five themes, tabs and status bar as text, boxed panes you can split, drag, swap and close, a slash menu, text-drawn start screen art with titled boxes, settings, plugin manager and first-run setup as full-pane text screens, and a sample system monitor with braille graphs. All content is sample data.">
+<meta name="claude:search" content="Clickable preview of templebash, an offline terminal emulator drawn entirely as a text interface in the spirit of btop. Five themes, a quiet tab line and a one-line footer as text, boxed panes you can split, drag, swap and close, a slash menu, text-drawn start screen art with titled boxes, settings, plugin manager and first-run setup as full-pane text screens, and a sample system monitor with braille graphs. All content is sample data.">
 <style>
 /* One monospace font at one cell size. Everything in the terminal is a character on a grid; the page only draws colour, bold, dim and inverse.
    Theme tokens (--t-*) are generated from the palette table in the script. */
@@ -468,7 +468,7 @@ function rowsOfBuf(b){
 
 /* ---------- sessions, tabs, panes ---------- */
 const UI={focus:null,edit:null,et:null,caret:0};
-let tabs=[],wt=null,sessions=[],sessSeq=0,tabSeq=0,shellSeq=1,mainSession=null,SCR=null,MENU=null,TOAST=null,PD=null,ITEMS=[],CUR=null,OVL=null,STACK=false,PANEPOS=null,NAV=[];
+let tabs=[],wt=null,sessions=[],sessSeq=0,tabSeq=0,shellSeq=1,mainSession=null,SCR=null,MENU=null,TOAST=null,PD=null,ITEMS=[],CUR=null,OVL=null,STACK=false,PANEPOS=null,NAV=[],HOV=null,TOPY=0;
 const MINW=16,MINH=6;
 const A=()=>wt&&wt.focus;
 const rn=(t,c)=>[t,c||'fg'];
@@ -548,24 +548,27 @@ function toast(m){TOAST={m,until:Date.now()+4200};clearTimeout(toast.t);toast.t=
 const FS_DIRS='usr etc home bin var tmp opt dev proc sys lib root mnt srv boot run'.split(' ');
 const isRealPath=t=>{const w=t.split(/\s+/)[0];return /^\/.*\//.test(w)||(w[0]==='/'&&FS_DIRS.includes(w.slice(1)))};
 const CMDS=[
- {c:'/theme',d:'Switch the colour theme. Try /theme mars'},
- {c:'/settings',d:'Open Settings'},
- {c:'/plugins',d:'Manage Claude and Codex plugins'},
- {c:'/plugins claude',d:'Plugins for Claude only'},
- {c:'/plugins codex',d:'Plugins for Codex only'},
- {c:'/split right',d:'New pane on the right'},
- {c:'/split down',d:'New pane below'},
- {c:'/close',d:'Close this pane (the tab if it is the only one)'},
- {c:'/monitor',d:'Go to the sample system monitor'},
- {c:'/setup',d:'Replay the first-run setup'}
+ {c:'/new',d:'New tab',k:'alt+t'},
+ {c:'/split right',d:'Pane on the right',k:'alt+r'},
+ {c:'/split down',d:'Pane below',k:'alt+d'},
+ {c:'/close',d:'Close pane or tab',k:'alt+x'},
+ {c:'/settings',d:'Open Settings',k:'alt+s'},
+ {c:'/plugins',d:'Manage plugins',k:'alt+p'},
+ {c:'/plugins claude',d:'Claude only'},
+ {c:'/plugins codex',d:'Codex only'},
+ {c:'/theme',d:'Colour theme'},
+ {c:'/monitor',d:'System monitor'},
+ {c:'/shortcuts',d:'List shortcuts'},
+ {c:'/setup',d:'First-run setup'}
 ];
+const SHORTS=[['alt+t','new tab'],['alt+1 to 9','go to tab 1 to 9'],['alt+r','split right'],['alt+d','split down'],['alt+x','close pane, or tab if alone'],['alt+s','settings'],['alt+p','plugins'],['alt+arrows','move between panes'],['alt+shift+arrows','swap panes'],['ctrl+alt+arrows','resize a pane'],['ctrl+l','clear the screen'],['/','command menu'],['esc','close a screen or the menu'],['1 to 4','settings sections']];
 function matchCmds(txt){
   if(txt[0]!=='/'||isRealPath(txt))return null;
   const q=txt.slice(1).toLowerCase();
   return CMDS.map(c=>{const n=c.c.slice(1);return{...c,r:n.startsWith(q)?0:n.includes(q)?1:9}}).filter(c=>c.r<9).sort((a,b)=>a.r-b.r);
 }
 function menuUpdate(){
-  const s=A();if(SCR||!s||s.kind!=='sh'){MENU=null;return}
+  const s=A();if(SCR||!s||(s.kind!=='sh'&&!(s.kind==='mon'&&s.line[0]==='/'))){MENU=null;return}
   const m=matchCmds(s.line);if(!m||!m.length){MENU=null;return}
   MENU={items:m,sel:clamp(MENU?MENU.sel:0,0,m.length-1)};
 }
@@ -594,7 +597,7 @@ function run(s,t){
     case 'ls':say(s,[['docs','bl b'],['  ',''],['src','bl b'],['  ',''],['target','bl b'],['  Cargo.toml  LICENSE','fg']]);break;
     case 'git':if(a[0]==='status'){say(s,[['On branch ','fg'],['main','fg b']]);sayT(s,'nothing to commit, working tree clean')}else if(a[0]==='log'){[['a41c9e2','Add start screen templates'],['7be03d1','Wire slash command menu'],['19d88f0','First commit']].forEach(r=>say(s,[[r[0]+' ','ye'],[r[1],'fg']]))}else sayT(s,'git: sample only, try "git status" or "git log"');break;
     case 'colors':say(s,[['red  ','rd b'],['green  ','gn b'],['yellow  ','ye b'],['blue  ','bl b'],['magenta  ','mg b'],['cyan  ','cy b'],['dim','dm']]);break;
-    case 'help':sayT(s,'Sample commands: ls  pwd  whoami  date  echo  uname  git status  git log  colors  clear');say(s,[['Slash commands: ','fg'],['/theme  /settings  /plugins  /plugins claude  /plugins codex  /split right  /split down  /close  /monitor  /setup','ac']]);break;
+    case 'help':sayT(s,'Sample commands: ls  pwd  whoami  date  echo  uname  git status  git log  colors  clear');say(s,[['Slash commands: ','fg'],['/new  /split right  /split down  /close  /settings  /plugins  /plugins claude  /plugins codex  /theme  /monitor  /shortcuts  /setup','ac']]);break;
     case 'exit':sayT(s,'This preview keeps the window open.');break;
     default:sayT(s,'bash: '+c+': command not found');
   }
@@ -611,6 +614,8 @@ function slash(s,t){
     openScreen('plugins');PS.side=arg||'all';sayT(s,'Opened the plugin manager'+(arg?' for '+(arg==='claude'?'Claude':'Codex'):' for Claude and Codex')+'.');
   }else if(cmd==='/split'){if(arg==='right'||arg==='down')splitSession(s,arg);else sayT(s,'Usage: /split right or /split down')}
   else if(cmd==='/close')closePane(s);
+  else if(cmd==='/new')newTabCmd();
+  else if(cmd==='/shortcuts')SHORTS.forEach(r=>say(s,[[r[0].padEnd(18),'ac'],[r[1],'fg']]));
   else if(cmd==='/monitor'){const m=tabs.find(x=>leaves(x.root).some(l=>l.s.kind==='mon'));if(m)selectTab(m);else sayT(s,'The monitor tab was closed.')}
   else if(cmd==='/setup'){openScreen('setup');sayT(s,'Opened the first-run setup.')}
   else sayT(s,'Unknown command '+cmd+'. Type / to see the list.');
@@ -622,7 +627,7 @@ let TARGET=null,TKEY='';
 function syncTarget(){
   let key='',t=null;const s=A();
   if(UI.edit&&UI.et){key='e:'+UI.edit;t=UI.et}
-  else if(!SCR&&s&&s.kind==='sh'){key='s:'+s.id;t={get:()=>s.line,set:(v,c)=>{s.line=v;s.caret=c;s.hi=-1;s.scroll=0;menuUpdate()},max:120,caret:()=>s.caret}}
+  else if(!SCR&&s&&(s.kind==='sh'||s.kind==='mon')){key='s:'+s.id;t={get:()=>s.line,set:(v,c)=>{if(s.kind==='mon'&&v[0]!=='/'){v='';c=0;kb.value=''}s.line=v;s.caret=c;s.hi=-1;s.scroll=0;menuUpdate()},max:120,caret:()=>s.caret}}
   if(key!==TKEY){TKEY=key;TARGET=t;if(t){kb.maxLength=t.max;kb.value=t.get();const c=t.caret();kb.setSelectionRange(c,c)}else kb.value=''}
 }
 kb.addEventListener('input',()=>{if(!TARGET){kb.value='';return}const c=kb.selectionStart==null?kb.value.length:kb.selectionStart;TARGET.set(kb.value,c);if(UI.edit)UI.caret=c;paint()});
@@ -632,29 +637,41 @@ kb.addEventListener('keyup',syncCaret);kb.addEventListener('focus',()=>paint());
 
 /* ---------- frame: tab bar, panes or a screen, status bar ---------- */
 const PCOLCLS=()=>PCLS[S.panes.color];
+/* top line: tab names only, on the terminal's own background. Hidden with one tab. The close and add marks show on hover only. */
 function drawTabs(b){
-  b.fill(0,0,cols,1,'bb');let x=1;
-  tabs.forEach((t,i)=>{
-    const lab=(i+1)+':'+t.focus.title.slice(0,14),on=t===wt&&!SCR,txt=' '+lab+' ';if(x+txt.length>cols-4)return;
-    if(on)b.put(x,0,txt,'iv b');else{b.put(x,0,txt,'dm bb');b.put(x+1,0,String(i+1),'ac b bb')}
-    b.items.push({id:'tab'+t.id,x,y:0,w:txt.length,click:()=>selectTab(t)});x+=txt.length+1});
-  b.put(x,0,' + ','ac b bb');b.items.push({id:'newtab',x,y:0,w:3,click:newTabCmd});
-  if(cols>60)b.put(cols-11,0,'templebash','fa bb');
+  b.items.push({id:'bar',kind:'hov',x:0,y:0,w:cols,hov:'bar'});
+  /* names shrink to fit; if they still do not fit, the row scrolls so the open tab stays visible */
+  const avail=cols-3,wOf=L=>tabs.map(t=>Math.min(t.focus.title.length,L)+3);
+  let L=16;while(L>3&&wOf(L).reduce((a,v)=>a+v,0)>avail)L--;
+  const ws=wOf(L),ai=Math.max(0,tabs.indexOf(wt));let i0=0,i1=tabs.length;
+  while(i0<ai&&ws.slice(i0,ai+1).reduce((a,v)=>a+v,0)>avail)i0++;
+  let tot=0;for(i1=i0;i1<tabs.length&&tot+ws[i1]<=avail;i1++)tot+=ws[i1];
+  let x=1;
+  tabs.slice(i0,i1).forEach(t=>{
+    const lab=t.focus.title.slice(0,L),w=lab.length+3,on=t===wt,hv=HOV==='t'+t.id;
+    b.put(x,0,lab,on?'fg b':'dm');
+    b.items.push({id:'tab'+t.id,kind:'tab',x,y:0,w:lab.length+2,hov:'t'+t.id,click:()=>selectTab(t)});
+    if(hv){b.put(x+lab.length+1,0,'x','dm');b.items.push({id:'tabx'+t.id,kind:'tabx',title:'close tab',x:x+lab.length,y:0,w:3,click:()=>closeTab(t)})}
+    x+=w});
+  if(x<cols-1&&HOV&&(HOV==='bar'||HOV[0]==='t')){b.put(x,0,'+','dm');b.items.push({id:'newtab',kind:'tabx',title:'new tab',x,y:0,w:2,click:newTabCmd})}
 }
 function newTabCmd(){const s=newSession('new tab','~'),t=newTab(s);selectTab(t)}
-function hintBar(items,room){let x=0,out=[];for(const it of items){const L=it.k.length+1+it.l.length+2;if(x+L>room)break;out.push({...it,at:x});x+=L}return out}
+function openMenu(){
+  const s=A();if(SCR||!s)return;
+  s.line='/';s.caret=1;kb.value='/';kb.focus({preventScroll:true});kb.setSelectionRange(1,1);menuUpdate();paint();
+}
+/* bottom line: dim text on the same background. Folder left, "/ commands" right. A notice takes the line for a few seconds. */
 function drawStatus(b,y){
-  b.fill(0,y,cols,1,'bb');
-  if(TOAST){b.put(1,y,'\u258c '+TOAST.m.slice(0,cols-4),'ac b bb');return}
-  let hints;
-  if(SCR){hints=UI.edit?[{k:'enter',l:'done'},{k:'esc',l:'done'}]:[{k:'tab',l:'next'},{k:'\u2190\u2191\u2193\u2192',l:'move'},{k:'enter',l:'select'},{k:'esc',l:'close'}]}
-  else hints=[{k:'/',l:'commands'},{k:'alt+s',l:'settings',f:()=>openScreen('settings','appearance')},{k:'alt+p',l:'plugins',f:()=>openScreen('plugins')},{k:'alt+t',l:'tab',f:newTabCmd},{k:'alt+r',l:'right',f:()=>splitSession(A(),'right')},{k:'alt+d',l:'down',f:()=>splitSession(A(),'down')},{k:'alt+x',l:'close',f:()=>closePane(A())}];
-  const s=A(),info=' '+THEMES[S.theme].name.toLowerCase()+' \u00b7 '+PSZ.w+'\u00d7'+PSZ.h+(wt&&leaves(wt.root).length>1?' \u00b7 pane '+(leaves(wt.root).findIndex(l=>l.s===s)+1)+'/'+leaves(wt.root).length:'')+' ';
-  const showInfo=cols>=70;let room=cols-(showInfo?info.length+1:0)-1;
-  if(showInfo)b.put(0,y,info,'dm bb');
-  const hs=hintBar(hints,room);let tot=0;hs.forEach(h=>tot=h.at+h.k.length+1+h.l.length+2);
-  let x=cols-tot-1+0;if(x<0)x=0;
-  hs.forEach(h=>{const hx=x+h.at;b.put(hx,y,h.k,'ac b bb');b.put(hx+h.k.length,y,' '+h.l,'dm bb');if(h.f)b.items.push({id:'hint-'+h.l,x:hx,y,w:h.k.length+1+h.l.length,click:h.f})});
+  if(TOAST){b.put(1,y,'\u258c '+TOAST.m.slice(0,cols-4),'ac');return}
+  if(SCR){
+    const l=UI.edit?'esc done':'esc close',r='tab next';
+    b.put(1,y,l,'dm');b.items.push({id:'st-esc',kind:'st',x:1,y,w:l.length,click:()=>{if(UI.edit){stopEdit();paint()}else closeScreen()}});
+    b.put(cols-1-r.length,y,r,'dm');return;
+  }
+  const s=A(),r='/ commands',cwd=s?s.cwd:'';
+  b.put(1,y,cwd.slice(0,Math.max(0,cols-r.length-6)),'dm');
+  b.put(cols-1-r.length,y,r,'dm');
+  b.items.push({id:'st-cmds',kind:'st',x:cols-r.length-3,y,w:r.length+3,click:openMenu});
 }
 function ps(s){return [[s.cwd,'bl'],[' ',''],['$','gn b'],[' ','']]}
 function sessRows(s,w){
@@ -678,18 +695,26 @@ function drawSh(b,s,x,y,w,h,act){
   if(act&&crow>=start&&crow<end){CUR={x:x+cpos%w,y:y+crow-start,ch:s.line[s.caret]||' '};PANEPOS={x,y,w,h,py:CUR.y}}
   b.items.push({id:'body'+s.id,x,y,w,h,kind:'body',click:()=>setActive(s),wheel:d=>{s.scroll=clamp(s.scroll-d,0,maxS);paint()}});
 }
-function drawLeaf(b,n,num,multi,t){
+function drawLeaf(b,n,multi,t){
   const s=n.s,r=n.rect,act=t.focus===s,st=S.panes.line,pad=cols<60?0:1;
-  const bc=act&&multi?'ac':PCOLCLS(),ctl=r.w>=26?[['[','fa'],['|','ac'],[']','fa'],['[','fa'],['-','ac'],[']','fa'],['[','fa'],['x','rd'],[']','fa']]:[['[','fa'],['x','rd'],[']','fa']];
-  b.box(r.x,r.y,r.w,r.h,st,{bc,title:[[String(num),'ac b'],[' '+s.title,act?'fg b':'dm']],right:ctl});
-  const L=rlen(ctl),x0=r.x+r.w-2-L,tn=ctl.length/3;
-  if(r.w>L+8)b.items.push({id:'pt'+s.id,kind:'ptitle',x:r.x+2,y:r.y,w:r.w-L-6,
+  if(!multi){
+    /* one pane: no frame, no title, no marks. The text gets the whole area. */
+    const ix=r.x+pad,iw=r.w-2*pad,ih=r.h;
+    if(act){PSZ.w=Math.max(10,iw);PSZ.h=Math.max(2,ih)}
+    if(s.kind==='mon')drawMon(b,s,ix,r.y,iw,ih,act);else drawSh(b,s,ix,r.y,iw,ih,act&&!SCR);
+    return;
+  }
+  b.items.push({id:'pr'+s.id,kind:'hov',x:r.x,y:r.y,w:r.w,h:r.h,hov:'p'+s.id});
+  const bc=act?'ac':PCOLCLS(),ctl=r.w>=26?[['[|]','dm'],['[-]','dm'],['[x]','dm']]:[['[x]','dm']],L=rlen(ctl),x0=r.x+r.w-2-L,tn=ctl.length;
+  const marks=act||HOV==='p'+s.id;
+  b.box(r.x,r.y,r.w,r.h,st,{bc,title:[[s.title,act?'fg b':'dm']],right:marks?ctl:null});
+  if(r.w>L+8)b.items.push({id:'pt'+s.id,kind:'ptitle',x:r.x+2,y:r.y,w:r.w-L-6,hov:'p'+s.id,
     down:(cx,cy)=>{PD={node:n,t,x0:cx,y0:cy,cx,cy,on:false,tgt:null}},
     move:(cx,cy)=>{if(!PD)return;if(!PD.on&&Math.abs(cx-PD.x0)+Math.abs(cy-PD.y0)<2)return;PD.on=true;PD.cx=cx;PD.cy=cy;PD.tgt=dropTarget(cx,cy);paint()},
     up:()=>{const p=PD;PD=null;if(!p)return;if(!p.on){setActive(s);return}
       if(p.tgt){if(p.tgt.kind==='swap')swapSessions(t,s,p.tgt.leaf.s);else moveSession(t,s,p.tgt.leaf.s,p.tgt.side);t.focus=s;toast(p.tgt.kind==='swap'?'Swapped panes.':'Moved pane.')}else paint()}});
   const acts=[['split right',()=>splitSession(s,'right')],['split down',()=>splitSession(s,'down')],['close pane',()=>closePane(s)]].slice(3-tn);
-  acts.forEach((a,i)=>b.items.push({id:'pc'+s.id+i,x:x0+i*3,y:r.y,w:3,title:a[0],click:()=>{t.focus=s;a[1]()}}));
+  if(marks)acts.forEach((a,i)=>b.items.push({id:'pc'+s.id+i,x:x0+i*3,y:r.y,w:3,title:a[0],click:()=>{t.focus=s;a[1]()}}));
   const ix=r.x+1+pad,iy=r.y+1,iw=r.w-2-2*pad,ih=r.h-2;
   if(act){PSZ.w=Math.max(10,iw);PSZ.h=Math.max(2,ih)}
   if(s.kind==='mon')drawMon(b,s,ix,iy,iw,ih,act);else drawSh(b,s,ix,iy,iw,ih,act&&!SCR);
@@ -697,9 +722,9 @@ function drawLeaf(b,n,num,multi,t){
 function drawPanes(b,X,Y,W,H){
   STACK=W<64;const ls=[];layout(wt.root,{x:X,y:Y,w:W,h:H},ls);const multi=ls.length>1;
   CUR=null;PANEPOS=null;
-  ls.forEach((n,i)=>drawLeaf(b,n,i+1,multi,wt));
+  ls.forEach(n=>drawLeaf(b,n,multi,wt));
   const divs=(n)=>{if(n.t==='leaf')return;const r=n.rect,row=n.eff==='row',L=row?r.w:r.h;let la0=0,p0=0;
-    b.items.push({id:'div',kind:'div',cur:row?'col-resize':'row-resize',x:row?r.x+n.la-1:r.x,y:row?r.y:r.y+n.la-1,w:row?2:r.w,h:row?r.h:2,
+    b.items.push({id:'div',kind:'div',cur:row?'col-resize':'row-resize',x:row?r.x+n.la-1:r.x,y:row?r.y:r.y+n.la-1,w:row?2:r.w,h:row?r.h:1,
       down:(cx,cy)=>{la0=n.la;p0=row?cx:cy},
       move:(cx,cy)=>{const la=clamp(la0+(row?cx:cy)-p0,n.mA,L-n.mB);n.r=la/L;paint()}});
     divs(n.a);divs(n.b)};
@@ -710,12 +735,14 @@ function drawPanes(b,X,Y,W,H){
 function drawMenu(b){
   if(!MENU||!PANEPOS)return;
   const items=MENU.items,P=PANEPOS,mw=Math.min(P.w,56),n=items.length,mh=n+3;
-  let y=P.py-mh;if(y<1)y=P.py+1;if(y+mh>rows-1)y=Math.max(1,rows-1-mh);
+  let y=P.py-mh;if(y<TOPY)y=P.py+1;if(y+mh>rows-1)y=Math.max(1,rows-1-mh);
   const x=P.x;b.fill(x,y,mw,mh,'bs');b.box(x,y,mw,mh,'thin',{bc:'ac',fc:'bs',title:T('commands','c')});
   const cwid=Math.min(16,Math.floor(mw/2));
   items.forEach((c,i)=>{const sel=i===MENU.sel,yy=y+1+i;
     b.put(x+1,yy,' '.repeat(mw-2),sel?'iv':'bs');
-    b.put(x+2,yy,c.c.padEnd(cwid),sel?'iv b':'ac b bs');b.put(x+2+cwid,yy,c.d.slice(0,Math.max(0,mw-cwid-5)),sel?'iv':'dm bs');
+    const kl=mw>=36&&c.k?c.k.length+1:0;
+    b.put(x+2,yy,c.c.padEnd(cwid),sel?'iv b':'ac b bs');b.put(x+2+cwid,yy,c.d.slice(0,Math.max(0,mw-cwid-5-kl)),sel?'iv':'dm bs');
+    if(kl)b.put(x+mw-1-kl,yy,c.k,sel?'iv':'dm bs');
     b.items.push({id:'mn'+i,kind:'menu',x:x+1,y:yy,w:mw-2,hover:()=>{if(MENU.sel!==i){MENU.sel=i;paint()}},click:()=>{s2().line=c.c;s2().caret=c.c.length;kb.value=c.c;kb.focus();submit(s2())}})});
   const fy=y+mh-2;b.runs(x+2,fy,[['enter','ac b bs'],[' run  ','dm bs'],['tab','ac b bs'],[' fill  ','dm bs'],['esc','ac b bs'],[' close','dm bs']],mw-4);
 }
@@ -736,8 +763,9 @@ function drawScreen(b,x,y,w,h){
 }
 function frame(){
   const b=new Buf(cols,rows,true);CUR=null;OVL=null;PANEPOS=null;NAV=[];
-  drawTabs(b);
-  if(SCR)drawScreen(b,0,1,cols,rows-2);else drawPanes(b,0,1,cols,rows-2);
+  const top=!SCR&&tabs.length>1?1:0;TOPY=top;
+  if(top)drawTabs(b);
+  if(SCR)drawScreen(b,0,0,cols,rows-1);else drawPanes(b,0,top,cols,rows-top-1);
   drawStatus(b,rows-1);drawMenu(b);
   /* editing a text field: put the cursor on it */
   if(SCR&&UI.edit){const f=b.items.find(i=>i.id===UI.edit);if(f)CUR={x:f.x+1+Math.min(UI.caret-(f.vs||0),f.w-3),y:f.y,ch:(UI.et&&UI.et.get()[UI.caret])||' '}}
@@ -804,11 +832,11 @@ function boxLayout(W,specs){
 }
 function headBuf(W,left,tabsDef){
   const b=new Buf(W,1);b.fill(0,0,W,1,'');let x=1;
-  if(tabsDef){tabsDef.forEach((t,i)=>{const txt=' '+(i+1)+' '+t.label+' ',on=t.on,foc=UI.focus===t.id;
-    b.put(x,0,txt,foc?'iv b':on?'sl b':'dm');if(!on&&!foc)b.put(x+1,0,String(i+1),'ac b');
-    b.items.push({id:t.id,kind:'tab',x,y:0,w:txt.length,click:t.go,adj:d=>{t.step(d);return true}});x+=txt.length+1})}
-  else b.runs(1,0,left,W-14);
-  const cl=' [ close ] ';if(W>cl.length+x+2){const foc=UI.focus==='scr-close';b.put(W-cl.length-1,0,cl,foc?'iv':'fg');b.items.push({id:'scr-close',kind:'btn',x:W-cl.length-1,y:0,w:cl.length,click:closeScreen})}
+  if(tabsDef){tabsDef.forEach(t=>{const foc=UI.focus===t.id,lab=t.label;
+    b.put(x,0,foc?' '+lab+' ':lab,foc?'iv b':t.on?'fg b':'dm');const w=lab.length+(foc?2:0);
+    b.items.push({id:t.id,kind:'tab',x,y:0,w,click:t.go,adj:d=>{t.step(d);return true}});x+=w+3})}
+  else b.runs(1,0,left,W-8);
+  const cl='esc';if(W>x+cl.length){const foc=UI.focus==='scr-close',w=foc?cl.length+2:cl.length,cx=W-w-1;b.put(cx,0,foc?' '+cl+' ':cl,foc?'iv':'dm');b.items.push({id:'scr-close',kind:'btn',x:cx,y:0,w,click:closeScreen})}
   return b;
 }
 
@@ -851,7 +879,7 @@ function winPreview(f,iw){
 }
 const ctrRows=()=>{
   const p=PAL[S.theme],ansi=['red','green','yellow','blue','magenta','cyan'],low=ansi.reduce((m,n)=>{const r=ratio(p[n],p.bg);return r<m[1]?[n,r]:m},['',99]);
-  return [['Text',ratio(p.fg,p.bg)],['Dim text',ratio(p.dim,p.bg)],['Dim on bars',ratio(p.dim,p.bg2)],['Accent',ratio(p.acc,p.bg)],['Accent label',ratio(p.accfg,p.acc)],['Lowest ANSI ('+low[0]+')',low[1]]];
+  return [['Text',ratio(p.fg,p.bg)],['Dim text',ratio(p.dim,p.bg)],['Dim on menus',ratio(p.dim,p.bg2)],['Accent',ratio(p.acc,p.bg)],['Accent label',ratio(p.accfg,p.acc)],['Lowest ANSI ('+low[0]+')',low[1]]];
 };
 function secSpecs(sec,wide,hmax){
   const L=[];
@@ -1045,14 +1073,14 @@ function listDraw(f,iw){
   body.forEach(fn=>fn());
 }
 SCRN.plugins=function(W,H){
-  const head=headBuf(W,[['Plugins','ac b'],['  sample data','dm']]);
+  const head=headBuf(W,[['Plugins','fg b'],['   sample data','dm']]);
   return {head,sw:0,side:null,body:boxLayout(W,[{title:'account',hot:'a',draw:signinDraw},{title:'filter',hot:'f',draw:filterDraw},{title:'plugins',hot:'p',full:true,draw:listDraw}])};
 };
 
 /* ---------- first-run setup ---------- */
 SCRN.setup=function(W,H){
   const wide=W>=100,sw=wide?clamp(Math.floor(W*.42),44,64):0;
-  const head=headBuf(W,[['Welcome to templebash','ac b'],['  preview of the first run','dm']]);
+  const head=headBuf(W,[['Welcome to templebash','fg b'],['   preview of the first run','dm']]);
   const L={head,sw,side:null};
   if(wide){const sb=new Buf(sw,H-1);sb.blit(rbox(previewSpec('start',H-4),sw,H-1),0,0);L.side=sb}
   const busy=SU.prog!=null;
@@ -1108,6 +1136,7 @@ function braille(hist,wc,hc){
 }
 const meter=(v,w)=>{const n=Math.round(clamp(v,0,1)*w);return [['\u25a0'.repeat(n),v>.8?'rd':v>.55?'ye':'gn'],['\u25a1'.repeat(w-n),'dm']]};
 function drawMon(b,s,x,y,w,h,act){
+  if(act)PANEPOS={x,y,w,h,py:y+h-1};
   const sorts={cpu:'cpu%',mem:'mem%',pid:'pid',name:'name'},wide=w>=60;
   const cpuH=h>=26?Math.min(11,Math.floor(h*.3)):h>=15?7:0,midH=h>=26?7:0;
   let yy=y;const bx=(X,Y,Wd,Hd,title,hot,right)=>b.box(X,Y,Wd,Hd,'thin',{bc:'fa',title:T(title,hot),right});
@@ -1319,7 +1348,9 @@ tty.addEventListener('pointermove',e=>{
   }
   const o=hit(cx,cy);tty.style.cursor=o?(o.cur||(o.kind==='body'?'text':(o.click||o.down)?'pointer':'default')):'default';
   if(o&&o.hover)o.hover();
+  if(e.pointerType!=='touch'){const h=hit(cx,cy,'hov'),hv=h?h.hov:null;if(hv!==HOV){HOV=hv;paint()}}
 });
+tty.addEventListener('pointerleave',e=>{if(!PTR&&HOV){HOV=null;paint()}});
 const endPtr=e=>{
   if(!PTR)return;const [cx,cy]=cellOf(e),p=PTR;PTR=null;
   try{tty.releasePointerCapture(e.pointerId)}catch(_){}
@@ -1378,13 +1409,13 @@ function screenKey(e){
 }
 function termKey(e){
   const s=A(),k=e.key;if(!s)return;
-  if(s.kind==='mon'){monKey(e);return}
+  if(s.kind==='mon'&&!MENU&&k!=='/'){monKey(e);return}
   const setLine=v=>{s.line=v;s.caret=v.length;kb.value=v;kb.setSelectionRange(v.length,v.length)};
   if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();
     if(MENU){MENU.sel=(MENU.sel+(k==='ArrowDown'?1:-1)+MENU.items.length)%MENU.items.length;paint()}
     else if(s.hist.length){s.hi=k==='ArrowUp'?Math.min(s.hist.length-1,s.hi+1):Math.max(-1,s.hi-1);setLine(s.hi<0?'':s.hist[s.hist.length-1-s.hi]);paint()}}
   else if(k==='Tab'){e.preventDefault();if(MENU){setLine(MENU.items[MENU.sel].c);menuUpdate();paint()}}
-  else if(k==='Escape'&&MENU){e.preventDefault();MENU=null;paint()}
+  else if(k==='Escape'&&MENU){e.preventDefault();MENU=null;if(s.kind==='mon')setLine('');paint()}
   else if(k==='Enter'){e.preventDefault();if(MENU)setLine(MENU.items[MENU.sel].c);submit(s)}
   else if(k==='l'&&e.ctrlKey){e.preventDefault();s.lines=[];paint()}
   else if(k==='PageUp'||k==='PageDown'){e.preventDefault();s.scroll=Math.max(0,s.scroll+(k==='PageUp'?1:-1)*Math.max(1,(PANEPOS?PANEPOS.h:10)-2));paint()}
