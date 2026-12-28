@@ -2,6 +2,7 @@
 //! the bars and the questions.
 
 mod splits;
+mod start;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

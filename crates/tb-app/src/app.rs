@@ -65,6 +65,7 @@ impl App {
                     can_redo: self.store.can_redo(),
                 };
                 window.settings.sync(Arc::clone(&settings), history);
+                window.terminal.show_start_screen(&settings);
                 window.terminal.explain_command_prompt(
                     settings.shell == ShellChoice::Default
                         && ShellCommand::system_default_is_command_prompt(),
