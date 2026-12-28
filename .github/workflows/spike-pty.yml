@@ -1,0 +1,77 @@
+name: spike-pty
+
+# Throwaway proof: candidate shells inside a PTY driven from Rust
+# (ConPTY on Windows). A failed check of a candidate is a recorded result.
+# The job fails only when the harness breaks or the Linux bash baseline fails.
+
+on:
+  push:
+    branches: [claude/adoring-clarke-rhcb08]
+    paths:
+      - "spikes/pty/**"
+      - ".github/workflows/spike-pty.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pty:
+    name: pty / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo (registry, harness build, brush binary)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/brush
+            ~/.cargo/bin/brush.exe
+            spikes/pty/target
+          key: pty-${{ runner.os }}-${{ hashFiles('spikes/pty/Cargo.lock') }}-brush-0.5.0
+          restore-keys: pty-${{ runner.os }}-
+
+      - name: Install brush-shell 0.5.0 (a failure is a recorded result)
+        continue-on-error: true
+        run: |
+          rustup update stable --no-self-update
+          if command -v brush >/dev/null; then brush --version; else
+            cargo install brush-shell --version 0.5.0 --locked
+          fi
+
+      - name: Build harness
+        run: cargo build --release --manifest-path spikes/pty/Cargo.toml
+
+      - name: Run checks (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          spikes/pty/target/release/pty-spike --baseline bash \
+            --cand 'bash|bash|--norc|--noprofile|-i' \
+            --cand 'brush|brush|--norc|--noprofile|-i'
+
+      - name: Run checks (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew list bash >/dev/null 2>&1 || brew install bash
+          HB="$(brew --prefix)/bin/bash"
+          "$HB" --version | head -1
+          spikes/pty/target/release/pty-spike \
+            --cand "homebrew-bash|$HB|--norc|--noprofile|-i" \
+            --cand 'brush|brush|--norc|--noprofile|-i'
+
+      - name: Run checks (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          spikes/pty/target/release/pty-spike.exe \
+            --cand 'git-bash|C:\Program Files\Git\bin\bash.exe|--norc|--noprofile|-i' \
+            --cand 'brush|brush|--norc|--noprofile|-i'
