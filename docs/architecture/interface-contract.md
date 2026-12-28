@@ -124,9 +124,12 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
 - Editing a built-in theme or template edits a copy, selects it, and reports its id (BR-set-05).
 - `SelectTheme` also takes the theme's template and cursor style.
 - Editing `Background`, `Text` or `Accent` recomputes the colours that depend on it, as `derive` in the preview does.
-- `LoadProblem`: `Damaged { kept_as, reason }`, `Unreadable`. A missing file is not a problem.
+- `LoadProblem`: `Damaged { kept_as, reason }`, `Newer { version: u32 }`, `Unreadable`. A missing
+  file is not a problem. After `Newer` or `Unreadable` the file is left as it is and every change
+  returns `StoreError::Write`.
 - `StoreError`: `Write`, `UnknownTheme`, `UnknownTemplate`, `BuiltIn`, `Invalid`.
-- `ThemeFileError`: `Json`, `NotATheme`, `Color`.
+- `ThemeFileError`: `Json`, `NotATheme`, `TooLarge` (over 64 KiB), `Version` (a
+  `"templebash-theme"` number other than 1), `Color`.
 - Theme file, as the preview writes it: `{"templebash-theme": 1, "name", "template", "art",
   "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
   selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.

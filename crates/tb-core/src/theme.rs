@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::change::ColorSlot;
 use crate::color::{ColorRole, Rgb};
 use crate::id::{ArtId, TemplateId, ThemeId};
 
@@ -70,6 +71,60 @@ impl ThemeColors {
             ColorRole::Magenta => self.ansi[5],
             ColorRole::Cyan => self.ansi[6],
         }
+    }
+}
+
+/// Text below this contrast ratio is hard to read (BH-set-06, NF-start-12).
+pub const MIN_TEXT_CONTRAST: f64 = 4.5;
+
+/// What a colour is read against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Backdrop {
+    Background,
+    /// [`ThemeColors::surface`].
+    Panel,
+    Selection,
+}
+
+/// One colour pair that is hard to read. The user may keep it; show a warning.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LowContrast {
+    pub slot: ColorSlot,
+    pub backdrop: Backdrop,
+    pub ratio: f64,
+}
+
+impl ThemeColors {
+    /// The pairs under [`MIN_TEXT_CONTRAST`]: text, dim, accent and the coloured
+    /// ANSI entries. ANSI black and white are left out, as in the preview.
+    pub fn low_contrast(&self) -> Vec<LowContrast> {
+        use Backdrop::{Background, Panel, Selection};
+        let mut pairs = vec![
+            (ColorSlot::Text, self.text, Background),
+            (ColorSlot::Dim, self.dim, Background),
+            (ColorSlot::Dim, self.dim, Panel),
+            (ColorSlot::Accent, self.accent, Background),
+            (ColorSlot::Text, self.text, Selection),
+        ];
+        for i in (1..=6u8).chain(9..=14) {
+            pairs.push((ColorSlot::Ansi(i), self.ansi[usize::from(i)], Background));
+        }
+        pairs
+            .into_iter()
+            .filter_map(|(slot, color, backdrop)| {
+                let under = match backdrop {
+                    Background => self.background,
+                    Panel => self.surface,
+                    Selection => self.selection,
+                };
+                let ratio = color.contrast_ratio(under);
+                (ratio < MIN_TEXT_CONTRAST).then_some(LowContrast {
+                    slot,
+                    backdrop,
+                    ratio,
+                })
+            })
+            .collect()
     }
 }
 
