@@ -1,0 +1,267 @@
+name: spike-bundle
+
+# Throwaway proof: bash + GNU tools shipped as one self-contained folder, per OS.
+# Windows: Git for Windows portable, trimmed. macOS: built from pinned GNU tarballs.
+# Both: the folder is MOVED to a path with a space, the original removed, then the
+# 110-case corpus of spikes/commands runs with only that folder on PATH.
+# See spikes/bundle/RESULTS.md. Inputs and their sha256: spikes/bundle/pins.txt.
+
+on:
+  push:
+    branches: [claude/adoring-clarke-rhcb08]
+    paths:
+      - "spikes/bundle/**"
+      - ".github/workflows/spike-bundle.yml"
+
+permissions:
+  contents: read
+
+env:
+  H: spikes/commands/harness.py
+  CASES: spikes/commands/cases
+  PYTHONUTF8: "1"
+
+jobs:
+  expected:
+    name: expected (ubuntu bash + GNU tools)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate expected output
+        run: python3 "$H" gen --cases "$CASES" --out expected
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expected
+          path: expected
+          if-no-files-found: error
+
+  windows:
+    name: windows (Git for Windows portable, trimmed)
+    needs: expected
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: expected
+          path: expected
+      - name: Cache the pinned download
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\dl
+          key: bundle-win-dl-${{ hashFiles('spikes/bundle/pins.txt') }}
+
+      - name: Download (sha256 checked) and extract the portable release
+        run: |
+          New-Item -ItemType Directory out-windows -Force | Out-Null
+          $name = 'PortableGit-2.56.1.2-64-bit.7z.exe'
+          python spikes/bundle/fetch.py $name --pins spikes/bundle/pins.txt --out "$env:RUNNER_TEMP\dl"
+          $exe = "$env:RUNNER_TEMP\dl\$name"
+          "download bytes $((Get-Item $exe).Length)" | Tee-Object out-windows\summary.txt
+          $b = "$env:RUNNER_TEMP\tb\bundle"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          # 7-Zip opens the self-extracting archive; the SFX stub's own -o switch produced nothing on the runner
+          & 'C:\Program Files\7-Zip\7z.exe' x -y -bd -bso0 "-o$b" $exe
+          "extract seconds $([int]$sw.Elapsed.TotalSeconds), 7z exit $LASTEXITCODE" | Tee-Object out-windows\summary.txt -Append
+          Get-ChildItem $b -Force | Select-Object -ExpandProperty Name | Tee-Object out-windows\top-level.txt
+          # what the SFX would run after extraction
+          Get-Content "$b\post-install.bat" -ErrorAction SilentlyContinue | Tee-Object out-windows\post-install-bat.txt | Select-Object -First 40
+          Get-ChildItem "$b\etc\post-install" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Tee-Object out-windows\post-install-before.txt
+          $sw.Restart()
+          $pi = Start-Process cmd -ArgumentList '/c', 'post-install.bat' -WorkingDirectory $b -PassThru -NoNewWindow -RedirectStandardOutput out-windows\post-install-run.txt -RedirectStandardError out-windows\post-install-run-err.txt
+          $done = $pi.WaitForExit(240000); if (-not $done) { $pi.Kill($true) }
+          "post-install.bat finished=$done exit $($pi.ExitCode), seconds $([int]$sw.Elapsed.TotalSeconds); files left in etc\post-install: $((Get-ChildItem "$b\etc\post-install" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ' ')" | Tee-Object out-windows\summary.txt -Append
+          ./spikes/bundle/measure.ps1 -Path $b -Label FULL | Tee-Object out-windows\full.txt | Select-Object -First 30
+          ./spikes/bundle/measure.ps1 -Path $b -Label FULL -Top 60 | Select-Object -Skip 1 > out-windows\full-dirs.txt
+          "--- licence-like files in the full tree (outside share\licenses):"
+          Get-ChildItem $b -Recurse -File -Force -Include 'COPYING*', 'LICENSE*', 'LICENCE*', 'COPYRIGHT*', 'CYGWIN_LICENSE*' | Where-Object { $_.FullName -notmatch '\\share\\licenses\\' } | ForEach-Object { '{0,9:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\licence-files-full.txt
+          "--- LICENSE.txt, last 25 lines:"; Get-Content "$b\LICENSE.txt" -Tail 25
+          "--- README.portable:"; Get-Content "$b\README.portable"
+          "--- usr\share\doc package directories:"; (Get-ChildItem "$b\usr\share\doc" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ' '
+          "--- text files under share\doc that name Cygwin, MSYS2 or the GNU GPL:"
+          Get-ChildItem "$b\usr\share\doc", "$b\ucrt64\share\doc" -Recurse -File -Include *.txt, README*, NEWS*, CYGWIN* -ErrorAction SilentlyContinue | Select-String -Pattern 'Cygwin|MSYS2|GNU General Public' -List | ForEach-Object { '{0}: {1}' -f $_.Path.Substring($b.Length + 1), $_.Line.Trim().Substring(0, [Math]::Min(100, $_.Line.Trim().Length)) } | Select-Object -First 40
+          "FULL: $((Get-Content out-windows\full.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
+
+      - name: Trim
+        run: |
+          $b = "$env:RUNNER_TEMP\tb\bundle"
+          ./spikes/bundle/trim-windows.ps1 -Root $b | Tee-Object out-windows\trim.txt
+          ./spikes/bundle/measure.ps1 -Path $b -Label TRIMMED-KEEP-GCM -Top 40 | Tee-Object out-windows\trimmed-keep-gcm.txt
+          "TRIMMED (keeps Git Credential Manager): $((Get-Content out-windows\trimmed-keep-gcm.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
+          ./spikes/bundle/trim-windows.ps1 -Root $b -Extras | Tee-Object out-windows\trim-extras.txt
+          "--- system gitconfig credential lines before:"; & "$b\ucrt64\bin\git.exe" config --system --show-origin --get-all credential.helper
+          & "$b\ucrt64\bin\git.exe" config --system --unset-all credential.helper
+          "--- after: exit $LASTEXITCODE"; & "$b\ucrt64\bin\git.exe" config --system --show-origin --get-all credential.helper
+          ./spikes/bundle/measure.ps1 -Path $b -Label TRIMMED -Top 40 | Tee-Object out-windows\trimmed.txt
+          "TRIMMED (final, no Git Credential Manager): $((Get-Content out-windows\trimmed.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
+          "--- 60 largest files left:"
+          Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 60 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-after-trim.txt
+          "--- usr\bin and ucrt64\bin left, name and size:"
+          Get-ChildItem "$b\usr\bin", "$b\ucrt64\bin" -File | Sort-Object Length -Descending | ForEach-Object { '{0,10:N0} {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\bin-listing.txt > $null
+          exit 0
+
+      - name: Compress
+        run: |
+          $b = "$env:RUNNER_TEMP\tb\bundle"; $z = "$env:RUNNER_TEMP\tb"; $7z = 'C:\Program Files\7-Zip\7z.exe'
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          & $7z a -tzip -mx=9 -bd -bso0 "$z\bundle.zip" "$b\*"
+          & $7z a -t7z -mx=9 -bd -bso0 "$z\bundle.7z" "$b\*"
+          "COMPRESSED zip $((Get-Item $z\bundle.zip).Length) 7z $((Get-Item $z\bundle.7z).Length) (seconds $([int]$sw.Elapsed.TotalSeconds))" | Tee-Object out-windows\summary.txt -Append
+
+      - name: Move to a path with a space, remove the original
+        run: |
+          $b = "$env:RUNNER_TEMP\tb\bundle"; $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
+          New-Item -ItemType Directory (Split-Path $dst) -Force | Out-Null
+          Move-Item -LiteralPath $b -Destination $dst
+          Remove-Item "$env:RUNNER_TEMP\tb" -Recurse -Force
+          if ((Test-Path $b) -or (Test-Path "$env:RUNNER_TEMP\tb")) { throw 'original still exists' }
+          "moved to: $dst ; original removed" | Tee-Object out-windows\summary.txt -Append
+
+      - name: Git smoke test from the moved folder
+        run: |
+          $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
+          $old = $env:PATH; $env:PATH = "$dst\usr\bin;$dst\ucrt64\bin"; $env:HOME = "$env:RUNNER_TEMP\home-smoke"
+          New-Item -ItemType Directory $env:HOME -Force | Out-Null
+          & "$dst\usr\bin\bash.exe" "$env:GITHUB_WORKSPACE\spikes\bundle\smoke-git.sh" 2>&1 | Tee-Object out-windows\smoke-git.txt
+          $env:PATH = $old
+
+      - name: Corpus, only the moved folder on PATH
+        run: |
+          $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
+          python $env:H run --candidate windows-portablegit-trimmed-moved --shell "$dst\usr\bin\bash.exe" `
+            --path "$dst\usr\bin" --path "$dst\ucrt64\bin" --allow "$dst\usr\bin" --allow "$dst\ucrt64\bin" --allow /usr/bin --allow /ucrt64/bin `
+            --expected expected --cases $env:CASES --out out-windows\results | Tee-Object out-windows\corpus.txt | Select-Object -Last 14
+
+      - name: Corpus again with MSYS=winsymlinks:nativestrict
+        continue-on-error: true
+        run: |
+          $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
+          $env:MSYS = 'winsymlinks:nativestrict'
+          python $env:H run --candidate windows-nativestrict --shell "$dst\usr\bin\bash.exe" `
+            --path "$dst\usr\bin" --path "$dst\ucrt64\bin" --allow "$dst\usr\bin" --allow "$dst\ucrt64\bin" --allow /usr/bin --allow /ucrt64/bin `
+            --expected expected --cases $env:CASES --out out-windows\results-nativestrict | Tee-Object out-windows\corpus-nativestrict.txt | Select-Object -Last 14
+
+      - name: Licences read from the shipped files
+        continue-on-error: true
+        run: |
+          $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
+          $old = $env:PATH; $env:PATH = "$dst\usr\bin;$dst\ucrt64\bin"
+          & "$dst\usr\bin\bash.exe" "$env:GITHUB_WORKSPACE\spikes\bundle\licences.sh" "/usr/share/licenses:/ucrt64/share/licenses" "bash ls find xargs sed grep awk tar gzip diff less git ssh curl" 2>&1 | Out-File out-windows\licences.txt -Encoding utf8
+          $env:PATH = $old
+          (Get-Item "$dst\usr\bin\msys-2.0.dll").VersionInfo | Format-List * | Out-File out-windows\msys-dll-version.txt -Encoding utf8
+          Get-Content "$dst\LICENSE.txt" -TotalCount 40 | Out-File out-windows\LICENSE-head.txt -Encoding utf8
+          Get-ChildItem "$dst\usr\share\licenses", "$dst\ucrt64\share\licenses" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Out-File out-windows\license-dirs.txt -Encoding utf8
+          Get-Content out-windows\licences.txt -TotalCount 60
+
+      - name: Symlinks, standard user, MSYS modes, Developer Mode off and on
+        continue-on-error: true
+        run: |
+          $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
+          ./spikes/bundle/symlink-probe.ps1 -Bundle $dst 2>&1 | Tee-Object out-windows\symlink-probe.txt
+
+      - name: Print the small result files into the log
+        if: always()
+        run: |
+          foreach ($f in 'summary', 'smoke-git', 'corpus', 'corpus-nativestrict', 'symlink-probe', 'licences', 'msys-dll-version', 'LICENSE-head', 'license-dirs', 'trimmed', 'full') {
+            "===== $f"; Get-Content "out-windows\$f.txt" -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bundle-windows
+          path: out-windows
+          if-no-files-found: warn
+
+  macos:
+    name: macos (built from GNU source)
+    needs: expected
+    # runner capacity is short: only when the pushed commit message says [mac]
+    if: contains(github.event.head_commit.message, '[mac]')
+    runs-on: macos-15
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: expected
+          path: expected
+
+      # ------------------------------------------------------------ arm64
+      - name: Restore build cache (arm64)
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/tb-arm64
+          key: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bundle-mac-arm64-
+      - name: Build from pinned tarballs (arm64)
+        run: spikes/bundle/build-macos.sh arm64 "$RUNNER_TEMP/tb-arm64"
+      - name: Save build cache (arm64)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/tb-arm64
+          key: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Measure, trim, compress, move, corpus (arm64)
+        run: spikes/bundle/finalize-macos.sh arm64 "$RUNNER_TEMP/tb-arm64" "$GITHUB_WORKSPACE/out-macos-arm64"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bundle-macos-arm64
+          path: out-macos-arm64
+          if-no-files-found: warn
+
+      # ------------------------------------------------- x86_64 under Rosetta
+      - name: Install Rosetta (x86_64 build on this arm64 runner)
+        continue-on-error: true
+        run: sudo softwareupdate --install-rosetta --agree-to-license && arch -x86_64 /usr/bin/true && echo "rosetta ok"
+      - name: Restore build cache (x86_64)
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/tb-x86_64
+          key: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bundle-mac-x86_64-
+      - name: Build from pinned tarballs (x86_64)
+        continue-on-error: true
+        id: intel
+        run: spikes/bundle/build-macos.sh x86_64 "$RUNNER_TEMP/tb-x86_64"
+      - name: Save build cache (x86_64)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/tb-x86_64
+          key: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Measure, trim, compress, move, corpus (x86_64)
+        if: steps.intel.outcome == 'success'
+        continue-on-error: true
+        run: spikes/bundle/finalize-macos.sh x86_64 "$RUNNER_TEMP/tb-x86_64" "$GITHUB_WORKSPACE/out-macos-x86_64"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bundle-macos-x86_64
+          path: out-macos-x86_64
+          if-no-files-found: ignore
+
+  licences-source:
+    name: licences as written in the pinned source tarballs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the licence files and notices of each pinned tarball
+        run: |
+          mkdir -p dl src
+          for t in bash-5.3.tar.gz coreutils-9.12.tar.xz findutils-4.11.0.tar.xz sed-4.10.tar.xz grep-3.12.tar.xz gawk-5.4.2.tar.xz tar-1.35.tar.xz gzip-1.15.tar.xz diffutils-3.12.tar.xz less-710.tar.gz; do
+            python3 spikes/bundle/fetch.py "$t" --pins spikes/bundle/pins.txt --out dl | cut -c1-60
+            d="src/${t%%.tar*}"; mkdir -p "$d"; tar -xf "dl/$t" -C "$d" --strip-components=1
+            echo "== $t"
+            for f in COPYING LICENSE; do [ -f "$d/$f" ] && { echo "-- $f: $(grep -m1 -v '^[[:space:]]*$' "$d/$f" | sed 's/^[[:space:]]*//') | $(grep -m1 -E 'Version [0-9]' "$d/$f" | sed 's/^[[:space:]]*//')"; }; done
+            grep -rhoE -m1 'License GPLv[0-9]\+[^"\\]*|either version [0-9] of the License[^"\\]*' --include=*.c --include=*.h "$d" 2>/dev/null | sort -u | head -n 3 | sed 's/^/   source says: /'
+          done
