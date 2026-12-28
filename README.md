@@ -108,10 +108,10 @@ Open templebash and type a command. Which shell you get depends on your system:
 
 | To | Linux and Windows | macOS |
 |---|---|---|
-| Open a tab | Alt+T | Option+T |
-| Open a window | Alt+N | Option+N |
-| Close the tab | Alt+X | Option+X |
-| Go to tab 1 to 9 | Alt+1 to Alt+9 | Option+1 to Option+9 |
+| Open a tab | Alt+T | Command+T |
+| Open a window | Alt+N | Command+N |
+| Close the tab | Alt+X | Command+W |
+| Go to tab 1 to 9 | Alt+1 to Alt+9 | Command+1 to Command+9 |
 | Go to the next or previous tab | Ctrl+Tab, Ctrl+Shift+Tab | Ctrl+Tab, Ctrl+Shift+Tab |
 | Copy | Ctrl+Shift+C | Command+C |
 | Paste | Ctrl+Shift+V | Command+V |
@@ -121,7 +121,7 @@ Open templebash and type a command. Which shell you get depends on your system:
 | Jump to the start or end of scrollback | Shift+Home, Shift+End | Shift+Home, Shift+End |
 | Quit | Close the window | Command+Q |
 
-Full-screen programs receive the Shift+PageUp, PageDown, Home and End keys themselves. When a program uses the mouse, hold Shift to select text. On macOS, Option also types accented characters, and these shortcuts have not been tried by hand on a Mac.
+Full-screen programs receive the Shift+PageUp, PageDown, Home and End keys themselves. When a program uses the mouse, hold Shift to select text. On macOS, these shortcuts have not been tried by hand on a Mac.
 
 ### Settings and log
 
