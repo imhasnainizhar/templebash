@@ -1,4 +1,4 @@
-Rev: 1 | Updated: 2026-12-28
+Rev: 2 | Updated: 2026-12-28
 
 # Architecture
 
@@ -69,3 +69,17 @@ Every settings change goes through one call, `Store::apply(Change)`. The termina
 | 12 | Bundled shell on Windows and macOS, WSL profile | shell-02 to 07 | 4, bundle proof |
 | 13 | First-run setup, Claude install | shell-08 to 10 | 8, 11 |
 | 14 | Installers for three systems, licences, speed checks | shell-11, scope-03, 04 | all |
+
+## Versions
+
+Each version is published once its checks pass on Linux, Windows and macOS (U-36, U-37).
+
+| Version | Adds | Slices |
+|---|---|---|
+| 0.1.0 | window, tabs, splits, themes through the settings file | 1 to 6 |
+| 0.2.0 | start screen, Settings screen, `/` menu and right-click menu | 7, 8, 10 |
+| 0.3.0 | layout, template and text art editors, Claude and Codex plugins | 9, 11 |
+| 0.4.0 | first-run setup, bundled shell, installers, full review and its fixes | 12, 13, 14 |
+| 1.0.0 | only after the user approves the final result | |
+
+The bundled shell and the Claude install checkbox stay out of a published version until their licence and terms questions are answered.
