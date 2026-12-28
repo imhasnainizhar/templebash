@@ -155,6 +155,8 @@ jobs:
   macos:
     name: macos (built from GNU source)
     needs: expected
+    # runner capacity is short: only when the pushed commit message says [mac]
+    if: contains(github.event.head_commit.message, '[mac]')
     runs-on: macos-15
     timeout-minutes: 150
     defaults:
