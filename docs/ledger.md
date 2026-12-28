@@ -40,3 +40,4 @@ the project uses them), constraint (scope, limits).
 | U-31 | "use sonnet for coding" | working | active, every coding agent runs on Sonnet, complex work included | docs/ledger.md |
 | U-32 | "yes, watch the pull requests" (watch the open pull requests and handle review comments and failed checks; the user still merges) | working | active | docs/ledger.md |
 | U-33 | "build and release the builds on github to be downloadable with readme setuped with good screenshots and good intro and basic setup" | business | active, extends step 14 in docs/architecture/overview.md: downloads start as soon as the first usable terminal passes its tests; approves publishing releases on GitHub | docs/ledger.md until rules are written |
+| U-34 | "do when ready" (the release and README in U-33) | working | active, no release before the terminal opens and passes its tests | docs/ledger.md |
