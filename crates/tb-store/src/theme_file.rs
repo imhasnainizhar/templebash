@@ -154,11 +154,13 @@ pub fn export_theme(theme: &Theme) -> String {
 /// Reads a theme file. Add the result with `Change::AddTheme`.
 pub fn import_theme(text: &str) -> Result<Theme, ThemeFileError> {
     if text.len() > MAX_BYTES {
-        return Err(ThemeFileError::NotATheme);
+        return Err(ThemeFileError::TooLarge);
     }
     let file: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))?;
-    if file.get("templebash-theme").and_then(Value::as_u64) != Some(VERSION) {
-        return Err(ThemeFileError::NotATheme);
+    match file.get("templebash-theme").and_then(Value::as_u64) {
+        Some(VERSION) => {}
+        Some(_) => return Err(ThemeFileError::Version),
+        None => return Err(ThemeFileError::NotATheme),
     }
     let colors = file
         .get("colors")

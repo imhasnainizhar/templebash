@@ -375,13 +375,10 @@ fn bad_theme_files_are_refused() {
     assert!(color(with("\"#172c1d\",", "")), "fifteen ANSI colours");
     assert!(matches!(
         with("\"templebash-theme\": 1", "\"templebash-theme\": 2"),
-        Err(ThemeFileError::NotATheme)
+        Err(ThemeFileError::Version)
     ));
     let huge = format!("{good}{}", " ".repeat(70_000));
-    assert!(matches!(
-        import_theme(&huge),
-        Err(ThemeFileError::NotATheme)
-    ));
+    assert!(matches!(import_theme(&huge), Err(ThemeFileError::TooLarge)));
     assert!(matches!(import_theme("{"), Err(ThemeFileError::Json(_))));
 }
 

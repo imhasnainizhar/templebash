@@ -196,6 +196,10 @@ pub enum ThemeFileError {
     Json(#[from] serde_json::Error),
     #[error("this is not a templebash theme file")]
     NotATheme,
+    #[error("the theme file is too large")]
+    TooLarge,
+    #[error("this templebash cannot read that version of theme file")]
+    Version,
     #[error("a colour is missing or is not a hex value like #1a2b3c: {0}")]
     Color(String),
 }
