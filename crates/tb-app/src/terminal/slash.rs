@@ -151,7 +151,13 @@ impl Slash {
         ] {
             all.push(run(name, about, None, Command::Zoom(zoom)));
         }
-        // `/settings` and `/plugins` go here once those screens exist.
+        all.push(run(
+            "settings",
+            "Open Settings",
+            Some(Action::OpenSettings),
+            Command::Settings,
+        ));
+        // `/plugins` goes here once the plugin manager exists.
 
         all.retain(|e| e.name.contains(&query));
         // Names that start with what was typed come first.

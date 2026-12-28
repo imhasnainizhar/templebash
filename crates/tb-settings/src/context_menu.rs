@@ -77,7 +77,6 @@ pub struct Offer {
     pub split_down: bool,
     /// The `/` menu can open: the shell shows an empty prompt.
     pub commands: bool,
-    pub settings: bool,
     pub plugins: bool,
     /// The theme in use.
     pub theme: Option<ThemeId>,
@@ -162,9 +161,7 @@ impl ContextMenu {
         if offer.plugins {
             last.push(item("Plugins", Action::OpenPlugins, true));
         }
-        if offer.settings {
-            last.push(item("Settings", Action::OpenSettings, true));
-        }
+        last.push(item("Settings", Action::OpenSettings, true));
         vec![
             vec![
                 item("Copy", Action::Copy, self.has_selection),

@@ -48,8 +48,8 @@ pub struct Shortcut {
     pub chord: KeyChord,
 }
 
-/// The shortcuts of the approved preview, plus paste on Ctrl+Shift+V. On macOS the window's chords
-/// take Cmd, because Option types accented characters there.
+/// The preview's actions, on chords that leave bash its editing keys (BR-term-16): Ctrl+Shift on
+/// Linux and Windows, and Cmd on macOS, where Option types accented characters.
 pub fn default_shortcuts() -> Vec<Shortcut> {
     shortcuts_for(cfg!(target_os = "macos"))
 }
@@ -61,23 +61,31 @@ fn shortcuts_for(macos: bool) -> Vec<Shortcut> {
     const ALT: Modifiers = Modifiers::ALT;
     const CMD: Modifiers = Modifiers::SUPER;
     let ctrl_shift = Modifiers::CTRL | Modifiers::SHIFT;
-    let main = if macos { CMD } else { ALT };
-    let focus = if macos { CMD | ALT } else { ALT };
-    let swap = focus | Modifiers::SHIFT;
+    let main = if macos { CMD } else { ctrl_shift };
+    let focus = if macos { CMD | ALT } else { ctrl_shift };
+    let swap = if macos {
+        focus | Modifiers::SHIFT
+    } else {
+        ctrl_shift | ALT
+    };
     let resize = Modifiers::CTRL | if macos { CMD } else { ALT };
     let on = |action, key, mods| Shortcut {
         action,
         chord: KeyChord { key, mods },
     };
     let letter = |action, other, mac, mac_mods| {
-        let (c, mods) = if macos { (mac, mac_mods) } else { (other, ALT) };
+        let (c, mods) = if macos {
+            (mac, mac_mods)
+        } else {
+            (other, ctrl_shift)
+        };
         on(action, Key::Char(c), mods)
     };
 
     let mut all = vec![
         letter(NewTab, 't', 't', CMD),
         letter(NewWindow, 'n', 'n', CMD),
-        letter(CloseView, 'x', 'w', CMD),
+        letter(CloseView, 'w', 'w', CMD),
         letter(SplitRight, 'r', 'd', CMD),
         letter(SplitDown, 'd', 'd', CMD | Modifiers::SHIFT),
         letter(OpenSettings, 's', ',', CMD),
@@ -108,21 +116,26 @@ fn shortcuts_for(macos: bool) -> Vec<Shortcut> {
 mod tests {
     use super::*;
 
-    // Bugs: a macOS default on Option types an accent instead (Option+N is a dead key), or two
-    // actions share a chord and one of them cannot be reached.
+    // Bugs: a default takes a key bash edits with (Alt+D, Alt+T), or types an accent on macOS
+    // (Option+N is a dead key), or two actions share a chord and one cannot be reached.
     #[test]
-    fn macos_defaults_hold_command_with_option_and_use_no_chord_twice() {
-        let all = shortcuts_for(true);
-        for (i, shortcut) in all.iter().enumerate() {
-            let mods = shortcut.chord.mods;
-            assert!(
-                !mods.contains(Modifiers::ALT) || mods.contains(Modifiers::SUPER),
-                "Option without Command: {shortcut:?}"
-            );
-            assert!(
-                all[..i].iter().all(|other| other.chord != shortcut.chord),
-                "chord used twice: {shortcut:?}"
-            );
+    fn defaults_leave_the_shell_its_keys_and_use_no_chord_twice() {
+        for macos in [false, true] {
+            let all = shortcuts_for(macos);
+            for (i, shortcut) in all.iter().enumerate() {
+                let KeyChord { key, mods } = shortcut.chord;
+                let taken = mods.contains(Modifiers::ALT)
+                    && if macos {
+                        !mods.contains(Modifiers::SUPER)
+                    } else {
+                        matches!(key, Key::Char(_))
+                    };
+                assert!(!taken, "macos {macos}, Alt or Option taken: {shortcut:?}");
+                assert!(
+                    all[..i].iter().all(|other| other.chord != shortcut.chord),
+                    "macos {macos}, chord used twice: {shortcut:?}"
+                );
+            }
         }
     }
 }

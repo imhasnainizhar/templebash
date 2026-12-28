@@ -39,6 +39,7 @@ pub enum Command {
     Menu,
     /// Open the `/` menu.
     Commands,
+    Settings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,9 +118,29 @@ fn latin(key: PhysicalKey) -> Option<char> {
         .map(|(c, _)| c)
 }
 
+/// The digit 1 to 9 of a key on the number row.
+fn number(key: PhysicalKey) -> Option<char> {
+    use KeyCode::*;
+    const DIGITS: [KeyCode; 9] = [
+        Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+    ];
+    let PhysicalKey::Code(code) = key else {
+        return None;
+    };
+    ('1'..='9')
+        .zip(DIGITS)
+        .find(|&(_, k)| k == code)
+        .map(|(c, _)| c)
+}
+
 /// The key press as templebash sees it. `None` for keys on their own, such as Shift or a dead key.
 pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
+    // Shift changes what the number row types, and some layouts need it for the digits, so the
+    // chords that pick a tab are matched on the key itself.
+    let chord =
+        mods.contains(Modifiers::CTRL | Modifiers::SHIFT) || mods.contains(Modifiers::SUPER);
     let key = match &event.logical_key {
+        _ if let Some(digit) = number(event.physical_key).filter(|_| chord) => Key::Char(digit),
         Logical::Named(key) => named(*key)?,
         Logical::Character(typed) => {
             let base = match event.key_without_modifiers() {
@@ -145,7 +166,8 @@ pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
 
 /// The window's own meaning of a key press, or `None` when it belongs to the program.
 ///
-/// Actions of later slices (Settings, plugins) are not taken, so their keys reach the program.
+/// Actions of later slices (plugins) are not taken, so their keys reach the program. Settings takes
+/// its own chord before this.
 pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Option<Command> {
     let chord = KeyChord {
         key: event.key,
@@ -214,6 +236,7 @@ pub fn of_action(action: Action) -> Option<Command> {
         Action::Paste => Some(Command::Paste),
         Action::OpenContextMenu => Some(Command::Menu),
         Action::OpenCommands => Some(Command::Commands),
+        Action::OpenSettings => Some(Command::Settings),
         _ => None,
     }
 }

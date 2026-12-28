@@ -11,6 +11,7 @@ use tb_core::change::Change;
 use tb_core::clock::SystemClock;
 use tb_core::id::ViewId;
 use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings, ShellChoice};
+use tb_settings::History;
 use tb_store::Store;
 use tb_term::ShellCommand;
 use winit::application::ApplicationHandler;
@@ -21,6 +22,7 @@ use winit::window::WindowId;
 use crate::keys::Zoom;
 use crate::platform;
 use crate::report;
+use crate::settings_window;
 use crate::terminal::{Effect, Spawner};
 use crate::window::{self, Window};
 
@@ -58,6 +60,11 @@ impl App {
         };
         match Window::open(event_loop, spawner, &settings, self.reduced_motion) {
             Ok(mut window) => {
+                let history = History {
+                    can_undo: self.store.can_undo(),
+                    can_redo: self.store.can_redo(),
+                };
+                window.settings.sync(Arc::clone(&settings), history);
                 window.terminal.explain_command_prompt(
                     settings.shell == ShellChoice::Default
                         && ShellCommand::system_default_is_command_prompt(),
@@ -106,9 +113,15 @@ impl App {
     fn restyle(&mut self) {
         let settings = self.store.snapshot();
         let style = window::style(&settings, self.reduced_motion);
+        let history = History {
+            can_undo: self.store.can_undo(),
+            can_redo: self.store.can_redo(),
+        };
         for window in self.windows.values_mut() {
+            window.terminal.set_shortcuts(settings.shortcuts.clone());
             window.terminal.set_pane_style(settings.panes);
             window.terminal.set_theme(settings.theme.clone());
+            window.settings.sync(Arc::clone(&settings), history);
             window.restyle(style.clone());
         }
     }
@@ -137,6 +150,11 @@ impl App {
                 }
                 Effect::Zoom(zoom) => self.zoom(zoom),
                 Effect::Theme(theme) => self.change(Change::SelectTheme(theme)),
+                Effect::OpenSettings => {
+                    if let Some(window) = self.windows.get_mut(&from) {
+                        window.open_settings();
+                    }
+                }
                 Effect::Quit => {
                     let ids: Vec<WindowId> = self.windows.keys().copied().collect();
                     for id in ids {
@@ -184,6 +202,17 @@ impl ApplicationHandler<Wake> for App {
             return;
         };
         let effects = window.event(event);
+        let requests = window.settings.take_requests();
+        if !requests.is_empty() {
+            let home = platform::home();
+            settings_window::carry_out(
+                &mut self.store,
+                &mut window.settings.ui,
+                requests,
+                home.as_deref(),
+            );
+            self.restyle();
+        }
         self.carry_out(event_loop, id, effects);
     }
 

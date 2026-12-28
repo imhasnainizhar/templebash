@@ -15,9 +15,17 @@ const TRAIL: f32 = 0.460;
 const TRAIL_OPACITY: f32 = 0.42;
 const TRAIL_CURVE: [f32; 4] = [0.0, 0.0, 0.58, 1.0];
 /// Blink of 1.2s / speed: `0%,45%{opacity:1} 65%,90%{opacity:.05} 100%{opacity:1}`, `ease-in-out`.
+/// The fades are a few steps, because every change redraws the whole window.
 const BLINK: f32 = 1.2;
-const DARK: f32 = 0.05;
-const BLINK_CURVE: [f32; 4] = [0.42, 0.0, 0.58, 1.0];
+/// Opacity from each point of the period, in thousandths of it, until the next.
+const BLINK_STEPS: [(u32, f32); 6] = [
+    (0, 1.0),
+    (483, 0.79),
+    (550, 0.26),
+    (617, 0.05),
+    (925, 0.53),
+    (975, 1.0),
+];
 
 const FRAME: Duration = Duration::from_millis(16);
 
@@ -166,7 +174,10 @@ impl Animator {
 
         let mut opacity = 1.0;
         if motion.is_some_and(|m| m.blink) {
-            let (value, change) = blink(now.saturating_sub(state.moved), BLINK / speed);
+            let (value, change) = blink(
+                now.saturating_sub(state.moved),
+                Duration::from_secs_f32(BLINK / speed),
+            );
             opacity = value;
             next = Some(next.map_or(change, |n: Duration| n.min(change)));
         }
@@ -201,18 +212,21 @@ fn position(state: &State, now: Duration, glide_time: Duration) -> (f32, f32) {
 }
 
 /// Opacity `since` the blink started, and the time until it changes.
-fn blink(since: Duration, period: f32) -> (f32, Duration) {
-    let phase = (since.as_secs_f64() % f64::from(period)) as f32 / period;
-    let hold = |end: f32| Duration::from_secs_f32(((end - phase) * period).max(0.001));
-    let fade = |from: f32, to: f32, start: f32, end: f32| {
-        from + (to - from) * bezier(BLINK_CURVE, (phase - start) / (end - start))
+fn blink(since: Duration, period: Duration) -> (f32, Duration) {
+    let period = period.as_nanos();
+    let into = since.as_nanos() % period;
+    let at = |step: usize| period * u128::from(BLINK_STEPS[step].0) / 1000;
+    let step = (0..BLINK_STEPS.len())
+        .rfind(|&step| at(step) <= into)
+        .unwrap_or(0);
+    let opacity = BLINK_STEPS[step].1;
+    // The last step and the first are the same opacity, so the change after it is in the next period.
+    let change = if step + 1 < BLINK_STEPS.len() {
+        at(step + 1)
+    } else {
+        period + at(1)
     };
-    match phase {
-        p if p < 0.45 => (1.0, hold(0.45)),
-        p if p < 0.65 => (fade(1.0, DARK, 0.45, 0.65), FRAME),
-        p if p < 0.90 => (DARK, hold(0.90)),
-        _ => (fade(DARK, 1.0, 0.90, 1.0), FRAME),
-    }
+    (opacity, Duration::from_nanos((change - into) as u64))
 }
 
 /// CSS `cubic-bezier(x1, y1, x2, y2)` at time `t` from 0 to 1.
@@ -262,5 +276,39 @@ mod tests {
         assert_eq!(next(2, 0), None);
         assert!(next(12, 10).is_some(), "a glide needs frames");
         assert_eq!(next(12, 1000), None, "redraws after the motion ended");
+    }
+
+    #[test]
+    fn an_idle_blink_asks_for_no_redraw_before_the_next_visible_change() {
+        let mut cursors = Animator::default();
+        let motion = Motion {
+            blink: true,
+            glide: true,
+            trail: true,
+            speed: 1.0,
+        };
+        let target = Target {
+            pos: CellPos::new(2, 0),
+            grid: GridSize::new(20, 1),
+            scroll: 0,
+        };
+        let id = (Some(ViewId(1)), 0);
+        let mut pose = |at| cursors.pose(id, target, Some(motion), at);
+        let (mut now, mut redraws) = (Duration::ZERO, 0);
+        // Ten periods of 1.2s.
+        while now < Duration::from_secs(12) {
+            let shown = pose(now);
+            let wait = shown.next.expect("a blink has a next change");
+            let before = pose(now + wait - Duration::from_nanos(1));
+            assert_eq!(before.opacity, shown.opacity, "changed unasked at {now:?}");
+            now += wait;
+            assert_ne!(
+                pose(now).opacity,
+                shown.opacity,
+                "redraw for nothing at {now:?}"
+            );
+            redraws += 1;
+        }
+        assert!(redraws <= 60, "{redraws} redraws in ten periods");
     }
 }

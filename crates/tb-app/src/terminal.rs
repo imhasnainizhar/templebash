@@ -58,6 +58,7 @@ pub enum Effect {
     Zoom(Zoom),
     /// Select this theme.
     Theme(ThemeId),
+    OpenSettings,
     /// Close every window.
     Quit,
 }
@@ -197,6 +198,11 @@ impl Terminal {
         terminal
     }
 
+    /// Takes on shortcuts changed in Settings.
+    pub fn set_shortcuts(&mut self, shortcuts: Vec<Shortcut>) {
+        self.shortcuts = shortcuts;
+    }
+
     /// How borders and dividers look.
     pub fn set_pane_style(&mut self, style: PaneStyle) {
         self.dirty |= style != self.style;
@@ -333,6 +339,7 @@ impl Terminal {
             Command::Zoom(zoom) => return vec![Effect::Zoom(zoom)],
             Command::Menu => self.open_menu_at_cursor(),
             Command::Commands => return self.open_commands(),
+            Command::Settings => return vec![Effect::OpenSettings],
             Command::Scroll(to) => {
                 let rows = self.view().map_or(0, |v| v.snapshot().size().rows);
                 let page = i32::from(rows.saturating_sub(1).max(1));

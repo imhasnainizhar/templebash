@@ -9,7 +9,7 @@ use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::{Settings, WindowSettings};
 use tb_panes::SplitDirection;
 use tb_render::{Frame, Layer, Overlay, RenderStyle, Renderer};
-use tb_settings::egui;
+use tb_settings::{Section, egui};
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseScrollDelta, Touch, TouchPhase, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -18,6 +18,7 @@ use winit::window::{CursorIcon, WindowAttributes, WindowId};
 use crate::keys;
 use crate::menu_window::MenuWindow;
 use crate::report;
+use crate::settings_window::SettingsWindow;
 use crate::terminal::{Effect, Spawner, Terminal};
 
 /// Presses closer together than this on one cell count as a double or triple click.
@@ -46,6 +47,7 @@ pub struct Window {
     renderer: Renderer,
     window: Arc<winit::window::Window>,
     pub terminal: Terminal,
+    pub settings: SettingsWindow,
     modifiers: Modifiers,
     pointer: Pointer,
     menu: MenuWindow,
@@ -66,6 +68,21 @@ pub fn style(settings: &Settings, reduced_motion: bool) -> RenderStyle {
         cursor: settings.cursor,
         window: settings.window,
         reduced_motion,
+    }
+}
+
+/// Where winit can blur: macOS, and Wayland with KDE.
+fn can_blur(event_loop: &ActiveEventLoop) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use winit::platform::wayland::ActiveEventLoopExtWayland;
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        event_loop.is_wayland() && desktop.contains("KDE")
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = event_loop;
+        cfg!(target_os = "macos")
     }
 }
 
@@ -117,10 +134,13 @@ impl Window {
         terminal.set_pane_style(settings.panes);
         terminal.set_theme(settings.theme.clone());
         window.request_redraw();
+        let blur = can_blur(event_loop);
+        let settings = SettingsWindow::new(Arc::new(settings.clone()), blur, reduced_motion);
         let mut opened = Self {
             renderer,
             window,
             terminal,
+            settings,
             modifiers: Modifiers::empty(),
             pointer: Pointer::default(),
             menu: MenuWindow::default(),
@@ -173,6 +193,10 @@ impl Window {
 
     /// Winit sends fingers apart from the mouse: they work the menu and hold it open.
     fn touch(&mut self, touch: Touch) -> Vec<Effect> {
+        // Settings has had it already.
+        if self.settings.is_open() {
+            return Vec::new();
+        }
         let at = self.point(touch.location);
         if self.terminal.menu.is_open() {
             self.pointer.finger = None;
@@ -227,6 +251,19 @@ impl Window {
 
     pub fn request_redraw(&self) {
         self.window.request_redraw();
+    }
+
+    /// Opens Settings for the menus; its own chord opens it without the terminal.
+    pub fn open_settings(&mut self) {
+        self.settings.ui.open(Section::Themes);
+        self.cover();
+        self.request_redraw();
+    }
+
+    /// Settings covers the terminal: nothing of the menu stays behind it.
+    fn cover(&mut self) {
+        self.terminal.close_menu();
+        self.pointer.finger = None;
     }
 
     pub fn restyle(&mut self, style: RenderStyle) {
@@ -297,6 +334,16 @@ impl Window {
     }
 
     pub fn event(&mut self, event: WindowEvent) -> Vec<Effect> {
+        let held = self.pointer.held.is_some();
+        if self
+            .settings
+            .takes(&self.window, &event, self.modifiers, held)
+        {
+            if self.settings.is_open() {
+                self.cover();
+            }
+            return Vec::new();
+        }
         match event {
             WindowEvent::CloseRequested => return self.terminal.request_close(),
             WindowEvent::RedrawRequested => return self.draw(),
@@ -330,6 +377,9 @@ impl Window {
             WindowEvent::CursorMoved { position, .. } => {
                 self.pointer.position = position;
                 self.pointer.cell = self.cell_at(position);
+                if self.settings.is_open() {
+                    return Vec::new();
+                }
                 let over_menu = self.terminal.menu.is_open();
                 if over_menu {
                     self.menu
@@ -427,10 +477,21 @@ impl Window {
             size: self.renderer.grid_size(),
             layers: &layers,
         };
-        let open = self.terminal.menu.is_open();
-        let mut paint = |over: Overlay<'_>| self.menu.paint(over);
-        let overlay: Option<&mut dyn FnMut(Overlay<'_>)> =
-            if open { Some(&mut paint) } else { None };
+        let mut egui_again = None;
+        let settings = self.settings.frame(&self.window, &mut egui_again);
+        let menu = self.terminal.menu.is_open();
+        let mut paint = |over: Overlay<'_>| {
+            if settings {
+                self.settings.paint(over);
+            } else {
+                self.menu.paint(over);
+            }
+        };
+        let overlay: Option<&mut dyn FnMut(Overlay<'_>)> = if settings || menu {
+            Some(&mut paint)
+        } else {
+            None
+        };
         self.redraw_at = match self.renderer.render(&frame, overlay) {
             Ok(status) => {
                 report::started();
@@ -442,8 +503,11 @@ impl Window {
                 None
             }
         };
-        // Where the input method puts its candidates.
-        if let Some(pane) = panes.first() {
+        self.redraw_at = [self.redraw_at, egui_again].into_iter().flatten().min();
+        // Where the input method puts its candidates. Settings places its own.
+        if let Some(pane) = panes.first()
+            && !self.settings.is_open()
+        {
             let cell = self.renderer.cell_metrics();
             let cursor = pane.grid.cursor.pos;
             self.window.set_ime_cursor_area(
