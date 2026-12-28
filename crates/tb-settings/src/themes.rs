@@ -154,12 +154,11 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         },
         |ui, page, out| {
             kit::group(ui, "Import and export", |ui| {
-                kit::row(ui, "Theme file", |ui| {
-                    let width = ui.available_width().max(120.0);
-                    if let Some(path) = page.typing.field(ui, "Theme file", &page.path, width) {
-                        page.path = path;
-                    }
-                });
+                ui.label("Theme file");
+                let width = (ui.available_width() - 16.0).max(60.0);
+                if let Some(path) = page.typing.field(ui, "Theme file", &page.path, width) {
+                    page.path = path;
+                }
                 ui.horizontal_wrapped(|ui| {
                     if kit::button(ui, "Import theme").clicked() {
                         out.push(Request::ImportTheme);
