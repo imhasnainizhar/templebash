@@ -34,6 +34,11 @@ const MERGE_WITHIN: Duration = Duration::from_millis(800);
 pub enum LoadProblem {
     #[error("the settings file is damaged and was kept as {}: {reason}", kept_as.display())]
     Damaged { kept_as: PathBuf, reason: String },
+    #[error(
+        "a newer templebash wrote the settings file (version {version}); \
+         it is left as it is, and changes cannot be saved"
+    )]
+    Newer { version: u32 },
     #[error("the settings file cannot be read")]
     Unreadable(#[source] io::Error),
 }

@@ -60,13 +60,7 @@ pub(crate) fn load(path: &Path) -> Loaded {
         },
         // Left where it is: the newer templebash still needs it.
         Err(Refused::Newer(version)) => defaults(
-            Some(LoadProblem::Damaged {
-                kept_as: path.to_owned(),
-                reason: format!(
-                    "a newer templebash wrote it (version {version}); \
-                     it is left as it is, and changes cannot be saved"
-                ),
-            }),
+            Some(LoadProblem::Newer { version }),
             Some("a newer templebash wrote the settings file, so it is not overwritten"),
         ),
         Err(Refused::Damaged(reason)) => match keep_aside(path, &bytes) {
@@ -83,7 +77,7 @@ pub(crate) fn load(path: &Path) -> Loaded {
 }
 
 enum Refused {
-    Newer(u64),
+    Newer(u32),
     Damaged(String),
 }
 
@@ -98,6 +92,7 @@ fn parse(bytes: &[u8]) -> Result<State, Refused> {
     if let Some(version) = value.get("version").and_then(Value::as_u64)
         && version > u64::from(SETTINGS_VERSION)
     {
+        let version = u32::try_from(version).unwrap_or(u32::MAX);
         return Err(Refused::Newer(version));
     }
     let settings = Settings::deserialize(&value).map_err(damaged)?;

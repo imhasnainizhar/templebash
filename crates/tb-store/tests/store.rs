@@ -97,8 +97,7 @@ fn a_file_from_a_newer_version_is_left_as_it_is() {
 
     let (mut store, problem, _) = open(&path);
     assert!(
-        matches!(&problem, Some(LoadProblem::Damaged { kept_as, reason })
-            if *kept_as == path && reason.contains("newer")),
+        matches!(problem, Some(LoadProblem::Newer { version: 2 })),
         "{problem:?}"
     );
     assert!(store.apply(Change::SetFontSize(16)).is_err());
