@@ -23,7 +23,8 @@ pub fn color(rgb: Rgb) -> Color32 {
     Color32::from_rgb(rgb.r, rgb.g, rgb.b)
 }
 
-/// The bundled terminal font: egui is built without fonts of its own.
+/// The bundled terminal font, for samples of terminal text. The rest of Settings uses egui's own
+/// proportional font.
 const FONT: &[u8] = include_bytes!("../../tb-render/assets/JetBrainsMono-Regular.ttf");
 
 /// egui takes on new fonts in its next pass, so the first frame is drawn twice.
@@ -33,11 +34,15 @@ fn load_font(ctx: &egui::Context) {
         return;
     }
     ctx.data_mut(|d| d.insert_temp(loaded, true));
-    let mut fonts = egui::FontDefinitions::empty();
+    let mut fonts = egui::FontDefinitions::default();
     let data = egui::FontData::from_static(FONT);
     fonts.font_data.insert("mono".into(), data.into());
-    for family in fonts.families.values_mut() {
-        family.push("mono".into());
+    for (family, names) in &mut fonts.families {
+        if *family == egui::FontFamily::Monospace {
+            names.insert(0, "mono".into());
+        } else {
+            names.push("mono".into());
+        }
     }
     ctx.set_fonts(fonts);
     ctx.request_discard("settings font");

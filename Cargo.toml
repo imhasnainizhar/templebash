@@ -26,7 +26,7 @@ alacritty_terminal = "0.26"
 bitflags = { version = "2.13", features = ["serde"] }
 bytemuck = { version = "1", features = ["derive"] }
 cosmic-text = "0.19"
-egui = "0.38"
+egui = { version = "0.38", features = ["default_fonts"] }
 egui-wgpu = { version = "0.38", default-features = false, features = ["macos-window-resize-jitter-fix"] }
 egui-winit = { version = "0.38", default-features = false, features = ["clipboard", "wayland", "x11"] }
 pollster = "1.0"
