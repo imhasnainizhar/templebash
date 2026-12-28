@@ -1,0 +1,5 @@
+# The Windows runner would otherwise check the scripts out with CRLF endings.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
