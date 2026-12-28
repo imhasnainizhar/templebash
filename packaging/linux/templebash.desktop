@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=templebash
+Comment=A terminal with real Linux commands
+Exec=templebash
+Icon=templebash
+Terminal=false
+Categories=System;TerminalEmulator;
