@@ -1,0 +1,41 @@
+{
+ "id": "temple-small",
+ "name": "Temple",
+ "theme": "neutral",
+ "size": "small",
+ "technique": "line-drawing",
+ "techniques": ["line-drawing"],
+ "bg": "any",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "│ ‖ · ‖ · ‖ · ‖ · ‖ · ‖ · ‖ · ‖ ·│",
+  "├─────\\v/────────────────────────┤",
+  "    ~v~─┐  ┌───┐**┌───┐  ┌──_v_   ",
+  "     │║│  --│║│====│║│ -- │║│     ",
+  "_----│▒│¯¯¯¯│▒│¯¯¯¯│▒│¯¯¯¯│▒│¯¯---",
+  "     │║│    │║│    │║│    │║│     ",
+  "     │▒│    │▒│    │▒│    │▒│     ",
+  "     │║│    │║│    │║│    │║│     ",
+  "    └┴─┴┘  └┴─┴┘  └┴─┴┘  └┴─┴┘    ",
+  "──────────────────────────────────",
+  "──────────────────────────────────",
+  "   .    . /  .    .    .\\   .    ."
+ ],
+ "roles": [
+  "t.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.dt",
+  "ttttttdddttttttttttttttttttttttttt",
+  "....dddtt..tttttttttttt..tttddd...",
+  ".....ttt..ddtttttttttt.dd.ttt.....",
+  "ffffftttfffftttfffftttfffftttfffff",
+  ".....ttt....ttt....ttt....ttt.....",
+  ".....ttt....ttt....ttt....ttt.....",
+  ".....ttt....ttt....ttt....ttt.....",
+  "....ttttt..ttttt..ttttt..ttttt....",
+  "tttttttttttttttttttttttttttttttttt",
+  "tttttttttttttttttttttttttttttttttt",
+  "...f....f.d..f....f....fd...f....f"
+ ]
+}

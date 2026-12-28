@@ -8,7 +8,7 @@
  "bg": "dark",
  "columns": 72,
  "rows": 22,
- "fallback": "midnight-crescent",
+ "fallback": "midnight-moon",
  "note": "",
  "lines": [
   "            .                                     ..---:..              ",

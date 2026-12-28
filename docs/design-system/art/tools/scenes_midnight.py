@@ -59,7 +59,7 @@ def moon_mountains(W, H):
 piece("midnight-moon-mountains", "Moon over mountains", "midnight", "full", "ascii-shading",
       ["ascii-shading", "line-drawing"], fallback="midnight-moon-mountains-large")(moon_mountains)
 piece("midnight-moon-mountains-large", "Moon over mountains", "midnight", "large", "ascii-shading",
-      ["ascii-shading", "line-drawing"], fallback="midnight-crescent")(moon_mountains)
+      ["ascii-shading", "line-drawing"], fallback="midnight-moon")(moon_mountains)
 
 
 def night_city(W, H):
@@ -134,7 +134,7 @@ def night_city(W, H):
 piece("midnight-night-city", "Night city", "midnight", "full", "line-drawing",
       ["line-drawing", "ascii-shading"], fallback="midnight-night-city-large")(night_city)
 piece("midnight-night-city-large", "Night city", "midnight", "large", "line-drawing",
-      ["line-drawing", "ascii-shading"], fallback="midnight-crescent")(night_city)
+      ["line-drawing", "ascii-shading"], fallback="midnight-moon")(night_city)
 
 
 def starfield(F, rng, n, y1, role="t"):
@@ -217,7 +217,7 @@ def observatory(W, H):
 
 
 piece("midnight-observatory", "Observatory", "midnight", "large", "braille",
-      ["braille", "line-drawing"], fallback="midnight-crescent")(observatory)
+      ["braille", "line-drawing"], fallback="midnight-moon")(observatory)
 
 
 def stars_sky(W, H):
@@ -258,35 +258,26 @@ def stars_sky(W, H):
     P.paint(d <= pr, ink=np.clip(.9 - (P.U - px + P.V - py) / (pr * 4), .15, 1), role="t")
     L.over(P.ascii(ramp=" .:-=+*#", gain=1.1))
     # horizon: a few small pines
-    for x in range(2, W - 2, 6):
-        pine(L, x, H - 2, 3 + (x * 7) % 3, "d", fill=":", trunk=1, hwmax=2)
+    for x in range(2, W - 2, 5):
+        pine(L, x + int(rng.integers(-1, 2)), H - 2, int(rng.integers(3, 8)), "d" if rng.random() < .7 else "f", fill=":", trunk=1, hwmax=2)
     for x in range(W):
         L.put(x, H - 1, "_", "f", opaque=False)
     return L
 
 
 piece("midnight-stars", "Starfield", "midnight", "large", "braille",
-      ["braille", "line-drawing", "ascii-shading"], fallback="midnight-crescent")(stars_sky)
+      ["braille", "line-drawing", "ascii-shading"], fallback="midnight-moon")(stars_sky)
 
 
-def crescent(W, H):
+def moon_small(W, H):
     L = Layer(W, H)
     rng = rngs(3)
-    F = Field(W, H)
-    cx, cy, r = W * .5, H, H * .8
-    d1 = np.sqrt((F.U - cx) ** 2 + (F.V - cy) ** 2)
-    d2 = np.sqrt((F.U - (cx + r * .5)) ** 2 + (F.V - (cy - r * .16)) ** 2)
-    m = (d1 <= r) & (d2 > r * .93)
-    nx = (F.U - cx) / r
-    F.paint(m, ink=np.clip(.35 + .3 * (-nx) + .15 * np.sqrt(np.clip(1 - nx ** 2 - ((F.V - cy) / r) ** 2, 0, 1)), 0, .62), role="t")
-    g = np.clip(1 - (d1 - r) / (r * .5), 0, 1) * .25
-    F.paint((d1 > r) & (d1 < r * 1.5), ink=g, role="f", occ=False)
-    L.over(F.ascii(ramp=" .:-=+*", gain=1.2))
-    stars(L, rng, 22, 0, H - 2, 0, W)
-    for (x, y) in [(.12, .2), (.86, .3)]:
+    stars(L, rng, 24, 0, H - 1, 0, W)
+    L.over(moon_orb(W, H, int(W * .5), H, int(H * .75), ramp=" .:-=+*#"))
+    for (x, y) in [(.1, .2), (.9, .3)]:
         sparkle(L, int(x * W), int(y * H))
     return L
 
 
-piece("midnight-crescent", "Crescent moon", "midnight", "small", "ascii-shading",
-      ["ascii-shading"], fallback=None)(crescent)
+piece("midnight-moon", "Full moon", "midnight", "small", "ascii-shading",
+      ["ascii-shading"], fallback=None)(moon_small)
