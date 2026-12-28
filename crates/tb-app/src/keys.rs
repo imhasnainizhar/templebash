@@ -123,7 +123,8 @@ pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
                 _ => typed.clone(),
             };
             let mut c = base.chars().next()?.to_lowercase().next()?;
-            if !c.is_ascii() && mods.intersects(Modifiers::CTRL | Modifiers::ALT) {
+            if !c.is_ascii() && mods.intersects(Modifiers::CTRL | Modifiers::ALT | Modifiers::SUPER)
+            {
                 c = latin(event.physical_key).unwrap_or(c);
             }
             Key::Char(c)
