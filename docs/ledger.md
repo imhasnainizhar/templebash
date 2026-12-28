@@ -36,3 +36,5 @@ the project uses them), constraint (scope, limits).
 | U-27 | "double click or right click should work to open a menu for settings or new window like things" | business | active | docs/ledger.md until rules are written |
 | U-28 | "enhance text based graphics library for user to select between. with more extended graohic which has more stuff to show and take more area" | business | active, extends U-13 and U-20; U-19 still holds for the defaults | docs/ledger.md until rules are written |
 | U-29 | "Approve the design" (preview v7: terminal look, minimal bars, GUI settings, right-click menu, 42-piece text art library) | business | active; approves the design, not the start of the real build | docs/design-system/preview/ |
+| U-30 | "Go, build it" (the 14 steps in docs/architecture/overview.md, a small pull request for each step; the user merges) | working | active, approves the plan and the real build | docs/architecture/overview.md |
+| U-31 | "use sonnet for coding" | working | active, every coding agent runs on Sonnet, complex work included | docs/ledger.md |
