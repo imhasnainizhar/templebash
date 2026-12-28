@@ -153,18 +153,59 @@ const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const num=(v,a,b,d)=>{v=Number(v);return isFinite(v)?clamp(v,a,b):d};
 const pick=(v,map,d)=>typeof v==='string'&&Object.prototype.hasOwnProperty.call(map,v)?v:d;
 
+/* ---------- colour maths ---------- */
+function lum(h){const n=parseInt(h.slice(1),16),c=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+const rgbOf=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255]};
+function hueRGB(R,G,B){const r=R/255,g=G/255,b=B/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;
+  let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;return h<0?h+360:h}
+const hueOf=hex=>{const c=rgbOf(hex);return hueRGB(c[0],c[1],c[2])};
+
+
 /* ---------- palettes: the single source for every colour ---------- */
-const TOK=['page','pagefg','bg','bg2','bg3','fg','dim','faint','acc','accfg','cur','sacc','red','green','yellow','blue','magenta','cyan'];
-const PAL={
+const TOK=['page','pagefg','bg','bg2','bg3','fg','dim','faint','acc','accfg','cur','sel','sacc','red','green','yellow','blue','magenta','cyan'].concat(Array.from({length:16},(_,i)=>'a'+i));
+const ANSIN=['black','red','green','yellow','blue','magenta','cyan','white'];
+const ANSIK=['red','green','yellow','blue','magenta','cyan'];
+const clone=v=>JSON.parse(JSON.stringify(v));
+const hx=v=>'#'+v.map(n=>Math.round(clamp(n,0,255)).toString(16).padStart(2,'0')).join('');
+const mixHex=(a,b,t)=>{const x=rgbOf(a),y=rgbOf(b);return hx(x.map((v,i)=>v+(y[i]-v)*t))};
+const validHex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
+const expandHex=v=>{v=String(v).trim();if(/^[0-9a-f]{3}$/i.test(v))v='#'+v;if(/^#[0-9a-f]{3}$/i.test(v))v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];if(/^[0-9a-f]{6}$/i.test(v))v='#'+v;return validHex(v)?v.toLowerCase():null};
+const FACT=(function(){
+  return {
  midnight:{page:'#000000',pagefg:'#b8b8b8',bg:'#0b0b0b',bg2:'#151515',bg3:'#212121',fg:'#d4d4d4',dim:'#8e8e8e',faint:'#454545',acc:'#9bd48b',accfg:'#0b0b0b',cur:'#d4d4d4',sacc:'#9bd48b',red:'#e87c7c',green:'#8fcf7e',yellow:'#e0c060',blue:'#82a4cc',magenta:'#c49ac4',cyan:'#7fc4c0'},
  daylight:{light:1,page:'#cfcbc0',pagefg:'#26231e',bg:'#f7f5ef',bg2:'#ebe8df',bg3:'#dfdbcf',fg:'#23211d',dim:'#5a564c',faint:'#b3aea0',acc:'#0b5f9e',accfg:'#ffffff',cur:'#0b5f9e',sacc:'#6cb8f0',red:'#a8281f',green:'#1d6a30',yellow:'#77500a',blue:'#0b57a3',magenta:'#82297e',cyan:'#0b6270'},
  organic:{light:1,page:'#cbc2a8',pagefg:'#2a2717',bg:'#f2ebd8',bg2:'#e7dec5',bg3:'#dacfae',fg:'#2b2819',dim:'#575032',faint:'#baac84',acc:'#4a5a14',accfg:'#fffaf0',cur:'#a8412a',sacc:'#b9cc5e',red:'#90321f',green:'#38661a',yellow:'#735204',blue:'#2b5675',magenta:'#7e3d5b',cyan:'#1b655d'},
  mars:{page:'#0a0503',pagefg:'#d8c4a6',bg:'#150a06',bg2:'#1f100a',bg3:'#2c1810',fg:'#e8d6bb',dim:'#b8997a',faint:'#553322',acc:'#ff8f45',accfg:'#150a06',cur:'#ff8f45',sacc:'#ff8f45',red:'#ff8c7a',green:'#b9d77a',yellow:'#f5c76b',blue:'#8fc2e8',magenta:'#e7a0c0',cyan:'#7fd6c8'},
  forest:{page:'#050b07',pagefg:'#c4d3b8',bg:'#09130c',bg2:'#0f1e14',bg3:'#172c1d',fg:'#d9e4cf',dim:'#9ab18e',faint:'#32503b',acc:'#f2b73f',accfg:'#09130c',cur:'#f2b73f',sacc:'#f2b73f',red:'#ff9a86',green:'#9bd77a',yellow:'#f2d27a',blue:'#8fc4e6',magenta:'#d9a6d9',cyan:'#7fd8c0'}
 };
-(function(){let css='';for(const k in PAL){const p=PAL[k];css+='[data-tb="'+k+'"]{'+TOK.map(n=>'--t-'+n+':'+p[n]).join(';')+';color-scheme:'+(p.light?'light':'dark')+'}';
-  ['bg','fg','dim','faint','acc','red','green','yellow','blue','magenta','cyan'].forEach(n=>css+='.q-'+k+'-'+n+'{color:'+p[n]+'}')}
-  const s=document.createElement('style');s.textContent=css;document.head.append(s);root.dataset.tb='midnight'})();
+})();
+
+function mkAnsi(p){
+  const light=lum(p.bg)>.45,w=light?'#000000':'#ffffff',n=[light?p.fg:p.bg3,p.red,p.green,p.yellow,p.blue,p.magenta,p.cyan,light?p.bg3:p.fg];
+  return n.concat([p.dim,...n.slice(1,7).map(c=>mixHex(c,w,.22)),light?'#000000':'#ffffff']);
+}
+function syncAnsi(p){ANSIK.forEach((k,i)=>{p[k]=p.ansi[i+1]});for(let i=0;i<16;i++)p['a'+i]=p.ansi[i]}
+/* fill what is missing; with `only` set, recompute just what depends on that colour */
+function derive(p,only){
+  const light=lum(p.bg)>.45,all=!only;p.light=light?1:0;
+  if(all?!p.bg2:only==='bg'||only==='fg'){p.bg2=mixHex(p.bg,p.fg,light?.06:.085);p.bg3=mixHex(p.bg,p.fg,light?.125:.17)}
+  if(all?!p.page:only==='bg'){p.page=mixHex(p.bg,'#000000',light?.16:.55);p.pagefg=p.fg}
+  if(all?!p.accfg:only==='acc'||only==='bg')p.accfg=ratio(p.bg,p.acc)>=4.5?p.bg:ratio('#000000',p.acc)>=ratio('#ffffff',p.acc)?'#000000':'#ffffff';
+  if(all?!p.sacc:only==='acc'){let c=p.acc,t=0;while(ratio(c,'#0b0b0b')<4.5&&t<1){t+=.05;c=mixHex(p.acc,'#ffffff',t)}p.sacc=c}
+  if(all&&!p.sel)p.sel=mixHex(p.bg,p.acc,light?.22:.3);
+  if(all&&(!Array.isArray(p.ansi)||p.ansi.length!==16))p.ansi=mkAnsi(p);
+  syncAnsi(p);return p;
+}
+const PAL={};
+Object.keys(FACT).forEach(k=>{PAL[k]=derive(clone(FACT[k]))});
+function themeCss(){
+  const p=PAL[S.theme];let css=':root{'+TOK.map(n=>'--t-'+n+':'+p[n]).join(';')+';color-scheme:'+(p.light?'light':'dark')+'}';
+  for(const k in PAL){const q=PAL[k];['bg','fg','dim','faint','acc','red','green','yellow','blue','magenta','cyan'].forEach(n=>css+='.q-'+k+'-'+n+'{color:'+q[n]+'}')}
+  for(let i=0;i<16;i++)css+='.a'+i+'{color:var(--t-a'+i+')}.ab'+i+'{background:var(--t-a'+i+')}';
+  let e=document.getElementById('themeCss');if(!e){e=document.createElement('style');e.id='themeCss';document.head.append(e)}
+  e.textContent=css;
+}
 
 /* ---------- tables ---------- */
 const THEMES={
@@ -210,10 +251,71 @@ const imgKnown=id=>!!SUBJ[id]||!!imgSrc(id);
 function mergeList(list,defs,valid){const seen=new Set(),out=[];
  (Array.isArray(list)?list:[]).forEach(b=>{if(isObj(b)&&valid[b.id]&&!seen.has(b.id)){seen.add(b.id);out.push({id:b.id,on:!!b.on})}});
  defs.forEach(b=>{if(!seen.has(b.id))out.push({...b})});return out}
+
+/* ---------- themes as data: built-ins plus your own, saved in this browser ---------- */
+const FACTM=clone(THEMES),ORIG={};
+const PALKEYS=['bg','fg','dim','acc','faint','cur','sel'];
+const palKey=()=>{const p=PAL[S.theme];return [p.bg,p.bg2,p.fg,p.dim,p.acc].concat(p.ansi).join('')};
+const uid=p=>p+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36);
+function cleanPal(r){
+  if(!isObj(r))return null;const p={};
+  for(const k of ['bg','fg','dim','acc','faint','cur']){const v=expandHex(r[k]);if(!v)return null;p[k]=v}
+  if(r.sel!=null){const v=expandHex(r.sel);if(!v)return null;p.sel=v}
+  if(Array.isArray(r.ansi)&&r.ansi.length===16){const a=r.ansi.map(expandHex);if(a.some(x=>!x))return null;p.ansi=a}
+  else ANSIK.forEach(k=>{p[k]=expandHex(r[k])||FACT.midnight[k]});
+  p.bg3=p.bg3||null;if(!p.bg3)delete p.bg3;
+  return derive(p);
+}
+const uniqueName=n=>{let b=String(n).slice(0,24),k=b,i=2;const names=()=>Object.keys(THEMES).map(x=>THEMES[x].name.toLowerCase());while(names().includes(k.toLowerCase()))k=b.slice(0,21)+' '+i++;return k};
+function saveThemes(){
+  const own=[],edits={};
+  Object.keys(THEMES).forEach(k=>{const m=THEMES[k];
+    if(m.own)own.push({id:k,name:m.name,tpl:m.tpl,img:m.img,cur:m.cur,pal:PAL[k],orig:ORIG[k]});
+    else if(JSON.stringify(PAL[k])!==JSON.stringify(derive(clone(FACT[k])))||m.tpl!==FACTM[k].tpl||m.img!==FACTM[k].img||JSON.stringify(m.cur)!==JSON.stringify(FACTM[k].cur))edits[k]={tpl:m.tpl,img:m.img,cur:m.cur,pal:PAL[k]};
+  });
+  return store.set('themes',{own,edits});
+}
+function loadThemes(){
+  const sv=store.get('themes',null);if(!isObj(sv))return;
+  const meta=(t,own)=>({tpl:typeof t.tpl==='string'?t.tpl:'center-top',img:typeof t.img==='string'?t.img:'midnight',cur:isObj(t.cur)?{shape:pick(t.cur.shape,SHAPES,'block'),blink:t.cur.blink!==false,glide:t.cur.glide!==false,trail:!!t.cur.trail}:{shape:'block',blink:true,glide:true,trail:false}});
+  (Array.isArray(sv.own)?sv.own:[]).forEach(t=>{if(!isObj(t)||typeof t.id!=='string'||THEMES[t.id])return;const p=cleanPal(t.pal);if(!p)return;
+    THEMES[t.id]={name:String(t.name||'Theme').slice(0,24),desc:'your theme',own:true,box:'plain',...meta(t)};PAL[t.id]=p;ORIG[t.id]=cleanPal(t.orig)||clone(p)});
+  if(isObj(sv.edits))Object.keys(sv.edits).forEach(k=>{const t=sv.edits[k];if(!THEMES[k]||THEMES[k].own||!isObj(t))return;const p=cleanPal(t.pal);if(!p)return;PAL[k]=p;Object.assign(THEMES[k],meta(t))});
+}
+function themeDup(id){
+  const n=uid('u'),m=clone(THEMES[id]);m.name=uniqueName(THEMES[id].name+' copy');m.own=true;m.desc='your theme';
+  THEMES[n]=m;PAL[n]=clone(PAL[id]);ORIG[n]=clone(PAL[n]);saveThemes();return n;
+}
+function themeDel(id){
+  if(!THEMES[id]||!THEMES[id].own)return;const was=S.theme===id;delete THEMES[id];delete PAL[id];delete ORIG[id];
+  if(was)setTheme('midnight');else{saveThemes();applyAll()}
+}
+function themeReset(id){
+  const m=THEMES[id];if(m.own){PAL[id]=derive(clone(ORIG[id]))}else{PAL[id]=derive(clone(FACT[id]));Object.assign(m,clone(FACTM[id]))}
+  saveThemes();
+}
+function themeRename(id,name){const m=THEMES[id];if(!m||!m.own)return;name=String(name).trim().slice(0,24);if(!name)return;m.name=name;saveThemes()}
+function themeSet(id,key,val){PAL[id][key]=val;derive(PAL[id],key);saveThemes()}
+function themeSetAnsi(id,i,val){PAL[id].ansi[i]=val;syncAnsi(PAL[id]);saveThemes()}
+function themeExport(id){
+  const p=PAL[id],m=THEMES[id];
+  return JSON.stringify({'templebash-theme':1,name:m.name,template:m.tpl,art:m.img,cursor:m.cur,colors:{background:p.bg,text:p.fg,dim:p.dim,accent:p.acc,border:p.faint,cursor:p.cur,selection:p.sel,ansi:p.ansi}},null,2);
+}
+function themeImport(text){
+  let o;try{o=JSON.parse(text)}catch(e){throw new Error('That is not valid JSON.')}
+  if(!isObj(o)||o['templebash-theme']!==1||!isObj(o.colors))throw new Error('This is not a templebash theme file.');
+  const c=o.colors,p=cleanPal({bg:c.background,fg:c.text,dim:c.dim,acc:c.accent,faint:c.border,cur:c.cursor,sel:c.selection,ansi:c.ansi});
+  if(!p)throw new Error('Some colours are missing or are not hex values like #1a2b3c.');
+  const n=uid('u'),cur=isObj(o.cursor)?o.cursor:{};
+  THEMES[n]={name:uniqueName(typeof o.name==='string'&&o.name.trim()?o.name:'Imported theme'),desc:'your theme',own:true,box:'plain',tpl:typeof o.template==='string'?o.template:'center-top',img:typeof o.art==='string'?o.art:'midnight',cur:{shape:pick(cur.shape,SHAPES,'block'),blink:cur.blink!==false,glide:cur.glide!==false,trail:!!cur.trail}};
+  PAL[n]=p;ORIG[n]=clone(p);saveThemes();return n;
+}
+loadThemes();
 let S=(function(){const d=DEF(),s=store.get('state',null);if(!isObj(s)||s.v!==1)return d;
  const sub=k=>({...d[k],...(isObj(s[k])?s[k]:{})});
  const m={...d,...s,cursor:sub('cursor'),start:sub('start'),win:sub('win'),panes:sub('panes')};
  if(!THEMES[m.theme])m.theme='midnight';
+ Object.keys(THEMES).forEach(k=>{const t=THEMES[k];if(!TPLS[t.tpl])t.tpl='center-top';if(!imgKnown(t.img))t.img='midnight'});
  m.fs=num(m.fs,11,22,14);
  const c=m.cursor;c.shape=pick(c.shape,SHAPES,'block');c.speed=num(c.speed,.5,2,1);
  const t=m.start;t.blocks=mergeList(t.blocks,d.start.blocks,BLOCKS);t.boxes=mergeList(t.boxes,d.start.boxes,BOXGRP);
@@ -231,14 +333,8 @@ let tw=Number(store.get('tw',0))||0,sizeMode=store.get('sizeMode','wide');
 const rmQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
 const rmActive=()=>S.cursor.sim||(S.cursor.respect&&rmQuery.matches);
 
-/* ---------- colour maths ---------- */
-function lum(h){const n=parseInt(h.slice(1),16),c=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
-function ratio(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+/* ---------- colour maths: helpers are above the palettes ---------- */
 const tok=n=>PAL[S.theme][n];
-const rgbOf=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255]};
-function hueRGB(R,G,B){const r=R/255,g=G/255,b=B/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;
-  let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;return h<0?h+360:h}
-const hueOf=hex=>{const c=rgbOf(hex);return hueRGB(c[0],c[1],c[2])};
 
 /* ---------- the cell grid ---------- */
 let cw=8.4,lh=16,cols=100,rows=30,CWR=.52;
@@ -627,7 +723,7 @@ function run(s,t){
     case 'uname':sayT(s,'Linux temple 6.8.0 x86_64 GNU/Linux');break;
     case 'ls':say(s,[['docs','bl b'],['  ',''],['src','bl b'],['  ',''],['target','bl b'],['  Cargo.toml  LICENSE','fg']]);break;
     case 'git':if(a[0]==='status'){say(s,[['On branch ','fg'],['main','fg b']]);sayT(s,'nothing to commit, working tree clean')}else if(a[0]==='log'){[['a41c9e2','Add start screen templates'],['7be03d1','Wire slash command menu'],['19d88f0','First commit']].forEach(r=>say(s,[[r[0]+' ','ye'],[r[1],'fg']]))}else sayT(s,'git: sample only, try "git status" or "git log"');break;
-    case 'colors':say(s,[['red  ','rd b'],['green  ','gn b'],['yellow  ','ye b'],['blue  ','bl b'],['magenta  ','mg b'],['cyan  ','cy b'],['dim','dm']]);break;
+    case 'colors':say(s,[0,1,2,3,4,5,6,7].map(i=>['\u2588\u2588 ','a'+i]));say(s,[8,9,10,11,12,13,14,15].map(i=>['\u2588\u2588 ','a'+i]));say(s,[['red  ','rd b'],['green  ','gn b'],['yellow  ','ye b'],['blue  ','bl b'],['magenta  ','mg b'],['cyan  ','cy b'],['dim','dm']]);break;
     case 'help':sayT(s,'Sample commands: ls  pwd  whoami  date  echo  uname  git status  git log  colors  clear');say(s,[['Slash commands: ','fg'],['/new  /split right  /split down  /close  /settings  /plugins  /plugins claude  /plugins codex  /theme  /monitor  /shortcuts  /setup','ac']]);break;
     case 'exit':sayT(s,'This preview keeps the window open.');break;
     default:sayT(s,'bash: '+c+': command not found');
@@ -1255,13 +1351,13 @@ function wallBacks(){
 }
 const worstBack=()=>[isLight()?[0,0,0]:[255,255,255]];
 function floorMix(){
-  const k=[S.theme,S.win.blur,Math.round(winEl.clientWidth/60),wallImgs[isLight()?'light':'dark']?1:0].join('|');
+  const k=[palKey(),S.win.blur,Math.round(winEl.clientWidth/60),wallImgs[isLight()?'light':'dark']?1:0].join('|');
   if(floorCache[k]!=null)return floorCache[k];
   const sets=textSets(),pg=rgbOf(tok('page')),backs=wallBacks();
   return floorCache[k]=backs?scanFloor(a=>okAt(sets,backs,a,Math.min(1,(1-a)*6),pg)):scanFloor(a=>okAt(sets,worstBack(),a,1,pg));
 }
 function dimFloor(){
-  const id=S.win.img,k=S.theme+'|'+id;
+  const id=S.win.img,k=palKey()+'|'+id;
   if(dimCache[k]!=null)return dimCache[k];
   const sets=[textSets()[0]],pg=[0,0,0],fb=()=>scanFloor(a=>okAt(sets,worstBack(),a,1,pg));
   const gr=symCache.get(id+'|48|30|1.600'),g=gr&&gr.d;
@@ -1304,13 +1400,15 @@ function setTheme(n){const T=THEMES[n];S.theme=n;Object.assign(S.cursor,T.cur);O
 function measure(){probe.style.fontSize=S.fs+'px';const r=probe.getBoundingClientRect();cw=r.width/20||8.4;lh=Math.max(10,Math.round(r.height))||16;CWR=cw/lh;root.style.setProperty('--lh',lh+'px')}
 function resize(){measure();const nc=Math.max(28,Math.floor(tty.clientWidth/cw)),nr=Math.max(8,Math.floor(tty.clientHeight/lh));cols=nc;rows=nr;paint()}
 function applyAll(){
-  root.dataset.tb=S.theme;root.style.setProperty('--fs',S.fs+'px');root.style.setProperty('--cs',S.cursor.speed);root.classList.toggle('rm',rmActive());
+  themeCss();root.dataset.tb=S.theme;root.style.setProperty('--fs',S.fs+'px');root.style.setProperty('--cs',S.cursor.speed);root.classList.toggle('rm',rmActive());
+  if($$('#themebar button').length!==Object.keys(THEMES).length||$$('#themebar button').some(x=>!THEMES[x.dataset.theme]||x.textContent!==THEMES[x.dataset.theme].name.toLowerCase()))buildThemebar();
   $$('#themebar button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.theme===S.theme));
   const lt=isLight();if(root.dataset.wl!==String(lt)){root.dataset.wl=lt;$('#wall').innerHTML=wallSVG(0,lt)}
   applyWin();resize();
 }
 const themebar=$('#themebar');
-Object.keys(THEMES).forEach(k=>{const b=el('button',null,k);b.type='button';b.dataset.theme=k;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>setTheme(k));themebar.append(b,document.createTextNode(' '))});
+function buildThemebar(){themebar.replaceChildren(document.createTextNode('theme: '));Object.keys(THEMES).forEach(k=>{const b=el('button',null,THEMES[k].name.toLowerCase());b.type='button';b.dataset.theme=k;b.setAttribute('aria-pressed',String(k===S.theme));b.addEventListener('click',()=>setTheme(k));themebar.append(b,document.createTextNode(' '))})}
+buildThemebar();
 const winwrap=$('#winwrap'),stage=$('#stage'),SIZES={wide:960,medium:640,small:380};
 const maxW=()=>Math.max(300,stage.clientWidth-24);
 function setW(px,mode){tw=clamp(Math.round(px),300,Math.max(300,maxW()));sizeMode=mode||'custom';winwrap.style.setProperty('--tw',tw+'px');
