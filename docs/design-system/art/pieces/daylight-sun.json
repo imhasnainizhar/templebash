@@ -1,0 +1,41 @@
+{
+ "id": "daylight-sun",
+ "name": "Sun",
+ "theme": "daylight",
+ "size": "small",
+ "technique": "ascii-shading",
+ "techniques": ["ascii-shading"],
+ "bg": "light",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "         .     |   |     .        ",
+  "          \\    |   |    / .-~-.   ",
+  "      .    \\\\  |...|  // (_____)  ",
+  "       \\\\ \\ .-++++++-.  / //      ",
+  "           -+**####**+-           ",
+  "   . - -- :+**######**+:  -- - .  ",
+  "          :+**######**+:          ",
+  "   . - --  -+**####**+-   -- - .  ",
+  "   .-~-.    .-++++++-.            ",
+  "  (_____) /    ....     \\ \\\\      ",
+  "      .    //  |   |  \\\\    .     ",
+  "          /    |   |    \\         "
+ ],
+ "roles": [
+  ".........y.....y...y.....y........",
+  "..........y....y...y....y.ddddd...",
+  "......y....yy..yyyyy..yy.ddddddd..",
+  ".......yy.y.yyyyyyyyyy..y.yy......",
+  "...........yyyyyyyyyyyy...........",
+  "...y.y.yy.yyyyyyyyyyyyyy..yy.y.y..",
+  "..........yyyyyyyyyyyyyy..........",
+  "...y.y.yy..yyyyyyyyyyyy...yy.y.y..",
+  "...ddddd....yyyyyyyyyy............",
+  "..ddddddd.y....yyyy.....y.yy......",
+  "......y....yy..y...y..yy....y.....",
+  "..........y....y...y....y........."
+ ]
+}
