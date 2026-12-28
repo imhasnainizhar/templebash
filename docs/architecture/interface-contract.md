@@ -141,7 +141,7 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
 Workspace::new(first: ViewId, area: GridSize)
 resize, new_tab(view) -> TabId, tabs, active_tab, select_tab, views(tab)
 split(target, SplitDirection::{Right, Down}, new), close(view) -> Closed::{Focus, TabClosed, LastView}
-focused, focus(view), focus_towards(Direction), swap_towards(Direction)
+focused, focused_in(tab), focus(view), focus_towards(Direction), swap_towards(Direction)
 resize_focused(Direction, cells), drag_divider(DividerId, CellPos)
 layout() -> PaneLayout { panes: [PaneRect { view, outer, inner }], dividers: [DividerRect { id, rect, split }] }
 ```
