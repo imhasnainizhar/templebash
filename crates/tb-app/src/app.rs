@@ -58,6 +58,7 @@ impl App {
         };
         match Window::open(event_loop, spawner, &settings, self.reduced_motion) {
             Ok(mut window) => {
+                window.terminal.show_start_screen(&settings);
                 window.terminal.explain_command_prompt(
                     settings.shell == ShellChoice::Default
                         && ShellCommand::system_default_is_command_prompt(),
