@@ -3,6 +3,8 @@
 // Stubs: the slice that implements this crate removes this line.
 #![allow(unused_variables)]
 
+mod theme_file;
+
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,7 +13,8 @@ use tb_core::change::Change;
 use tb_core::clock::Clock;
 use tb_core::id::{TemplateId, ThemeId};
 use tb_core::settings::Settings;
-use tb_core::theme::Theme;
+
+pub use crate::theme_file::{export_theme, import_theme};
 
 /// Why `Store::open` started with defaults (BR-set-09).
 #[derive(Debug, thiserror::Error)]
@@ -100,14 +103,4 @@ pub enum ThemeFileError {
     NotATheme,
     #[error("a colour is missing or is not a hex value like #1a2b3c: {0}")]
     Color(String),
-}
-
-/// The text of a theme file.
-pub fn export_theme(theme: &Theme) -> String {
-    todo!()
-}
-
-/// Reads a theme file. Add the result with `Change::AddTheme`.
-pub fn import_theme(text: &str) -> Result<Theme, ThemeFileError> {
-    todo!()
 }
