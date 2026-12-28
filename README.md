@@ -4,9 +4,9 @@
 
 <h1 align="center">templebash</h1>
 
-<p align="center">A terminal for Linux, Windows and macOS that runs a real shell, with tabs, themes and an animated cursor.</p>
+<p align="center">A terminal for Linux, Windows and macOS that runs a real shell, with tabs, split views, themes and an animated cursor.</p>
 
-This is an early version, **0.1.0**. The basics work. Split views, a Settings screen and other planned features are [not built yet](#what-is-coming).
+This is an early version, **0.1.0**. The basics work. A Settings screen and other planned features are [not built yet](#what-is-coming).
 
 <p align="center">
   <img src="docs/images/shell.png" width="800" alt="templebash on a near-black theme, showing coloured output from ls, git status, git log and grep, with the current folder in the bottom line">
@@ -16,6 +16,7 @@ This is an early version, **0.1.0**. The basics work. Split views, a Settings sc
 
 - **A real shell.** On Linux and macOS it is your own shell. On Windows it is bash from Git for Windows.
 - **Tabs and windows.** Open them from the keyboard. You can also open, switch and close tabs with the mouse.
+- **Split views.** Split a tab right and down, each view with its own shell. Click a view to use it, and drag a divider to resize.
 - **Full-screen programs** such as `vim`, with colors and mouse input.
 - **Selection and scrollback.** Drag to select, double-click a word, triple-click a line, and scroll back through 10,000 lines.
 - **Safe paste and close.** templebash asks before it pastes several lines into a program that would run them one by one. It also asks before it closes a tab that is running a program, except in the Windows command prompt.
@@ -108,10 +109,15 @@ Open templebash and type a command. Which shell you get depends on your system:
 
 | To | Linux and Windows | macOS |
 |---|---|---|
-| Open a tab | Alt+T | Command+T |
-| Open a window | Alt+N | Command+N |
-| Close the tab | Alt+X | Command+W |
-| Go to tab 1 to 9 | Alt+1 to Alt+9 | Command+1 to Command+9 |
+| Open a tab | Ctrl+Shift+T | Command+T |
+| Open a window | Ctrl+Shift+N | Command+N |
+| Split right | Ctrl+Shift+R | Command+D |
+| Split down | Ctrl+Shift+D | Command+Shift+D |
+| Move to another view | Ctrl+Shift+arrow keys | Command+Option+arrow keys |
+| Swap views | Ctrl+Shift+Alt+arrow keys | Command+Option+Shift+arrow keys |
+| Resize a view | Ctrl+Alt+arrow keys | Command+Control+arrow keys |
+| Close the view, or the tab if it has one view | Ctrl+Shift+W | Command+W |
+| Go to tab 1 to 9 | Ctrl+Shift+1 to Ctrl+Shift+9 | Command+1 to Command+9 |
 | Go to the next or previous tab | Ctrl+Tab, Ctrl+Shift+Tab | Ctrl+Tab, Ctrl+Shift+Tab |
 | Copy | Ctrl+Shift+C | Command+C |
 | Paste | Ctrl+Shift+V | Command+V |
@@ -120,6 +126,8 @@ Open templebash and type a command. Which shell you get depends on your system:
 | Scroll one page | Shift+PageUp, Shift+PageDown | Shift+PageUp, Shift+PageDown |
 | Jump to the start or end of scrollback | Shift+Home, Shift+End | Shift+Home, Shift+End |
 | Quit | Close the window | Command+Q |
+
+Alt keys stay with your shell, so Alt+D, Alt+T and the others edit the command line as usual. Some Linux desktops use Ctrl+Alt+arrow keys for workspaces, and then templebash does not receive them.
 
 Full-screen programs receive the Shift+PageUp, PageDown, Home and End keys themselves. When a program uses the mouse, hold Shift to select text. On macOS, these shortcuts have not been tried by hand on a Mac.
 
@@ -156,13 +164,12 @@ The theme names are `midnight`, `daylight`, `organic`, `mars` and `forest`.
 <p align="center"><em>Full-screen programs such as vim run inside a tab.</em></p>
 
 <p align="center">
-  <img src="docs/images/tabs.png" width="800" alt="templebash with three tabs named after their folders, the third one active">
+  <img src="docs/images/splits.png" width="800" alt="templebash split into three views: build output on the left, vim at the top right and a shell at the bottom right">
 </p>
-<p align="center"><em>A tab is named after its folder, unless the program sets a title. The top line appears with the second tab.</em></p>
+<p align="center"><em>One tab split into three views. The view in use has the green border.</em></p>
 
 ## What is coming
 
-- Split views in one window
 - A start screen with text art
 - A Settings screen
 - A `/` command menu and a right-click menu
