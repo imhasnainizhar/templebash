@@ -15,5 +15,5 @@ Rev: 1 | Updated: 2026-12-28
 - BH-term-11 Right-click, double-click on empty space, long press on touch, or Shift+F10 opens the menu: copy, paste, new window, new tab, splits, close, commands, theme, plugins, settings.
 - BH-term-12 Double-click on a word selects it.
 - BR-term-13 If a running program uses the mouse, clicks go to the program; Shift+right-click opens the templebash menu. ASSUMED 2026-12-28
-- BR-term-14 Pasting several lines into a shell without paste protection asks first. ASSUMED 2026-12-28
+- BR-term-14 Pasting text that contains a line break, one at the very end included, into a shell without paste protection asks first. ASSUMED 2026-12-28
 - BH-term-15 Window transparency and blur are options. "Keep text readable" is on by default and limits how see-through the window gets. Blur appears only where the system supports it.
