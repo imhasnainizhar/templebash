@@ -4,6 +4,7 @@
 //! adapter's [`Cancel`] to stop it from the UI thread.
 
 mod claude;
+mod codex;
 mod find;
 mod process;
 
@@ -14,14 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub use claude::Claude;
+pub use codex::Codex;
 pub use find::{codex_config, search_dirs};
-
-/// Not built yet.
-pub struct Codex {
-    pub program: PathBuf,
-    /// `~/.codex/config.toml`, where plugins are turned on and off.
-    pub config: PathBuf,
-}
 
 /// Where account plugins are changed (BH-plug-04).
 pub const ACCOUNT_PLUGINS_URL: &str = "https://claude.ai/customize/plugins/yours";
@@ -144,11 +139,18 @@ pub fn installed() -> Vec<Box<dyn PluginAdapter>> {
 
 /// Claude is always there, and says `NotInstalled` when it is missing. Codex is there only
 /// when installed (BR-plug-02).
-pub fn installed_in(dirs: &[PathBuf], _codex_config: PathBuf) -> Vec<Box<dyn PluginAdapter>> {
-    let adapters: Vec<Box<dyn PluginAdapter>> = vec![Box::new(Claude {
+pub fn installed_in(dirs: &[PathBuf], codex_config: PathBuf) -> Vec<Box<dyn PluginAdapter>> {
+    let mut adapters: Vec<Box<dyn PluginAdapter>> = vec![Box::new(Claude {
         program: find::find("claude", dirs).unwrap_or_default(),
         limits: Limits::default(),
     })];
+    if let Some(program) = find::find("codex", dirs) {
+        adapters.push(Box::new(Codex {
+            program,
+            config: codex_config,
+            limits: Limits::default(),
+        }));
+    }
     adapters
 }
 

@@ -1,0 +1,151 @@
+//! `codex plugin`, and the `config.toml` entry that turns a plugin on or off.
+
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use toml_edit::{DocumentMut, Item, Table, value};
+
+use crate::{
+    Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool, change,
+    process,
+};
+
+pub struct Codex {
+    pub program: PathBuf,
+    /// `~/.codex/config.toml`, where plugins are turned on and off.
+    pub config: PathBuf,
+    pub limits: Limits,
+}
+
+/// What `codex plugin list --json` prints. Fields this version does not know are ignored.
+#[derive(Deserialize)]
+struct List {
+    installed: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Entry {
+    plugin_id: String,
+    name: Option<String>,
+    version: Option<String>,
+    enabled: bool,
+}
+
+fn parse(text: String) -> Listing {
+    let Ok(list) = serde_json::from_str::<List>(&text) else {
+        return Listing::Unknown(text);
+    };
+    Listing::Plugins(
+        list.installed
+            .into_iter()
+            .map(|e| Plugin {
+                tool: Tool::Codex,
+                name: e.name.unwrap_or_else(|| crate::short_name(&e.plugin_id)),
+                version: e.version,
+                enabled: e.enabled,
+                origin: Origin::Local,
+                id: e.plugin_id,
+            })
+            .collect(),
+    )
+}
+
+impl PluginAdapter for Codex {
+    fn tool(&self) -> Tool {
+        Tool::Codex
+    }
+
+    fn canceller(&self) -> crate::Cancel {
+        self.limits.cancel.clone()
+    }
+
+    fn list(&self) -> Result<Listing, PluginError> {
+        let args = ["plugin", "list", "--json"];
+        process::run(Tool::Codex, &self.program, &args, &self.limits).map(parse)
+    }
+
+    fn run(&self, action: &PluginAction) -> Result<(), PluginError> {
+        let command = |verb: &str, id: &str| {
+            let args = ["plugin", verb, id];
+            process::run(Tool::Codex, &self.program, &args, &self.limits).map(drop)
+        };
+        match action {
+            PluginAction::Add(_) => change(self, action, |id| command("add", id)),
+            PluginAction::Remove(_) => change(self, action, |id| command("remove", id)),
+            PluginAction::Enable(_) => {
+                change(self, action, |id| set_enabled(&self.config, id, true))
+            }
+            PluginAction::Disable(_) => {
+                change(self, action, |id| set_enabled(&self.config, id, false))
+            }
+            // Codex refreshes whole marketplaces, not single plugins.
+            PluginAction::Update(_) => Err(PluginError::Unsupported(Tool::Codex)),
+        }
+    }
+}
+
+/// Writes `enabled` under `[plugins."<id>"]` and leaves everything else as it was.
+fn set_enabled(config: &Path, id: &str, enabled: bool) -> Result<(), PluginError> {
+    // A link, as dotfile managers make, stays a link.
+    let config = fs::canonicalize(config).unwrap_or_else(|_| config.to_owned());
+    let text = match fs::read_to_string(&config) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e.into()),
+    };
+    let mut document: DocumentMut = text
+        .parse()
+        // Only the line number: the line itself can hold a token.
+        .map_err(|e: toml_edit::TomlError| {
+            let start = e.span().map_or(0, |span| span.start);
+            let line = text.bytes().take(start).filter(|b| *b == b'\n').count() + 1;
+            refused(&config, &format!("line {line}: {}", e.message()))
+        })?;
+
+    let plugins = document.entry("plugins").or_insert_with(|| {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        Item::Table(table)
+    });
+    let entry = plugins
+        .as_table_like_mut()
+        .ok_or_else(|| refused(&config, "`plugins` is not a table"))?
+        .entry(id)
+        .or_insert_with(toml_edit::table)
+        .as_table_like_mut()
+        .ok_or_else(|| refused(&config, "the plugin's entry is not a table"))?;
+    match entry.get_mut("enabled").and_then(Item::as_value_mut) {
+        Some(old) => {
+            // Keeps a comment on the same line.
+            let decor = old.decor().clone();
+            *old = enabled.into();
+            *old.decor_mut() = decor;
+        }
+        None => {
+            entry.insert("enabled", value(enabled));
+        }
+    }
+
+    replace(&config, document.to_string().as_bytes())?;
+    Ok(())
+}
+
+fn refused(config: &Path, why: &str) -> PluginError {
+    PluginError::Failed(format!("{} was not changed: {why}", config.display()))
+}
+
+/// Writes the whole new file beside the old one, then swaps them.
+fn replace(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let folder = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut new = tempfile::NamedTempFile::new_in(folder)?;
+    new.write_all(bytes)?;
+    if let Ok(old) = fs::metadata(path) {
+        new.as_file().set_permissions(old.permissions())?;
+    }
+    new.as_file().sync_all()?;
+    new.persist(path)?;
+    Ok(())
+}
