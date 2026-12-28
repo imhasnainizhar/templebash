@@ -204,6 +204,19 @@ button{cursor:pointer}
  .sw .cg{grid-template-columns:1fr}
 }
 
+.sw .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;align-items:start}
+.sw .card{border:1px solid #3a3a3a;display:flex;flex-direction:column;min-width:0;background:#121212}
+.sw .card[data-on="1"]{border-color:#e0e0e0}
+.sw button.card{text-align:left;color:inherit;font:inherit;cursor:pointer;border-radius:0}
+.sw button.card:hover{background:#181818}
+.sw .card .ch{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid #2c2c2c}
+.sw .card .ch b{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw .card .ch input{flex:1;min-width:0}
+.sw .thumb{container-type:inline-size;overflow:hidden;padding:6px 8px;background:var(--t-bg);position:relative}
+.sw .cards.one{grid-template-columns:1fr}
+.sw .card .thumb{padding:8px 10px}
+.sw .thumb pre.sc{margin:0;display:block;background:transparent;--fs:calc(98cqw / var(--cols) / var(--rat,.6));--lh:calc(var(--lr,1.9) * 100cqw / var(--cols))}
+
 .toasthide{display:none}
 @media (prefers-reduced-motion:reduce){.winwrap,.wall{transition:none}}
 </style>
@@ -309,42 +322,26 @@ const THEMES={
  mars:{name:'Mars',desc:'dark rust, sand, orange',tpl:'wide-banner',img:'mars',box:'plain',cur:{shape:'block',blink:false,glide:false,trail:false}},
  forest:{name:'Forest',desc:'deep green, moss, amber',tpl:'side-right',img:'forest',box:'plain',cur:{shape:'slanted',blink:true,glide:true,trail:true}}
 };
-const TPLS={'side-left':'Art left','side-right':'Art right','center-top':'Above, centered','boxed':'Rounded box','wide-banner':'Wide banner','sym-boxes':'Symbols + 3 boxes'};
-const BOXES={plain:'Plain',outlined:'Outline',filled:'Filled',rounded:'Rounded',double:'Double line',titled:'Titled boxes'};
-const BOXG={plain:'  ',outlined:'┌┐',filled:'██',rounded:'╭╮',double:'╔╗',titled:'┌┐'};
 const SHAPES={block:'Block',bar:'Bar',underline:'Underline',slanted:'Slanted'};
 const SHAPEG={block:'█',bar:'▏',underline:'▁',slanted:'▍'};
-const BLOCKS={greeting:'Greeting',title:'Title',sysinfo:'System info',date:'Date',tip:'Tip',custom:'Custom line'};
-const BOXGRP={hardware:'Hardware',software:'Software',session:'Session',custom:'Custom box'};
-const BOXCOL={hardware:'bl',software:'mg',session:'gn',custom:'ye'};
 const LINES={none:'None',thin:'Thin',rounded:'Rounded',heavy:'Heavy',dashed:'Dashed',double:'Double'};
 const FILLS={none:'None',soft:'Soft',solid:'Solid'};
 const SETS={ascii:'ASCII',blocks:'Blocks',dots:'Dots'};
 const RAMPS={ascii:[' ','.',':','-','=','+','*','#','%','@'],blocks:[' ','\u2591','\u2592','\u2593','\u2588'],dots:[' ','\u00b7','\u2218','\u2022','\u25cf']};
-const SYMC={theme:'Theme colours',accent:'Accent only'};
 const PLINES={thin:'Thin',rounded:'Rounded',heavy:'Heavy',dashed:'Dashed',double:'Double',none:'None'};
 const BOXCH={thin:'┌┐└┘─│',rounded:'╭╮╰╯─│',heavy:'┏┓┗┛━┃',dashed:'┌┐└┘┄┆',double:'╔╗╚╝═║',none:'      '};
 const PCOLS={dim:'Grey',acc:'Accent',blue:'Blue',green:'Green',magenta:'Magenta',yellow:'Yellow',cyan:'Cyan',red:'Red',line:'Subtle'};
 const PCLS={dim:'dm',acc:'ac',blue:'bl',green:'gn',magenta:'mg',yellow:'ye',cyan:'cy',red:'rd',line:'fa'};
-const TPRESET={'sym-boxes':{box:'titled',cs:'ascii',sc:'accent',img:'temple',line:'thin',fill:'none'}};
-const LIB=[{id:'daylight',name:'Sun'},{id:'midnight',name:'Moon'},{id:'organic',name:'Leaf'},{id:'mars',name:'Planet'},{id:'forest',name:'Pines'},{id:'temple',name:'Temple'},{id:'contour',name:'Contours'}];
 const KMAP={acc:'ac',cyan:'cy',blue:'bl',magenta:'mg',green:'gn',yellow:'ye',red:'rd',fg:'fg',dim:'dm'};
-const DEF=()=>({v:1,theme:'midnight',fs:14,
+const DEF=()=>({v:2,theme:'midnight',fs:14,tplId:'center-top',
  cursor:{shape:'block',blink:true,glide:true,trail:true,speed:1,respect:true,sim:false},
- start:{on:true,tpl:'center-top',img:'midnight',box:'plain',wmode:'responsive',maxw:720,stack:true,align:'center',
-  blocks:[{id:'greeting',on:false},{id:'title',on:true},{id:'sysinfo',on:true},{id:'date',on:false},{id:'tip',on:false},{id:'custom',on:false}],
-  custom:'Offline by default. No account needed.',customTitle:'Notes',
-  cs:'ascii',sc:'theme',cols:44,line:'thin',fill:'none',
-  boxes:[{id:'hardware',on:true},{id:'software',on:true},{id:'session',on:true},{id:'custom',on:false}]},
+ start:{on:true},
  win:{tr:0,blur:12,img:'none',dim:55,keep:true},
  panes:{line:'thin',color:'line'}});
 let userImgs=store.get('userimgs',[]),bgImgs=store.get('bgimgs',[]);
 const SUBJ={};   /* filled in by the art section below */
 const imgSrc=id=>{const u=userImgs.find(i=>i.id===id)||bgImgs.find(i=>i.id===id);return u?u.url:''};
-const imgKnown=id=>!!SUBJ[id]||!!imgSrc(id);
-function mergeList(list,defs,valid){const seen=new Set(),out=[];
- (Array.isArray(list)?list:[]).forEach(b=>{if(isObj(b)&&valid[b.id]&&!seen.has(b.id)){seen.add(b.id);out.push({id:b.id,on:!!b.on})}});
- defs.forEach(b=>{if(!seen.has(b.id))out.push({...b})});return out}
+const imgKnown=id=>!!artById(id);
 
 /* ---------- themes as data: built-ins plus your own, saved in this browser ---------- */
 const FACTM=clone(THEMES),ORIG={};
@@ -404,20 +401,100 @@ function themeImport(text){
   THEMES[n]={name:uniqueName(typeof o.name==='string'&&o.name.trim()?o.name:'Imported theme'),desc:'your theme',own:true,box:'plain',tpl:typeof o.template==='string'?o.template:'center-top',img:typeof o.art==='string'?o.art:'midnight',cur:{shape:pick(cur.shape,SHAPES,'block'),blink:cur.blink!==false,glide:cur.glide!==false,trail:!!cur.trail}};
   PAL[n]=p;ORIG[n]=clone(p);saveThemes();return n;
 }
+/* ---------- text art library: one array of pieces ---------- */
+/* {id,name,theme,size:'s'|'m'|'l'|'any',technique,columns,rows,lines,roles,fallback}
+   lines: one string per row. roles: optional, one string per row, one letter per cell: a accent, d dim, f text, k border grey, r red, g green, y yellow, b blue, m magenta, c cyan; space or . keep the piece colour.
+   fallback: id of a smaller piece to use when the window is too narrow. Pieces without lines are drawn from a shape at the size they are given. */
+const ART=[
+ {id:'daylight',name:'Sun',theme:'daylight',size:'any',technique:'drawn'},
+ {id:'midnight',name:'Moon',theme:'midnight',size:'any',technique:'drawn'},
+ {id:'organic',name:'Leaf',theme:'organic',size:'any',technique:'drawn'},
+ {id:'mars',name:'Planet',theme:'mars',size:'any',technique:'drawn'},
+ {id:'forest',name:'Pines',theme:'forest',size:'any',technique:'drawn'},
+ {id:'temple',name:'Temple',theme:'any',size:'any',technique:'drawn'},
+ {id:'contour',name:'Contours',theme:'any',size:'any',technique:'drawn'}
+];
+const ROLE={a:'ac',d:'dm',f:'fg',k:'fa',r:'rd',g:'gn',y:'ye',b:'bl',m:'mg',c:'cy'};
+const SZN={s:'Small',m:'Medium',l:'Large',any:'Any size'};
+const sizeKey=v=>{v=String(v==null?'any':v).toLowerCase()[0];return v==='s'||v==='m'||v==='l'?v:'any'};
+function registerArt(list){
+  (Array.isArray(list)?list:[]).forEach(p=>{
+    if(!isObj(p)||typeof p.id!=='string'||!Array.isArray(p.lines)||!p.lines.length)return;
+    const lines=p.lines.map(String),cols=Math.max(...lines.map(l=>l.length)),
+      q={id:p.id,name:String(p.name||p.id),theme:String(p.theme||'any'),size:sizeKey(p.size),technique:String(p.technique||'lines'),columns:num(p.columns,1,400,cols),rows:num(p.rows,1,200,lines.length),lines,roles:Array.isArray(p.roles)?p.roles.map(String):null,fallback:typeof p.fallback==='string'?p.fallback:null},
+      i=ART.findIndex(a=>a.id===p.id);if(i>=0)ART[i]=q;else ART.push(q);
+  });
+}
+const SC={theme:'Colours of the piece',acc:'Accent',fg:'Text',dim:'Dim',green:'Green',blue:'Blue',magenta:'Magenta',yellow:'Yellow',cyan:'Cyan',red:'Red'};
+function artById(id){
+  const a=ART.find(x=>x.id===id);if(a)return a;
+  const u=userImgs.find(x=>x.id===id);if(!u)return null;
+  if(typeof u.text==='string'){const lines=u.text.split('\n').map(l=>l.replace(/\s+$/,'')).slice(0,40);const cols=Math.max(1,...lines.map(l=>l.length));return {id:u.id,name:u.name,theme:'any',size:cols<=34?'s':cols<=70?'m':'l',technique:'typed',columns:cols,rows:lines.length,lines,roles:null,fallback:null,own:true}}
+  return {id:u.id,name:u.name,theme:'any',size:'any',technique:'image',own:true};
+}
+const artAll=()=>ART.concat(userImgs.map(u=>artById(u.id)).filter(Boolean));
+/* the piece to draw in `c` columns: follow fallbacks while it is too wide */
+function artFit(p,c){let n=0;while(p&&p.lines&&p.columns>c&&p.fallback&&n++<6){const f=artById(p.fallback);if(!f)break;p=f}return p}
+
+/* ---------- start screen templates: boxes and art placed on the character grid ---------- */
+const DW=112;   /* design width in columns: the wide window */
+const FIELDN=[['app','App name and version'],['greeting','Greeting'],['user','User'],['host','Host'],['os','OS'],['kernel','Kernel'],['shell','Shell'],['cpu','CPU'],['gpu','GPU'],['mem','Memory'],['disk','Disk'],['uptime','Uptime'],['load','Load'],['procs','Processes'],['term','Terminal size'],['theme','Theme name'],['date','Date and time'],['tip','Tip'],['palette','Colour dots']];
+const FIELDS={
+ app:()=>[['templebash','fg b'],['  0.1 preview','dm']],greeting:()=>[[greet()+', guest','ac b']],user:()=>'guest',host:()=>'Sample laptop',os:()=>'Sample Linux x86_64',kernel:()=>'6.8.0-sample',shell:()=>'bash 5.2',
+ cpu:()=>'Sample CPU, 8 cores',gpu:()=>'Sample graphics',mem:()=>'3.1 / 8.0 GiB (39%)',disk:()=>'120 / 500 GiB (24%)',uptime:()=>'2 days, 3 hours',load:()=>'0.42 0.38 0.31',procs:()=>'210',
+ term:()=>PSZ.w+'\u00d7'+PSZ.h,theme:()=>THEMES[S.theme].name,date:()=>[[dateStr(),'dm']],tip:()=>[['Type ','dm'],['/','ac b'],[' for commands, or try ','dm'],['/plugins','ac b']],palette:()=>DOTS
+};
+const CCLS={fg:'Text',dm:'Dim',fa:'Border grey',ac:'Accent',bl:'Blue',gn:'Green',mg:'Magenta',ye:'Yellow',cy:'Cyan',rd:'Red'};
+const BORDERS=LINES,TAS={left:'Left',center:'Centre',right:'Right'};
+const mkBox=(id,o)=>({id,t:'box',on:true,x:0,y:0,w:48,h:0,title:'',border:'none',fill:'none',bc:'fa',tc:'fg',lc:'dm',vc:'fg',ta:'left',lines:[],...o});
+const mkArt=o=>({id:'art',t:'art',on:true,x:0,y:0,w:36,h:14,img:'theme',cs:'ascii',sc:'theme',...o});
+const L_APP={l:'',k:'f',f:'app',v:''},L_SYS=[{l:'OS',k:'f',f:'os',v:''},{l:'Shell',k:'f',f:'shell',v:''},{l:'Window',k:'f',f:'term',v:''}];
+const mkL=(l,f)=>({l,k:'f',f,v:''});
+const BT=[
+ {id:'side-left',name:'Art left',items:[mkArt({}),mkBox('info',{x:40,y:3,w:60,lines:[L_APP,...L_SYS]})]},
+ {id:'side-right',name:'Art right',items:[mkBox('info',{y:3,w:50,lines:[L_APP,...L_SYS]}),mkArt({x:54})]},
+ {id:'center-top',name:'Above, centred',items:[mkArt({x:34,w:44,h:13}),mkBox('info',{x:28,y:14,w:56,ta:'center',lines:[L_APP,...L_SYS]})]},
+ {id:'boxed',name:'Rounded box',items:[mkArt({w:28,h:15}),mkBox('info',{x:32,w:60,border:'rounded',lines:[L_APP,...L_SYS]})]},
+ {id:'wide-banner',name:'Wide banner',items:[mkArt({w:64,h:14}),mkBox('info',{y:15,w:112,lines:[L_APP,...L_SYS]})]},
+ {id:'sym-boxes',name:'Symbols and 3 boxes',items:[mkArt({w:38,h:17,img:'temple',sc:'acc'}),
+   mkBox('hardware',{x:42,y:0,w:46,title:'Hardware',border:'thin',bc:'bl',tc:'bl',lc:'bl',lines:[mkL('Host','host'),mkL('CPU','cpu'),mkL('GPU','gpu'),mkL('Memory','mem'),mkL('Disk','disk')]}),
+   mkBox('software',{x:42,y:7,w:46,title:'Software',border:'thin',bc:'mg',tc:'mg',lc:'mg',lines:[mkL('OS','os'),mkL('Kernel','kernel'),mkL('Shell','shell'),mkL('Theme','theme')]}),
+   mkBox('session',{x:42,y:13,w:46,title:'Session',border:'thin',bc:'gn',tc:'gn',lc:'gn',lines:[mkL('Uptime','uptime'),mkL('Load','load'),mkL('Processes','procs'),mkL('Terminal','term'),mkL('','palette')]})]}
+].map(t=>({wmode:'responsive',maxw:720,stack:true,align:'center',builtin:true,...t}));
+function cleanLine(l){return isObj(l)?{l:String(l.l==null?'':l.l).slice(0,18),k:l.k==='t'?'t':'f',f:FIELDS[l.f]?l.f:'os',v:String(l.v==null?'':l.v).slice(0,60)}:null}
+function cleanItem(i){
+  if(!isObj(i)||typeof i.id!=='string')return null;
+  const base={id:i.id.slice(0,24),on:i.on!==false,x:num(i.x,0,200,0),y:num(i.y,0,100,0)};
+  if(i.t==='art')return {...base,t:'art',w:num(i.w,8,200,30),h:num(i.h,2,80,12),img:typeof i.img==='string'?i.img:'theme',cs:pick(i.cs,SETS,'ascii'),sc:pick(i.sc==='accent'?'acc':i.sc,SC,'theme')};
+  if(i.t==='box')return {...base,t:'box',w:num(i.w,8,200,40),h:num(i.h,0,80,0),title:String(i.title==null?'':i.title).slice(0,28),border:pick(i.border,BORDERS,'none'),fill:pick(i.fill,FILLS,'none'),bc:pick(i.bc,CCLS,'fa'),tc:pick(i.tc,CCLS,'fg'),lc:pick(i.lc,CCLS,'dm'),vc:pick(i.vc,CCLS,'fg'),ta:pick(i.ta,TAS,'left'),lines:(Array.isArray(i.lines)?i.lines:[]).slice(0,16).map(cleanLine).filter(Boolean)};
+  return null;
+}
+function cleanTpl(t){
+  if(!isObj(t)||typeof t.id!=='string')return null;
+  const items=(Array.isArray(t.items)?t.items:[]).map(cleanItem).filter(Boolean).slice(0,14);if(!items.length)return null;
+  return {id:t.id,name:String(t.name||'Template').slice(0,28),wmode:pick(t.wmode,{responsive:1,max:1},'responsive'),maxw:num(t.maxw,360,960,720),stack:t.stack!==false,align:pick(t.align,{center:1,left:1},'center'),items};
+}
+let OWNT=(function(){const v=store.get('tpls',[]);return (Array.isArray(v)?v:[]).map(cleanTpl).filter(Boolean)})();
+const saveTpls=()=>store.set('tpls',OWNT);
+function restoreTpls(a){OWNT.length=0;a.forEach(t=>OWNT.push(t))}
+const allTpls=()=>BT.concat(OWNT),tplById=id=>allTpls().find(t=>t.id===id)||null,curTpl=()=>tplById(S.tplId)||BT[2];
+const uniqueTplName=n=>{let b=String(n).slice(0,28),k=b,i=2;const has=x=>allTpls().some(t=>t.name.toLowerCase()===x.toLowerCase());while(has(k))k=b.slice(0,25)+' '+i++;return k};
+function editTpl(){
+  const t=curTpl();if(!t.builtin)return t;
+  const n=clone(t);delete n.builtin;n.id=uid('t');n.name=uniqueTplName(t.name+' copy');OWNT.push(n);S.tplId=n.id;saveTpls();swNote('"'+t.name+'" is built in and stays as it is. Your change went into a copy, "'+n.name+'".');return n;
+}
+const artItem=t=>t.items.find(i=>i.t==='art');
+
 loadThemes();
-let S=(function(){const d=DEF(),s=store.get('state',null);if(!isObj(s)||s.v!==1)return d;
+let S=(function(){const d=DEF(),s=store.get('state',null);if(!isObj(s)||(s.v!==1&&s.v!==2))return d;
  const sub=k=>({...d[k],...(isObj(s[k])?s[k]:{})});
- const m={...d,...s,cursor:sub('cursor'),start:sub('start'),win:sub('win'),panes:sub('panes')};
+ const m={...d,theme:s.theme,fs:s.fs,cursor:sub('cursor'),start:{on:!isObj(s.start)||s.start.on!==false},win:sub('win'),panes:sub('panes')};
  if(!THEMES[m.theme])m.theme='midnight';
- Object.keys(THEMES).forEach(k=>{const t=THEMES[k];if(!TPLS[t.tpl])t.tpl='center-top';if(!imgKnown(t.img))t.img='midnight'});
+ Object.keys(THEMES).forEach(k=>{const t=THEMES[k];if(!tplById(t.tpl))t.tpl='center-top';if(!imgKnown(t.img))t.img='midnight'});
+ const want=s.v===2?s.tplId:isObj(s.start)?s.start.tpl:null;
+ m.tplId=typeof want==='string'&&tplById(want)?want:THEMES[m.theme].tpl;
  m.fs=num(m.fs,11,22,14);
  const c=m.cursor;c.shape=pick(c.shape,SHAPES,'block');c.speed=num(c.speed,.5,2,1);
- const t=m.start;t.blocks=mergeList(t.blocks,d.start.blocks,BLOCKS);t.boxes=mergeList(t.boxes,d.start.boxes,BOXGRP);
- t.tpl=pick(t.tpl,TPLS,'center-top');t.box=pick(t.box,BOXES,'plain');delete t.mode;
- t.cs=pick(t.cs,SETS,'ascii');t.sc=pick(t.sc,SYMC,'theme');t.line=pick(t.line,LINES,'thin');t.fill=pick(t.fill,FILLS,'none');
- t.cols=num(t.cols,24,110,44);t.maxw=num(t.maxw,360,960,720);t.wmode=pick(t.wmode,{responsive:1,max:1},'responsive');t.align=pick(t.align,{center:1,left:1},'center');
- t.custom=String(t.custom==null?'':t.custom).slice(0,80);t.customTitle=String(t.customTitle==null?'':t.customTitle).slice(0,24);
- if(typeof t.img!=='string'||!imgKnown(t.img))t.img=THEMES[m.theme].img;
  const w=m.win;w.tr=num(w.tr,0,100,0);w.blur=num(w.blur,0,30,12);w.dim=num(w.dim,0,100,55);w.keep=w.keep!==false;if(typeof w.img!=='string')w.img='none';
  if(w.img!=='none'){const o=userImgs.find(i=>i.id===w.img);if(o&&!bgImgs.some(i=>i.id===w.img)){bgImgs.push(o);store.set('bgimgs',bgImgs)}if(!bgImgs.some(i=>i.id===w.img))w.img='none'}
  const p=m.panes;p.line=pick(p.line,PLINES,'thin');p.color=pick(p.color,PCOLS,'line');
@@ -599,19 +676,11 @@ function symBuild(b,res,c,r,cfg){
       const R=d[i*4],G=d[i*4+1],B=d[i*4+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),sat=mx?(mx-mn)/mx:0;
       if(sat<.2)k=v>.6?'fg':'dim';
       else{const h=hueRGB(R,G,B);let bd=999;pal.forEach(p=>{const dd=Math.min(Math.abs(p[1]-h),360-Math.abs(p[1]-h));if(dd<bd){bd=dd;k=p[0]}})}
-    }
-    b.put(x,y,ramp[idx],KMAP[k]);
+    }else k=cfg.sc==='accent'?'acc':cfg.sc;
+    b.put(x,y,ramp[idx],KMAP[k]||'ac');
   }
 }
-function artBuf(cfg,c,asp0){
-  c=Math.max(8,c);const r=Math.max(4,Math.round(c*CWR/asp0)),asp=c*CWR/r,b=new Buf(c,r);
-  const key=cfg.img+'|'+c+'|'+r+'|'+asp.toFixed(3),res=symCache.get(key);
-  if(!res){if(!symPend.has(key)){symPend.add(key);sampleGrid(cfg.img,c,r,asp).then(x=>{symPend.delete(key);if(!x)symCache.set(key,{bad:true});redrawSoon()})}return b}
-  if(res.bad){b.put(0,0,'(image could not be read)','dm');return b}
-  symBuild(b,res,c,r,cfg);return b;
-}
-
-/* ---------- start screen, composed from character blocks ---------- */
+/* ---------- start screen: art and boxes placed on the grid, scaled to the window ---------- */
 const STACKCOLS=58,PSZ={w:96,h:28};
 const greet=()=>{const h=new Date().getHours();return h<5?'Late night':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 const dateStr=()=>{const d=new Date();return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' \u00b7 '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
@@ -625,60 +694,56 @@ function wrapRuns(rs,w){
     cur.push([t,c]);len+=t.length});
   if(cur.length)lines.push(cur);return lines.length?lines:[[]];
 }
-function boxRows(id){
-  if(id==='hardware')return [['Host','Sample laptop'],['CPU','Sample CPU, 8 cores'],['GPU','Sample graphics'],['Memory','3.1 / 8.0 GiB (39%)'],['Disk','120 / 500 GiB (24%)']];
-  if(id==='software')return [['OS','Sample Linux'],['Kernel','6.8.0-sample'],['Shell','bash 5.2'],['Theme',THEMES[S.theme].name]];
-  return [['Uptime','2 days, 3 hours'],['Load','0.42 0.38 0.31'],['Processes','210'],['Terminal',PSZ.w+'\u00d7'+PSZ.h]];
-}
 const DOTS=[['\u25cf','fa'],[' ',''],['\u25cf','rd'],[' ',''],['\u25cf','ye'],[' ',''],['\u25cf','gn'],[' ',''],['\u25cf','cy'],[' ',''],['\u25cf','bl'],[' ',''],['\u25cf','mg'],[' ',''],['\u25cf','fg']];
-function tbox(id,w,cfg){
-  const lines=[];
-  if(id==='custom')wrapRuns([[cfg.custom||' ','fg']],Math.max(4,w-4)).forEach(l=>lines.push(l));
-  else boxRows(id).forEach(r=>lines.push([[r[0].padEnd(9),BOXCOL[id]],[r[1],'fg']]));
-  if(id==='session')lines.push(DOTS);
-  const h=lines.length+2,b=new Buf(w,h),fc=cfg.fill==='soft'?'bf':cfg.fill==='solid'?'bs':'';
-  b.box(0,0,w,h,cfg.line==='none'?'none':cfg.line,{bc:BOXCOL[id],fc,title:[[id==='custom'?(cfg.customTitle||'Notes'):BOXGRP[id],BOXCOL[id]+' b']]});
-  lines.forEach((l,i)=>b.runs(2,i+1,l,w-4,fc));
+const artIdOf=it=>it.img==='theme'?THEMES[S.theme].img:it.img;
+function boxBuf(it,w){
+  const hasB=it.border!=='none',pad=hasB?2:0;w=Math.max(8,w);const iw=Math.max(4,w-2*pad),rows=[];
+  const labW=Math.max(0,...it.lines.map(l=>(l.l||'').length))+(it.lines.some(l=>l.l)?1:0);
+  it.lines.forEach(ln=>{
+    const f=FIELDS[ln.f],v=ln.k==='t'?ln.v||' ':f?f():'?',vr=typeof v==='string'?[[v||' ',it.vc]]:v,lw=ln.l?labW:0;
+    wrapRuns(vr,Math.max(3,iw-lw)).forEach((r,i)=>{const rr=(i===0&&ln.l?[[ln.l.padEnd(lw),it.lc]]:[[' '.repeat(lw),'']]).concat(r);rr.lab=lw>0;rows.push(rr)});
+  });
+  if(!rows.length)rows.push([[' ','']]);
+  const tr=!!it.title&&!hasB,H=Math.max(it.h|0,rows.length+(hasB?2:0)+(tr?1:0),hasB?3:1),b=new Buf(w,H),fc=it.fill==='soft'?'bf':it.fill==='solid'?'bs':'';
+  if(hasB)b.box(0,0,w,H,it.border,{bc:it.bc,fc,title:it.title?[[it.title,it.tc+' b']]:null});else if(fc)b.fill(0,0,w,H,fc);
+  let y=hasB?1:0;if(tr){b.put(0,0,it.title.slice(0,w),it.tc+' b'+(fc?' '+fc:''));y++}
+  const blk=Math.max(0,...rows.filter(r=>r.lab).map(rlen));
+  rows.forEach((r,i)=>{const len=r.lab?blk:rlen(r),off=it.ta==='center'?Math.max(0,Math.floor((iw-len)/2)):it.ta==='right'?Math.max(0,iw-len):0;b.runs(pad+off,y+i,r,iw-off,fc)});
   return b;
 }
-function blockLines(cfg,wt){
-  const L=[],add=rs=>wrapRuns(rs,Math.max(4,wt)).forEach(l=>L.push(l));
-  cfg.blocks.filter(b=>b.on).forEach(b=>{
-    if(b.id==='greeting')add([[greet()+', guest','ac b']]);
-    else if(b.id==='title')add([['templebash','fg b'],['  0.1 preview','dm']]);
-    else if(b.id==='sysinfo')[['OS','Linux x86_64 (sample)'],['Shell','bash 5.2'],['Window',PSZ.w+'\u00d7'+PSZ.h]].forEach(r=>{const n=L.length;add([[r[0].padEnd(8),'dm'],[r[1],'fg']]);for(let i=n;i<L.length;i++)L[i].g='si'});
-    else if(b.id==='date')add([[dateStr(),'dm']]);
-    else if(b.id==='tip')add([['Type ','dm'],['/','ac b'],[' for commands, or try ','dm'],['/plugins','ac b']]);
-    else if(b.id==='custom')add([['\u203a ','ac b'],[cfg.custom||' ','fg']]);
+function fixedBuf(p,c,cfg){
+  p=artFit(p,c);const L=p.lines,cols=p.columns,rows=p.rows,mono=cfg.sc!=='theme'?(KMAP[cfg.sc]||'fg'):null;
+  const nc=Math.min(cols,c),nr=nc<cols?Math.max(2,Math.round(rows*nc/cols)):rows,b=new Buf(nc,nr);
+  for(let y=0;y<nr;y++){const sy=Math.min(rows-1,Math.floor(y*rows/nr)),line=L[sy]||'',rl=p.roles&&p.roles[sy]||'';
+    for(let x=0;x<nc;x++){const sx=Math.floor(x*cols/nc),ch=line[sx]||' ';if(ch===' ')continue;b.put(x,y,ch,mono||ROLE[rl[sx]]||'fg')}}
+  return b;
+}
+function artBuf(id,cfg,c,r){
+  c=Math.max(2,c);r=Math.max(2,r);const p=artById(id);
+  if(!p){const b=new Buf(Math.min(c,20),1);b.put(0,0,'(art not found)','dm');return b}
+  if(p.lines)return fixedBuf(p,c,cfg);
+  const asp=c*CWR/r,key=id+'|'+c+'|'+r+'|'+asp.toFixed(3),res=symCache.get(key),b=new Buf(c,r);
+  if(!res){if(!symPend.has(key)){symPend.add(key);sampleGrid(id,c,r,asp).then(x=>{symPend.delete(key);if(!x)symCache.set(key,{bad:true});redrawSoon();swLiveSoon()})}return b}
+  if(res.bad){b.put(0,0,'(image could not be read)','dm');return b}
+  symBuild(b,res,c,r,cfg);return b;
+}
+/* the whole start screen for a window W columns wide. items: one rect per art or box, for clicks and the editor */
+function layoutStart(W,tpl){
+  const out=new Buf(W,0),rects=[],Wm=tpl.wmode==='max'?Math.min(W,Math.max(30,Math.floor(tpl.maxw/cw))):W,ox=Math.floor((W-Wm)/2),stk=tpl.stack&&Wm<STACKCOLS,sx=Wm/DW,els=tpl.items.filter(i=>i.on);
+  const put=(it,x,y,b)=>{out.blit(b,ox+x,y);rects.push({kind:'sbox',box:it.id,x:ox+x,y,w:b.w,h:b.h})};
+  if(!stk)els.forEach(it=>{
+    const x=Math.round(it.x*sx);let w=Math.max(it.t==='art'?8:10,Math.round(it.w*sx));if(Wm-x>=8)w=Math.min(w,Wm-x);
+    put(it,x,it.y,it.t==='art'?artBuf(artIdOf(it),it,w,Math.round(it.h*w/it.w)):boxBuf(it,w));
   });
-  if(!L.length)L.push([['(nothing selected to show)','dm']]);return L;
-}
-function textBuf(cfg,wt,center){
-  wt=Math.max(12,wt);const mode=cfg.box,out=new Buf(wt,0);
-  if(mode==='titled'){
-    const bw=Math.min(wt,46),parts=cfg.boxes.filter(b=>b.on).map(b=>tbox(b.id,bw,cfg));let y=0;
-    parts.forEach(p=>{out.blit(p,0,y);y+=p.h});if(!parts.length)out.put(0,0,'(no box selected)','dm');return out;
+  else{let y=0;els.forEach(it=>{
+    let b,x=0;
+    if(it.t==='art'){const c=Math.min(Wm,30,it.w);b=artBuf(artIdOf(it),it,c,Math.round(it.h*c/it.w));x=tpl.align==='center'?Math.floor((Wm-b.w)/2):0}
+    else b=boxBuf(tpl.align==='center'&&it.border==='none'?{...it,ta:'center'}:it,Wm);
+    put(it,x,y,b);y+=b.h+1});
   }
-  if(mode==='plain'){const ls=blockLines(cfg,wt),gw={};ls.forEach(l=>{if(l.g)gw[l.g]=Math.max(gw[l.g]||0,rlen(l))});
-    ls.forEach((l,i)=>out.runs(center?Math.max(0,Math.floor((wt-(l.g?gw[l.g]:rlen(l)))/2)):0,i,l,wt));return out}
-  const lines=blockLines(cfg,wt-4),fc=mode==='filled'?'bs':'';out.grow(lines.length+2);
-  if(mode==='filled')out.fill(0,0,wt,lines.length+2,'bs');else out.box(0,0,wt,lines.length+2,mode==='outlined'?'thin':mode==='rounded'?'rounded':'double',{bc:mode==='double'?'ac':'fa'});
-  lines.forEach((l,i)=>out.runs(2,i+1,l,wt-4,fc));return out;
+  out.grow(Math.max(out.h,1));out.items=rects;out.tplw=Wm;return out;
 }
-function startBuf(W,cfg){
-  const Wm=cfg.wmode==='max'?Math.min(W,Math.max(30,Math.floor(cfg.maxw/cw))):W,tpl=cfg.tpl,stk=cfg.stack&&Wm<STACKCOLS;
-  let A,asp,tw,dir,center=false;const gap=2;
-  if(stk){A=Math.min(Wm,30);asp=tpl==='sym-boxes'?1.3:1.6;tw=Wm;dir='col';center=cfg.align==='center'}
-  else if(tpl==='center-top'){A=Math.min(Wm,44);asp=1.8;tw=Math.min(Wm,56);dir='col';center=true}
-  else if(tpl==='wide-banner'){A=Math.min(Wm,64);asp=2.4;tw=Wm;dir='col'}
-  else{const f=tpl==='boxed'?.26:tpl==='sym-boxes'?.36:.34;A=clamp(Math.round(Wm*f),cfg.stack?14:8,40);asp=tpl==='boxed'?1:tpl==='sym-boxes'?1.15:1.3333;tw=Math.max(14,Wm-A-gap);dir=tpl==='side-right'?'rowR':'row'}
-  A=Math.max(8,Math.min(A,cfg.cols));
-  const art=artBuf(cfg,A,asp),txt=textBuf(cfg,tw,center&&tpl!=='wide-banner'),out=new Buf(W,0);
-  const ox=cfg.wmode==='max'&&tpl==='center-top'&&!stk?Math.floor((W-Wm)/2):0;
-  if(dir==='col'){out.blit(art,ox+(center?Math.floor((Wm-art.w)/2):0),0);out.blit(txt,ox+(center&&tpl!=='wide-banner'?Math.floor((Wm-txt.w)/2):0),art.h+1)}
-  else{const ty=tpl==='sym-boxes'?0:Math.max(0,Math.floor((art.h-txt.h)/2)),ax=dir==='row'?0:txt.w+gap,tx=dir==='row'?art.w+gap:0;out.blit(art,ox+ax,0);out.blit(txt,ox+tx,ty)}
-  out.grow(Math.max(out.h,1));return out;
-}
+const startBuf=W=>layoutStart(W,curTpl());
 function rowsOfBuf(b){
   const R=[];for(let y=0;y<b.h;y++){const r=[];let cur=null,run='';
     for(let x=0;x<b.w;x++){const c=b.cl[y*b.w+x];if(c!==cur){if(run)r.push([run,cur]);cur=c;run=''}run+=b.ch[y*b.w+x]}
@@ -897,9 +962,9 @@ function drawStatus(b,y){
 }
 function ps(s){return [[s.cwd,'bl'],[' ',''],['$','gn b'],[' ','']]}
 function sessRows(s,w){
-  const R=[];
+  const R=[];R.starts=[];
   s.lines.forEach(l=>{
-    if(l==='START'){if(S.start.on){rowsOfBuf(startBuf(w,S.start)).forEach(r=>R.push(r));R.push([])}}
+    if(l==='START'){if(S.start.on){const sb=startBuf(w);R.starts.push({row:R.length,items:sb.items});rowsOfBuf(sb).forEach(r=>R.push(r));R.push([])}}
     else wrapRuns(l,w).forEach(x=>R.push(x));
   });
   return R;
@@ -916,6 +981,8 @@ function drawSh(b,s,x,y,w,h,act){
   const cpos=pl+Math.min(s.caret,s.line.length),crow=R.length+Math.floor(cpos/w);
   if(act&&crow>=start&&crow<end){CUR={x:x+cpos%w,y:y+crow-start,ch:s.line[s.caret]||' '};PANEPOS={x,y,w,h,py:CUR.y}}
   b.items.push({id:'body'+s.id,s,x,y,w,h,kind:'body',click:()=>setActive(s),wheel:d=>{s.scroll=clamp(s.scroll-d,0,maxS);paint()}});
+  (R.starts||[]).forEach(st=>st.items.forEach(it=>{const ty=y+st.row+it.y-start,y0=Math.max(ty,y),y1=Math.min(ty+it.h,y+h);
+    if(y1>y0)b.items.push({kind:'sbox',box:it.box,id:'sb'+s.id+it.box,x:x+it.x,y:y0,w:it.w,h:y1-y0,s,click:()=>setActive(s),wheel:d=>{s.scroll=clamp(s.scroll-d,0,maxS);paint()}})}));
 }
 function drawLeaf(b,n,multi,t){
   const s=n.s,r=n.rect,act=t.focus===s,st=S.panes.line,pad=cols<60?0:1;
@@ -1064,7 +1131,7 @@ const FMSG={start:'',bg:''},SU={start:true,claude:true,prog:null,msg:''};
 function pvBox(iw,hmax){
   /* the live start screen, drawn in the terminal theme (class tp) inside the dark screen */
   const wsel=SCR.pv==='small'?Math.min(iw,36):iw,b=new Buf(iw,0);
-  const sb=startBuf(wsel,S.start);sb.tag('tp');
+  const sb=startBuf(wsel);sb.tag('tp');
   const cut=Math.min(sb.h,Math.max(4,hmax-3));
   b.fill(0,0,iw,cut+2,'tp');b.blit(sb,0,0,0,cut);
   b.put(0,cut,'$ ','dm tp');b.put(2,cut,'\u2588','fg tp');
@@ -1357,8 +1424,8 @@ function wallSVG(u,light){
 }
 
 /* ---------- theme, metrics, window size ---------- */
-function setTheme(n){const T=THEMES[n];S.theme=n;Object.assign(S.cursor,T.cur);Object.assign(S.start,{tpl:T.tpl,img:T.img,box:T.box});save();applyAll()}
-function measure(){probe.style.fontSize=S.fs+'px';const r=probe.getBoundingClientRect();cw=r.width/20||8.4;lh=Math.max(10,Math.round(r.height))||16;CWR=cw/lh;root.style.setProperty('--lh',lh+'px')}
+function setTheme(n){const T=THEMES[n];S.theme=n;Object.assign(S.cursor,T.cur);S.tplId=tplById(T.tpl)?T.tpl:'center-top';save();applyAll()}
+function measure(){probe.style.fontSize=S.fs+'px';const r=probe.getBoundingClientRect();cw=r.width/20||8.4;lh=Math.max(10,Math.round(r.height))||16;CWR=cw/lh;root.style.setProperty('--lh',lh+'px');root.style.setProperty('--rat',(cw/S.fs).toFixed(4));root.style.setProperty('--lr',(lh/cw).toFixed(4))}
 function resize(){measure();const nc=Math.max(28,Math.floor(tty.clientWidth/cw)),nr=Math.max(8,Math.floor(tty.clientHeight/lh));cols=nc;rows=nr;paint()}
 function applyAll(){
   themeCss();root.dataset.tb=S.theme;root.style.setProperty('--fs',S.fs+'px');root.style.setProperty('--cs',S.cursor.speed);root.classList.toggle('rm',rmActive());
@@ -1722,7 +1789,7 @@ function newWindow(){
 }
 
 /* ---------- settings: a normal GUI window above the terminal ---------- */
-const SW={open:false,sec:'themes',sel:null,pv:'wide',undo:[],redo:[],base:null,live:[],el:null,main:null,nav:null,last:'',lastT:0,drag:null};
+const SW={open:false,sec:'templates',sel:null,pv:'wide',undo:[],redo:[],base:null,live:[],el:null,main:null,nav:null,last:'',lastT:0,drag:null};
 const SECS=[];   /* [id, label, builder], filled in below in the order of the sidebar */
 let CID=0;
 function h(tag,cls,attrs,...kids){
@@ -1752,6 +1819,9 @@ function chg(key,fn,opt){
   fn();
   if(opt&&opt.render){save();applyAll();swRender()}else{save();applyAll();swAfter()}
 }
+let swRaf=0;function swLiveSoon(){if(!SW.open||swRaf)return;swRaf=requestAnimationFrame(()=>{swRaf=0;SW.live.forEach(f=>f())})}
+let swNoteT=0;function swNote(m){if(!SW.el)return;const f=SW.el.querySelector('.sw-fo span');f.textContent=m;clearTimeout(swNoteT);swNoteT=setTimeout(()=>{f.textContent='Changes apply at once and stay in this browser. Esc closes.'},6000)}
+function swUseArt(id){chg('art-add',()=>{const t=editTpl(),a=artItem(t);if(a)a.img=id},{render:true})}
 function swAfter(){if(!SW.open)return;SW.live.forEach(f=>f());swBtns()}
 function swBtns(){
   if(!SW.el)return;const q=n=>SW.el.querySelector('[data-a="'+n+'"]');
@@ -1934,7 +2004,7 @@ SECS.push(['themes','Themes',function(){
   m.append(h('div','gbs',null,dflt,ie));
   return m;
 }]);
-function themeDefaultsApply(){const T=THEMES[S.theme];Object.assign(S.start,{tpl:T.tpl,img:T.img})}
+function themeDefaultsApply(){const T=THEMES[S.theme];if(tplById(T.tpl))S.tplId=T.tpl}
 
 /* ---------- section: cursor ---------- */
 SECS.push(['cursor','Cursor',function(){
@@ -1992,7 +2062,143 @@ SECS.push(['keys','Shortcuts',function(){
     h('tbody',null,null,SHORTS.map(r=>h('tr',null,null,h('td',null,null,h('kbd',null,{text:r[0]})),h('td',null,{text:r[1]})))));
   return h('div',null,null,box('Shortcuts','full',t,swHint('Shortcuts are fixed in this preview. The terminal also takes ctrl+c, ctrl+l and the usual line editing keys.')));
 }]);
-const tplOpts=()=>Object.entries(TPLS),artOpts=()=>LIB.concat(userImgs).map(i=>[i.id,i.name]);
+const tplOpts=()=>allTpls().map(t=>[t.id,t.name]),artOpts=()=>artAll().map(i=>[i.id,i.name]);
+
+
+/* ---------- sections: templates and text art ---------- */
+function tedit(key,fn,opt){
+  const o=opt||{};chg(key,()=>{const was=curTpl().builtin,t=editTpl();fn(t);saveTpls();if(was)o.render=true},o);
+}
+const boxesOf=t=>t.items.filter(i=>i.t==='box');
+function thumbOf(tpl){
+  const w=h('div','thumb t',{'aria-hidden':'true'}),pre=h('pre','grid tp sc');pre.style.setProperty('--cols',DW);
+  const draw=()=>{pre.innerHTML=render(layoutStart(DW,tpl))};draw();SW.live.push(draw);w.append(pre);return w;
+}
+function tplCard(t){
+  const act=t.id===S.tplId,ren=SW.ren===t.id&&!t.builtin;
+  const head=h('div','ch',null,ren?h('input',null,{type:'text',maxLength:28,value:t.name,'aria-label':'Name of template '+t.name,'data-k':'tn-'+t.id,
+      on:{keydown:e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();chg('tname',()=>{const v=e.target.value.trim();if(v)t.name=v.slice(0,28);saveTpls();SW.ren=null},{render:true})}else if(e.key==='Escape'){e.stopPropagation();SW.ren=null;swRender()}}}}):h('b',null,{text:t.name}),
+    h('span','tg2',{style:'color:var(--sw-dim);font-size:11.5px',text:(act?'in use \u00b7 ':'')+(t.builtin?'built in':'yours')}));
+  const acts=h('div','acts',{style:'padding:0 8px 8px;margin:0'},
+    btn(act?'In use':'Use',()=>chg('tpl',()=>{S.tplId=t.id},{render:true}),{pri:!act,off:act}),
+    btn('Duplicate',()=>chg('tdup',()=>{const n=clone(t);delete n.builtin;n.id=uid('t');n.name=uniqueTplName(t.name+' copy');OWNT.push(n);saveTpls();S.tplId=n.id},{render:true})),
+    t.builtin?null:btn(ren?'Done':'Rename',()=>{if(ren){const i=SW.main.querySelector('[data-k="tn-'+t.id+'"]');if(i){const v=i.value.trim();chg('tname',()=>{if(v)t.name=v.slice(0,28);saveTpls();SW.ren=null},{render:true})}}else{SW.ren=t.id;swRender();const i=SW.main.querySelector('[data-k="tn-'+t.id+'"]');if(i){i.focus();i.select()}}}),
+    btn('Edit\u2026',()=>{chg('tpl',()=>{S.tplId=t.id},{render:false});SW.sel=null;if(SECS.some(x=>x[0]==='layout'))openSettings('layout');else{swRender();const b=SW.main.querySelector('[data-k="bx-sel"]');if(b)b.scrollIntoView({block:'center'})}},{title:t.builtin?'Opens the editor. A built-in template is copied when you change it.':'Open the editor'}),
+    t.builtin?null:btn('Delete',()=>chg('tdel',()=>{const i=OWNT.indexOf(t);if(i>=0)OWNT.splice(i,1);saveTpls();if(S.tplId===t.id)S.tplId=tplById(THEMES[S.theme].tpl)?THEMES[S.theme].tpl:'center-top'},{render:true})));
+  const c=h('div','card',{'data-on':act?'1':'0'},head,thumbOf(t),acts);return c;
+}
+SECS.push(['templates','Templates',function(){
+  const m=h('div'),grid=h('div','cards one');allTpls().forEach(t=>grid.append(tplCard(t)));
+  const nm=h('input',null,{type:'text',maxLength:28,id:'swtn','aria-label':'Name for the new template',placeholder:'Template name'});
+  m.append(box('Start screen templates','full',grid,swHint('Built-in templates stay as they are: changing one makes a copy. Your own templates are kept in this browser.')));
+  const own=box('Save the current screen as a template',null,h('div','fr',null,nm,btn('Save as new template',()=>{const src=curTpl(),name=nm.value.trim()||src.name+' copy';chg('tsave',()=>{const n=clone(src);delete n.builtin;n.id=uid('t');n.name=uniqueTplName(name);OWNT.push(n);saveTpls();S.tplId=n.id},{render:true})})),swHint('Saves what the terminal shows now, with any changes, as a new template.'));
+  /* boxes of the template in use */
+  const t=curTpl(),bs=boxesOf(t),ed=box('Boxes of "'+t.name+'"','full');
+  if(!bs.length){ed.append(swHint('This template has no text boxes. Add one in Layout.'))}
+  else{
+    if(!bs.some(b=>b.id===SW.sel))SW.sel=bs[0].id;
+    const it=bs.find(b=>b.id===SW.sel);
+    ed.append(row('Box',(()=>{const s=cSelect(bs.map(b=>[b.id,(b.title||b.id)]),()=>SW.sel,v=>{SW.sel=v;swRender()});s.setAttribute('data-k','bx-sel');return s})()));
+    const set=(k,v,key)=>tedit('b-'+(key||k)+it.id,t=>{t.items.find(i=>i.id===it.id)[k]=v});
+    const cur=()=>curTpl().items.find(i=>i.id===it.id)||it;
+    ed.append(h('div','gbs',null,
+      box('Box',null,row(null,cSwitch('Show this box',()=>cur().on,v=>set('on',v))),row('Title',cText(()=>cur().title,v=>set('title',v),28,'Box title','No title')),
+        row('Border',cSelect(Object.entries(BORDERS),()=>cur().border,v=>set('border',v))),row('Fill',cSelect(Object.entries(FILLS),()=>cur().fill,v=>set('fill',v))),row('Text align',cSelect(Object.entries(TAS),()=>cur().ta,v=>set('ta',v)))),
+      box('Colours',null,[['bc','Border'],['tc','Title'],['lc','Labels'],['vc','Values']].map(([k,l])=>row(l,cSelect(Object.entries(CCLS),()=>cur()[k],v=>set(k,v)))))));
+    const ll=box('Lines','full'),lines=it.lines;
+    lines.forEach((ln,i)=>{
+      const cl=()=>cur().lines[i]||ln,L=(f)=>tedit('l-'+it.id+'-'+i,t=>{f(t.items.find(x=>x.id===it.id).lines[i])});
+      const lab=cText(()=>cl().l,v=>L(l=>{l.l=v}),18,'Label of line '+(i+1),'Label'),src=cSelect(FIELDN.concat([['__t','Custom text']]),()=>cl().k==='t'?'__t':cl().f,v=>tedit('l-'+it.id+'-'+i,t=>{const l=t.items.find(x=>x.id===it.id).lines[i];if(v==='__t')l.k='t';else{l.k='f';l.f=v}},{render:true})),
+        val=cText(()=>cl().v,v=>L(l=>{l.v=v}),60,'Text of line '+(i+1),'Text');
+      src.setAttribute('aria-label','Value of line '+(i+1));lab.setAttribute('data-k','ll-'+i);
+      const mv=(d)=>tedit('lmv',t=>{const a=t.items.find(x=>x.id===it.id).lines,j=i+d;[a[i],a[j]]=[a[j],a[i]]},{render:true});
+      ll.append(h('div','fr',{style:'flex-wrap:nowrap'},lab,src,ln.k==='t'?val:null,
+        h('button','x',{type:'button','aria-label':'Move line '+(i+1)+' up',disabled:i===0,on:{click:()=>mv(-1)}},'\u2191'),
+        h('button','x',{type:'button','aria-label':'Move line '+(i+1)+' down',disabled:i===lines.length-1,on:{click:()=>mv(1)}},'\u2193'),
+        h('button','x',{type:'button','aria-label':'Remove line '+(i+1),on:{click:()=>tedit('ldel',t=>{t.items.find(x=>x.id===it.id).lines.splice(i,1)},{render:true})}},'\u00d7')));
+    });
+    ll.append(h('div','acts',null,btn('Add line',()=>tedit('ladd',t=>{const b=t.items.find(x=>x.id===it.id);if(b.lines.length<16)b.lines.push({l:'',k:'f',f:'os',v:''})},{render:true}),{off:lines.length>=16})),
+      swHint('Each line is a label and a value. The value is a sample field, or text you type.'));
+    ed.append(ll);
+  }
+  m.append(h('div','gbs',null,own),ed);
+  return m;
+}]);
+
+/* ---- text art ---- */
+SW.af={theme:'all',size:'all',q:''};
+function artThumb(p,a){
+  const w=h('div','thumb',{'aria-hidden':'true'}),pre=h('pre','grid tp sc'),cfg={cs:a?a.cs:'ascii',sc:a?a.sc:'theme'};
+  const draw=()=>{const b=p.lines?fixedBuf(p,p.columns,cfg):artBuf(p.id,cfg,40,Math.round(40*(a?a.h/a.w:.4)));
+    pre.style.setProperty('--cols',Math.max(34,b.w));pre.innerHTML=render(b)};draw();SW.live.push(draw);w.append(pre);return w;
+}
+const artMeta=p=>(p.lines?[SZN[p.size]||'Any size',p.columns+'\u00d7'+p.rows,p.technique]:['Scales to any size',p.technique]).join(' \u00b7 ');
+function artPass(p){
+  const f=SW.af;if(f.theme!=='all'&&p.theme!=='any'&&p.theme!==f.theme)return false;if(f.theme==='any'&&p.theme!=='any')return false;
+  if(f.size!=='all'&&p.size!=='any'&&p.size!==f.size)return false;
+  if(f.q&&!(p.name+' '+p.technique+' '+p.theme).toLowerCase().includes(f.q.toLowerCase()))return false;return true;
+}
+SECS.push(['art','Text art',function(){
+  const t=curTpl(),a=artItem(t),m=h('div');
+  if(!a){m.append(box('Text art','full',swHint('This template has no art. Pick another template, or duplicate a built-in one.')));return m}
+  const cur=()=>artItem(curTpl())||a,set=(k,v,key)=>tedit('a-'+(key||k),t=>{artItem(t)[k]=v});
+  const thId=THEMES[S.theme].img,thP=artById(thId);
+  /* filters */
+  const fl=box('Library','full');
+  fl.append(h('div','fr',null,
+    h('label','lb',{htmlFor:'swaf1',text:'Theme'}),(()=>{const s=cSelect([['all','All themes'],['any','Any theme']].concat(Object.keys(THEMES).map(k=>[k,THEMES[k].name])),()=>SW.af.theme,v=>{SW.af.theme=v;swRender()});s.id='swaf1';return s})(),
+    h('label','lb',{htmlFor:'swaf2',text:'Size',style:'min-width:0'}),(()=>{const s=cSelect([['all','All sizes'],['s','Small'],['m','Medium'],['l','Large']],()=>SW.af.size,v=>{SW.af.size=v;swRender()});s.id='swaf2';return s})(),
+    h('label','lb',{htmlFor:'swaf3',text:'Find',style:'min-width:0'}),h('input',null,{id:'swaf3',type:'text',value:SW.af.q,maxLength:30,placeholder:'name or technique','data-k':'af-q',on:{input:e=>{SW.af.q=e.target.value;clearTimeout(SW.afT);SW.afT=setTimeout(swRender,250)}}})));
+  const grid=h('div','cards',{role:'radiogroup','aria-label':'Text art'}),list=[],all=artAll().filter(artPass);
+  const card=(id,name,meta,p,on,extra)=>{
+    const b=h('button','trow card',{type:'button',role:'radio','aria-checked':String(on),'data-k':'art-'+id,'data-on':on?'1':'0',style:'flex-direction:column;align-items:stretch;gap:0;padding:0;grid-column:'+(p.lines&&p.columns>70?'1/-1':p.lines&&p.columns>40?'span 2':'auto'),
+      on:{click:()=>tedit('a-img',t=>{artItem(t).img=id},{render:true}),keydown:e=>{const d=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;if(d){e.preventDefault();const bs=[...grid.querySelectorAll('button.card')],i=bs.indexOf(e.currentTarget);bs[(i+d+bs.length)%bs.length].focus()}}}},
+      h('div','ch',null,h('b',null,{text:name}),h('span',null,{style:'color:var(--sw-dim);font-size:11.5px',text:extra||''})),artThumb(p,cur()),h('div',null,{style:'padding:4px 8px 7px;color:var(--sw-dim);font-size:11.5px',text:meta}));
+    return b;
+  };
+  if(thP&&SW.af.theme==='all'&&!SW.af.q)grid.append(card('theme','Follow the theme',thP.name+' from '+THEMES[S.theme].name,thP,a.img==='theme',a.img==='theme'?'in use':''));
+  all.forEach(p=>grid.append(card(p.id,p.name,artMeta(p),p,a.img===p.id,a.img===p.id?'in use':(p.own?'yours':''))));
+  if(!grid.children.length)grid.append(h('p','hint',{text:'No art matches. Clear the filters.'}));
+  fl.append(grid,swHint(ART.some(x=>x.lines)?'Pick a piece to use it. Pieces with a smaller version switch to it when the window is narrow.':'Pick a piece to use it. Larger pieces will appear here as they are added to the library.'));
+  m.append(fl);
+  /* preview + options */
+  const pre=h('pre','pw grid tp',{role:'img','aria-label':'Full-size preview of the art'});pre.style.cssText='--fs:12px;--lh:16px;max-height:380px';
+  const info=swHint('');
+  const upd=()=>{const A=cur(),id=A.img==='theme'?THEMES[S.theme].img:A.img,p=artById(id);
+    if(!p){pre.textContent='(art not found)';info.textContent='';return}
+    const full=SW.artFull;let b,note='';
+    if(p.lines){const c=full?p.columns:A.w,q=artFit(p,c);b=fixedBuf(p,c,A);if(q!==p)note=' At '+c+' columns this uses the smaller piece "'+q.name+'".';else if(p.columns>c)note=' Wider than the art box, so it is scaled down to '+b.w+' columns.'}
+    else b=artBuf(id,A,full?Math.max(A.w,40):A.w,full?Math.round(Math.max(A.w,40)*A.h/A.w):A.h);
+    pre.innerHTML=render(b);
+    info.textContent=p.name+' \u00b7 '+artMeta(p)+(p.theme&&p.theme!=='any'?' \u00b7 made for '+(THEMES[p.theme]?THEMES[p.theme].name:p.theme):'')+'.'+note+(p.fallback&&artById(p.fallback)?' Smaller version: '+artById(p.fallback).name+'.':'')};
+  upd();SW.live.push(upd);
+  const fixed=!!(artById(a.img==='theme'?thId:a.img)||{}).lines;
+  m.append(h('div','gbs',null,
+    box('Preview',null,pre,info,row(null,cSwitch('Show the whole piece',()=>!!SW.artFull,v=>{SW.artFull=v;upd()}))),
+    box('Look',null,
+      row('Width',cNum(()=>cur().w,v=>{const c=cur(),k=v/c.w;tedit('a-w',t=>{const x=artItem(t);x.h=clamp(Math.round(x.h*k),2,80);x.w=v})},8,DW,1,'Art width in columns')),
+      row('Height',cNum(()=>cur().h,v=>set('h',v),2,60,1,'Art height in rows')),
+      swHint(fixed?'This piece has a fixed size. Width is the most it may take; narrower windows use a smaller piece or scale it down.':'This art is drawn to the size you give here, in character columns and rows.'),
+      row('Character set',cSelect(Object.entries(SETS),()=>cur().cs,v=>set('cs',v))),
+      row('Colour',cSelect(Object.entries(SC),()=>cur().sc,v=>set('sc',v))),
+      swHint('Character set applies to art made from a shape or an image. Colour picks the colours the piece was made with, or one colour for all of it.'))));
+  /* your own */
+  const nm=h('input',null,{type:'text',maxLength:24,id:'swan','aria-label':'Name of your art',placeholder:'Name'}),ta=h('textarea','mono',{rows:6,'aria-label':'Type your own text art',spellcheck:'false',placeholder:'Type or paste characters here.\n  /\\\n /  \\\n/____\\'}),msg=h('p','hint',{role:'status','aria-live':'polite',text:FMSG.start||''});
+  const addTyped=()=>{
+    const lines=ta.value.replace(/\t/g,'  ').split('\n').map(l=>l.replace(/\s+$/,'').slice(0,110));while(lines.length&&!lines[lines.length-1])lines.pop();while(lines.length&&!lines[0])lines.shift();
+    if(!lines.length){msg.className='hint warn';msg.textContent='Type some characters first.';return}
+    const id='u'+Date.now(),name=nm.value.trim().slice(0,24)||'My art';userImgs.push({id,name,text:lines.slice(0,40).join('\n')});store.set('userimgs',userImgs);swUseArt(id);
+  };
+  const mine=userImgs.length?h('div','tlist',{style:'margin-top:10px'},userImgs.map(u=>h('div','fr',{style:'margin:0;flex-wrap:nowrap'},h('span','nm',{style:'flex:1;min-width:0',text:u.name+(u.text!=null?' (typed)':' (from an image)')}),
+    h('button','x',{type:'button','aria-label':'Delete '+u.name,on:{click:()=>chg('a-del',()=>{userImgs=userImgs.filter(x=>x!==u);store.set('userimgs',userImgs);OWNT.forEach(tp=>tp.items.forEach(i=>{if(i.img===u.id)i.img='theme'}));Object.keys(THEMES).forEach(k=>{if(THEMES[k].img===u.id)THEMES[k].img='midnight'});saveTpls();saveThemes();if(!(S.win.img!==u.id)){}},{render:true})}},'\u00d7')))):null;
+  m.append(h('div','gbs',null,
+    box('Type your own',null,row('Name',nm),ta,h('div','acts',null,btn('Add to the library',addTyped)),swHint('Spaces and line breaks are kept. Up to 40 rows of 110 columns. Use a fixed-width look: every character is one cell.')),
+    box('From an image',null,h('div','acts',{style:'margin-top:0'},btn('Choose an image file\u2026',()=>$('#fileIn').click())),
+      swHint('SVG, PNG, JPEG, WebP or GIF, under 1.5 MB. It is turned into characters: the picture itself is never shown, here or in the terminal. It stays in this browser.'),msg,mine)));
+  return m;
+}]);
+
+SECS.sort((a,b)=>['layout','templates','art','themes','cursor','window','keys'].indexOf(a[0])-['layout','templates','art','themes','cursor','window','keys'].indexOf(b[0]));
 
 /* ---------- own images ---------- */
 function takeFile(input,msgKey,done){input.addEventListener('change',e=>{
@@ -2004,7 +2210,7 @@ function takeFile(input,msgKey,done){input.addEventListener('change',e=>{
     FMSG[msgKey]='Added "'+f.name+'". '+(kept?'Stays in this browser only.':'Too large to remember after you close this page.');change();e.target.value='';
   };r.onerror=()=>m('Could not read that file. Try another.');r.readAsDataURL(f);
 })}
-takeFile($('#fileIn'),'start',i=>{userImgs.push(i);S.start.img=i.id;return store.set('userimgs',userImgs)});
+takeFile($('#fileIn'),'start',i=>{userImgs.push(i);const ok=store.set('userimgs',userImgs);swUseArt(i.id);return ok});
 takeFile($('#bgFileIn'),'bg',i=>{bgImgs.push(i);S.win.img=i.id;return store.set('bgimgs',bgImgs)});
 rmQuery.addEventListener&&rmQuery.addEventListener('change',()=>applyAll());
 
@@ -2023,7 +2229,7 @@ function boot(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(resize);
 }
 boot();
-window.__tb={items:()=>ITEMS.map(i=>({id:i.id,kind:i.kind,x:i.x,y:i.y,w:i.w,h:i.h||1})),S:()=>S,paint,dims:()=>({cols,rows,cw,lh}),floor:()=>floorMix(),dimFloor:()=>dimFloor(),text:()=>grid.textContent,tabs:()=>tabs,scr:()=>SCR,themes:()=>THEMES,pal:()=>PAL};
+window.__tb={items:()=>ITEMS.map(i=>({id:i.id,kind:i.kind,x:i.x,y:i.y,w:i.w,h:i.h||1})),S:()=>S,paint,dims:()=>({cols,rows,cw,lh}),floor:()=>floorMix(),dimFloor:()=>dimFloor(),text:()=>grid.textContent,tabs:()=>tabs,scr:()=>SCR,themes:()=>THEMES,pal:()=>PAL,registerArt,tpls:()=>allTpls(),cur:()=>curTpl(),layout:(w,t)=>layoutStart(w,t||curTpl())};
 })();
 </script>
 </body>
