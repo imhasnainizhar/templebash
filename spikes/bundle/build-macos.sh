@@ -27,9 +27,9 @@ build() { # name tarball configure-args...
   rm -rf "$WORK/src" && mkdir -p "$src" "$bld"
   tar -xf "$WORK/dl/$tb" -C "$src" --strip-components=1
   ( cd "$bld"
-    "${RUN[@]}" "$src/configure" --prefix="$PREFIX" "$@" >"$WORK/$name.configure.log" 2>&1 || { tail -n 40 "$WORK/$name.configure.log"; exit 1; }
-    "${RUN[@]}" make -j"$JOBS" >"$WORK/$name.make.log" 2>&1 || { tail -n 40 "$WORK/$name.make.log"; exit 1; }
-    "${RUN[@]}" make install >"$WORK/$name.install.log" 2>&1 || { tail -n 40 "$WORK/$name.install.log"; exit 1; } )
+    ${RUN[@]+"${RUN[@]}"} "$src/configure" --prefix="$PREFIX" "$@" >"$WORK/$name.configure.log" 2>&1 || { tail -n 40 "$WORK/$name.configure.log"; exit 1; }
+    ${RUN[@]+"${RUN[@]}"} make -j"$JOBS" >"$WORK/$name.make.log" 2>&1 || { tail -n 40 "$WORK/$name.make.log"; exit 1; }
+    ${RUN[@]+"${RUN[@]}"} make install >"$WORK/$name.install.log" 2>&1 || { tail -n 40 "$WORK/$name.install.log"; exit 1; } )
   mkdir -p "$PREFIX/share/licenses/$name"
   for f in COPYING COPYING.LIB LICENSE; do [ -f "$src/$f" ] && cp "$src/$f" "$PREFIX/share/licenses/$name/" || true; done
   echo "$tb" > "$PREFIX/share/licenses/$name/SOURCE"

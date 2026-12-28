@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run by the bundled bash with only the bundle on PATH: is git usable from where it was moved to?
 set -u
-cd "$(mktemp -d)" || exit 1
+W="$HOME/smoke-$$"; mkdir -p "$W" && cd "$W" || exit 1
 echo "git: $(type -P git)"; git --version
 echo "exec-path: $(git --exec-path)"
 git init -q repo && cd repo || exit 1
