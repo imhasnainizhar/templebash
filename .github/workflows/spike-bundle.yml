@@ -64,12 +64,17 @@ jobs:
           "download bytes $((Get-Item $exe).Length)" | Tee-Object out-windows\summary.txt
           $b = "$env:RUNNER_TEMP\tb\bundle"
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          Start-Process -FilePath $exe -ArgumentList '-y', '-gm2', "-o$b" -Wait
-          "extract seconds $([int]$sw.Elapsed.TotalSeconds)" | Tee-Object out-windows\summary.txt -Append
-          # the portable release runs post-install scripts after extraction; wait for them
+          # 7-Zip opens the self-extracting archive; the SFX stub's own -o switch produced nothing on the runner
+          & 'C:\Program Files\7-Zip\7z.exe' x -y -bd -bso0 "-o$b" $exe
+          "extract seconds $([int]$sw.Elapsed.TotalSeconds), 7z exit $LASTEXITCODE" | Tee-Object out-windows\summary.txt -Append
+          Get-ChildItem $b -Force | Select-Object -ExpandProperty Name | Tee-Object out-windows\top-level.txt
+          # what the SFX would run after extraction
+          Get-Content "$b\post-install.bat" -ErrorAction SilentlyContinue | Tee-Object out-windows\post-install-bat.txt | Select-Object -First 40
           Get-ChildItem "$b\etc\post-install" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Tee-Object out-windows\post-install-before.txt
-          for ($i = 0; $i -lt 60; $i++) { if (-not (Get-ChildItem "$b\etc\post-install\*.post" -ErrorAction SilentlyContinue)) { break }; Start-Sleep 2 }
-          "post-install seconds waited after extraction: $($i * 2); files left: $((Get-ChildItem "$b\etc\post-install" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ' ')" | Tee-Object out-windows\summary.txt -Append
+          $sw.Restart()
+          $pi = Start-Process cmd -ArgumentList '/c', 'post-install.bat' -WorkingDirectory $b -PassThru -NoNewWindow -RedirectStandardOutput out-windows\post-install-run.txt -RedirectStandardError out-windows\post-install-run-err.txt
+          $done = $pi.WaitForExit(240000); if (-not $done) { $pi.Kill($true) }
+          "post-install.bat finished=$done exit $($pi.ExitCode), seconds $([int]$sw.Elapsed.TotalSeconds); files left in etc\post-install: $((Get-ChildItem "$b\etc\post-install" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ' ')" | Tee-Object out-windows\summary.txt -Append
           ./spikes/bundle/measure.ps1 -Path $b -Label FULL | Tee-Object out-windows\full.txt | Select-Object -First 30
           ./spikes/bundle/measure.ps1 -Path $b -Label FULL -Top 60 | Select-Object -Skip 1 > out-windows\full-dirs.txt
           "FULL: $((Get-Content out-windows\full.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
