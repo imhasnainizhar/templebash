@@ -45,7 +45,7 @@ Dependencies: every library depends on `tb-core` only. `tb-app` depends on all.
 | `grid` | `GridSnapshot`, `Cell`, `CellColor`, `Attrs`, `Underline`, `CellWidth`, `CursorState`, `Selection` |
 | `clock` | `trait Clock { fn now(&self) -> Duration }`, `SystemClock`, `ManualClock::advance` |
 | `input` | `Key`, `Modifiers`, `KeyEvent`, `MouseEvent`, `MouseKind`, `MouseButton`, `CellSide` |
-| `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` (Cmd instead of Alt on macOS, where Option types accents) |
+| `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` (Ctrl+Shift on Linux and Windows, Cmd on macOS; bash keeps its Alt keys, BR-term-16) |
 | `theme` | `Theme`, `ThemeColors` (with `ansi: [Rgb; 16]`, `role()`), `CursorStyle`, `CursorShape` |
 | `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits |
 | `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected |

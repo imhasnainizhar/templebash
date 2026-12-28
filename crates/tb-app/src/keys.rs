@@ -113,9 +113,29 @@ fn latin(key: PhysicalKey) -> Option<char> {
         .map(|(c, _)| c)
 }
 
+/// The digit 1 to 9 of a key on the number row.
+fn number(key: PhysicalKey) -> Option<char> {
+    use KeyCode::*;
+    const DIGITS: [KeyCode; 9] = [
+        Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+    ];
+    let PhysicalKey::Code(code) = key else {
+        return None;
+    };
+    ('1'..='9')
+        .zip(DIGITS)
+        .find(|&(_, k)| k == code)
+        .map(|(c, _)| c)
+}
+
 /// The key press as templebash sees it. `None` for keys on their own, such as Shift or a dead key.
 pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
+    // Shift changes what the number row types, and some layouts need it for the digits, so the
+    // chords that pick a tab are matched on the key itself.
+    let chord =
+        mods.contains(Modifiers::CTRL | Modifiers::SHIFT) || mods.contains(Modifiers::SUPER);
     let key = match &event.logical_key {
+        _ if let Some(digit) = number(event.physical_key).filter(|_| chord) => Key::Char(digit),
         Logical::Named(key) => named(*key)?,
         Logical::Character(typed) => {
             let base = match event.key_without_modifiers() {
