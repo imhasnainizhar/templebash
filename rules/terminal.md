@@ -17,3 +17,4 @@ Rev: 1 | Updated: 2026-12-28
 - BR-term-13 If a running program uses the mouse, clicks go to the program; Shift+right-click opens the templebash menu. ASSUMED 2026-12-28
 - BR-term-14 Pasting text that contains a line break, one at the very end included, into a shell without paste protection asks first. ASSUMED 2026-12-28
 - BH-term-15 Window transparency and blur are options. "Keep text readable" is on by default and limits how see-through the window gets. Blur appears only where the system supports it.
+- BR-term-16 No default shortcut takes a key that bash uses for editing a command. templebash uses Ctrl+Shift on Linux and Windows and Command on macOS.
