@@ -1,0 +1,246 @@
+//! The event loop: the windows, and the settings and clipboard they share.
+
+use std::collections::{BTreeSet, HashMap};
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::thread;
+use std::time::Instant;
+
+use tb_core::change::Change;
+use tb_core::clock::SystemClock;
+use tb_core::id::ViewId;
+use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
+use tb_store::Store;
+use winit::application::ApplicationHandler;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
+use winit::window::WindowId;
+
+use crate::keys::Zoom;
+use crate::platform;
+use crate::terminal::{Effect, Spawner};
+use crate::window::{self, Window};
+
+enum Wake {
+    View(ViewId),
+    ReducedMotion,
+}
+
+struct App {
+    store: Store,
+    /// Why the settings could not be loaded; shown in the first window.
+    problem: Option<String>,
+    proxy: EventLoopProxy<Wake>,
+    windows: HashMap<WindowId, Window>,
+    /// egui's window state, used for its clipboard only; Settings will use the rest.
+    clipboard: Option<egui_winit::State>,
+    /// Views with something to poll. Polled once per turn of the loop, so that a flood of output
+    /// cannot starve input and drawing (NF-scope-05).
+    woken: BTreeSet<ViewId>,
+    ids: Arc<AtomicU64>,
+    reduced_motion: bool,
+    failed: bool,
+}
+
+impl App {
+    fn open_window(&mut self, event_loop: &ActiveEventLoop) {
+        let settings = self.store.snapshot();
+        let proxy = self.proxy.clone();
+        let spawner = Spawner {
+            command: platform::shell(&settings.shell),
+            ids: Arc::clone(&self.ids),
+            // Fails only while the program ends.
+            wake: Arc::new(move |id| drop(proxy.send_event(Wake::View(id)))),
+            home: platform::home(),
+        };
+        match Window::open(event_loop, spawner, &settings, self.reduced_motion) {
+            Ok(mut window) => {
+                if let Some(problem) = self.problem.take() {
+                    window.terminal.set_notice(problem);
+                }
+                self.windows.insert(window.id(), window);
+            }
+            Err(error) => {
+                eprintln!("templebash: cannot open a window: {error}");
+                if self.windows.is_empty() {
+                    self.failed = true;
+                    event_loop.exit();
+                }
+            }
+        }
+    }
+
+    fn zoom(&mut self, zoom: Zoom) {
+        let size = self.store.snapshot().font_size;
+        let size = match zoom {
+            Zoom::In => size.saturating_add(1),
+            Zoom::Out => size.saturating_sub(1),
+            Zoom::Reset => Settings::default().font_size,
+        };
+        let size = size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
+        if let Err(error) = self.store.apply(Change::SetFontSize(size)) {
+            for window in self.windows.values_mut() {
+                window.terminal.set_notice(error.to_string());
+            }
+            return;
+        }
+        self.restyle();
+    }
+
+    fn restyle(&mut self) {
+        let style = window::style(&self.store.snapshot(), self.reduced_motion);
+        for window in self.windows.values_mut() {
+            window.restyle(style.clone());
+        }
+    }
+
+    fn carry_out(&mut self, event_loop: &ActiveEventLoop, from: WindowId, effects: Vec<Effect>) {
+        for effect in effects {
+            match effect {
+                Effect::CloseWindow => {
+                    self.windows.remove(&from);
+                    if self.windows.is_empty() {
+                        event_loop.exit();
+                    }
+                }
+                Effect::NewWindow => self.open_window(event_loop),
+                Effect::Copy(text) => {
+                    if let Some(clipboard) = &mut self.clipboard {
+                        clipboard.set_clipboard_text(text);
+                    }
+                }
+                Effect::Paste => {
+                    let clipboard = self.clipboard.as_mut();
+                    let text = clipboard.and_then(egui_winit::State::clipboard_text);
+                    if let (Some(text), Some(window)) = (text, self.windows.get_mut(&from)) {
+                        window.terminal.paste(&text);
+                    }
+                }
+                Effect::Zoom(zoom) => self.zoom(zoom),
+                Effect::Quit => {
+                    let ids: Vec<WindowId> = self.windows.keys().copied().collect();
+                    for id in ids {
+                        if let Some(window) = self.windows.get_mut(&id) {
+                            let effects = window.terminal.request_close();
+                            self.carry_out(event_loop, id, effects);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl ApplicationHandler<Wake> for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.windows.is_empty() {
+            return;
+        }
+        self.clipboard = Some(egui_winit::State::new(
+            egui_winit::egui::Context::default(),
+            egui_winit::egui::ViewportId::ROOT,
+            event_loop,
+            None,
+            None,
+            None,
+        ));
+        self.open_window(event_loop);
+    }
+
+    fn user_event(&mut self, _: &ActiveEventLoop, wake: Wake) {
+        match wake {
+            Wake::View(id) => {
+                self.woken.insert(id);
+            }
+            Wake::ReducedMotion => {
+                self.reduced_motion = true;
+                self.restyle();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let Some(window) = self.windows.get_mut(&id) else {
+            return;
+        };
+        let effects = window.event(event);
+        self.carry_out(event_loop, id, effects);
+    }
+
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        for view in std::mem::take(&mut self.woken) {
+            let owner = self.windows.values_mut().find(|w| w.terminal.owns(view));
+            let Some(window) = owner else {
+                continue;
+            };
+            let (id, effects) = (window.id(), window.terminal.poll(view));
+            self.carry_out(event_loop, id, effects);
+        }
+        let now = Instant::now();
+        let mut next = None;
+        for window in self.windows.values_mut() {
+            let due = window.redraw_at.is_some_and(|at| at <= now);
+            if due {
+                window.redraw_at = None;
+            }
+            if window.terminal.take_dirty() || due {
+                window.request_redraw();
+            }
+            next = [next, window.redraw_at].into_iter().flatten().min();
+        }
+        // Idle: sleep until something happens.
+        event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
+    }
+
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.windows.clear();
+        // Its connection to the display must end before the event loop's does.
+        self.clipboard = None;
+    }
+}
+
+/// Opens the first window and runs until the last one closes.
+pub fn run() -> ExitCode {
+    let mut builder = EventLoop::<Wake>::with_user_event();
+    #[cfg(target_os = "macos")]
+    {
+        use winit::platform::macos::EventLoopBuilderExtMacOS;
+        // Its Quit item would end the program without asking (BR-term-07).
+        builder.with_default_menu(false);
+    }
+    let event_loop = match builder.build() {
+        Ok(event_loop) => event_loop,
+        Err(error) => {
+            eprintln!("templebash: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (store, problem) = Store::open(platform::settings_path(), Arc::new(SystemClock::default()));
+    let proxy = event_loop.create_proxy();
+    let ask = proxy.clone();
+    thread::spawn(move || {
+        if platform::reduced_motion() {
+            let _ = ask.send_event(Wake::ReducedMotion);
+        }
+    });
+    let mut app = App {
+        store,
+        problem: problem.map(|p| p.to_string()),
+        proxy,
+        windows: HashMap::new(),
+        clipboard: None,
+        woken: BTreeSet::new(),
+        ids: Arc::new(AtomicU64::new(1)),
+        reduced_motion: false,
+        failed: false,
+    };
+    match event_loop.run_app(&mut app) {
+        Ok(()) if !app.failed => ExitCode::SUCCESS,
+        Ok(()) => ExitCode::FAILURE,
+        Err(error) => {
+            eprintln!("templebash: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
