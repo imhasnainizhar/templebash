@@ -1,4 +1,4 @@
-Rev: 2 | Updated: 2026-12-28
+Rev: 3 | Updated: 2026-12-28
 
 # Architecture
 
@@ -72,7 +72,7 @@ Every settings change goes through one call, `Store::apply(Change)`. The termina
 
 ## Versions
 
-Each version is published once its checks pass on Linux, Windows and macOS (U-36, U-37).
+All steps are built first; nothing is published before they are finished (U-38). Then versions are published once their checks pass on Linux, Windows and macOS (U-36, U-37).
 
 | Version | Adds | Slices |
 |---|---|---|
