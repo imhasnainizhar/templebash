@@ -57,6 +57,12 @@ impl ShellCommand {
     pub fn system_default() -> Self {
         integration::system_default()
     }
+
+    /// True on Windows without Git for Windows: [`Self::system_default`] is then the command
+    /// prompt, which has no Linux commands.
+    pub fn system_default_is_command_prompt() -> bool {
+        integration::is_command_prompt()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

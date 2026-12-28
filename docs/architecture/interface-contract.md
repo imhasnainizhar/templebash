@@ -80,6 +80,7 @@ view.feed_output(&[u8])                          // start screen; the shell does
 view.resize(GridSize), scroll(i32), scroll_to_bottom(), selection_text(), clear_selection()
 view.at_empty_prompt(), is_busy(), title(), cwd(), exit_status(), id()
 ShellCommand::system_default()
+ShellCommand::system_default_is_command_prompt() -> bool   // Windows without Git for Windows
 ```
 
 - `ViewEvent`: `OutputReady`, `Title(Option<String>)`, `Bell`, `Cwd(PathBuf)`, `CopyToClipboard(String)`, `Exit(ExitStatus { code: u32 })`.

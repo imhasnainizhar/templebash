@@ -10,8 +10,9 @@ use std::time::Instant;
 use tb_core::change::Change;
 use tb_core::clock::SystemClock;
 use tb_core::id::ViewId;
-use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
+use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings, ShellChoice};
 use tb_store::Store;
+use tb_term::ShellCommand;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
@@ -57,6 +58,11 @@ impl App {
         };
         match Window::open(event_loop, spawner, &settings, self.reduced_motion) {
             Ok(mut window) => {
+                window.terminal.explain_command_prompt(
+                    settings.shell == ShellChoice::Default
+                        && ShellCommand::system_default_is_command_prompt(),
+                );
+                // A settings problem takes the line from the hint above.
                 if let Some(problem) = self.problem.take() {
                     window.terminal.set_notice(problem);
                 }

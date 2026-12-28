@@ -23,6 +23,8 @@ const SCROLLBACK: usize = 10_000;
 const FAILED_AT_ONCE: Duration = Duration::from_secs(2);
 /// Narrower windows drop the one column margin beside the text.
 const MARGIN_FROM: u16 = 60;
+const NEEDS_GIT_BASH: &str =
+    "Linux commands need Git for Windows: https://git-scm.com/download/win";
 
 /// How new tabs get their shells.
 #[derive(Clone)]
@@ -127,6 +129,13 @@ impl Terminal {
     pub fn set_notice(&mut self, notice: String) {
         self.notice = Some(notice);
         self.dirty = true;
+    }
+
+    /// Says why Linux commands are missing when the default shell is the command prompt.
+    pub fn explain_command_prompt(&mut self, fell_back: bool) {
+        if fell_back {
+            self.set_notice(NEEDS_GIT_BASH.into());
+        }
     }
 
     pub fn take_dirty(&mut self) -> bool {
@@ -805,5 +814,19 @@ mod tests {
 
         window.press(Key::Char('y'), Modifiers::empty(), Some("y"));
         assert_eq!(window.effects, [Effect::CloseWindow]);
+    }
+
+    // Bug: without Git for Windows the command prompt opens and nothing says why `ls` is missing.
+    #[test]
+    fn a_fall_back_to_the_command_prompt_is_explained_until_a_key() {
+        let line = "Linux commands need Git for Windows: https://git-scm.com/download/win";
+        let mut window = Window::open();
+        window.terminal.explain_command_prompt(false);
+        assert!(!window.screen().contains(line), "{}", window.screen());
+
+        window.terminal.explain_command_prompt(true);
+        assert!(window.screen().contains(line), "{}", window.screen());
+        window.press(Key::Char('d'), Modifiers::empty(), Some("d"));
+        assert!(!window.screen().contains(line), "{}", window.screen());
     }
 }
