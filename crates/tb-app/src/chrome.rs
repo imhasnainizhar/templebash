@@ -6,6 +6,8 @@ use tb_core::geom::{CellPos, GridSize};
 use tb_core::grid::{Attrs, CellColor, CellWidth, GridSnapshot, Underline};
 
 const COMMANDS: &str = "/ commands";
+/// Off until the `/` menu exists (slice 10): the bar offers nothing that does nothing.
+const COMMAND_MENU: bool = false;
 /// The longest a tab name gets before it is cut.
 const LABEL: usize = 20;
 /// The shortest it gets before the row scrolls instead.
@@ -224,7 +226,8 @@ pub fn tab_bar(cols: u16, slots: &[Slot], active: usize, hover: Hover) -> GridSn
     grid
 }
 
-/// The bottom bar: the folder and `/ commands` (BH-term-02). A notice takes the line instead.
+/// The bottom bar: the folder, and `/ commands` once there is a menu (BH-term-02). A notice takes
+/// the line instead.
 /// `folder` is empty when the shell does not report one.
 pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot {
     let mut grid = GridSnapshot::blank(GridSize::new(cols, 1));
@@ -233,7 +236,8 @@ pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot
         put(&mut grid, 1, 0, &line, ACCENT, Attrs::empty());
         return grid;
     }
-    let commands = cols.saturating_sub(text_width(COMMANDS) + 1);
+    let hint = if COMMAND_MENU { COMMANDS } else { "" };
+    let commands = cols.saturating_sub(text_width(hint) + 1);
     let room = usize::from(commands.saturating_sub(3));
     // The end of a long path says more than its start.
     let folder = if usize::from(text_width(folder)) > room {
@@ -244,7 +248,7 @@ pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot
         folder.to_owned()
     };
     put(&mut grid, 1, 0, &folder, DIM, Attrs::empty());
-    put(&mut grid, commands, 0, COMMANDS, DIM, Attrs::empty());
+    put(&mut grid, commands, 0, hint, DIM, Attrs::empty());
     grid
 }
 
