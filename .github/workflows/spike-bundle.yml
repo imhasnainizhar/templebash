@@ -155,8 +155,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      PINS_HASH: ${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -169,8 +167,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/tb-arm64
-          key: bundle-mac-arm64-${{ env.PINS_HASH }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bundle-mac-arm64-${{ env.PINS_HASH }}-
+          key: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-
       - name: Build from pinned tarballs (arm64)
         run: spikes/bundle/build-macos.sh arm64 "$RUNNER_TEMP/tb-arm64"
       - name: Save build cache (arm64)
@@ -178,7 +176,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/tb-arm64
-          key: bundle-mac-arm64-${{ env.PINS_HASH }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Measure, trim, compress, move, corpus (arm64)
         run: spikes/bundle/finalize-macos.sh arm64 "$RUNNER_TEMP/tb-arm64" "$GITHUB_WORKSPACE/out-macos-arm64"
       - uses: actions/upload-artifact@v4
@@ -196,8 +194,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/tb-x86_64
-          key: bundle-mac-x86_64-${{ env.PINS_HASH }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bundle-mac-x86_64-${{ env.PINS_HASH }}-
+          key: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-
       - name: Build from pinned tarballs (x86_64)
         continue-on-error: true
         id: intel
@@ -207,7 +205,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/tb-x86_64
-          key: bundle-mac-x86_64-${{ env.PINS_HASH }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Measure, trim, compress, move, corpus (x86_64)
         if: steps.intel.outcome == 'success'
         continue-on-error: true
