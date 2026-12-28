@@ -3,6 +3,8 @@
 // Stubs: the slice that implements this crate removes this line.
 #![allow(unused_variables)]
 
+mod input;
+
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
