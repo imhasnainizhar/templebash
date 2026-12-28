@@ -94,7 +94,8 @@ jobs:
           "--- 60 largest files left:"
           Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 60 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-after-trim.txt
           "--- usr\bin and ucrt64\bin left, name and size:"
-          Get-ChildItem "$b\usr\bin", "$b\ucrt64\bin" -File | Sort-Object Length -Descending | ForEach-Object { '{0,10:N0} {1}\{2}' -f $_.Length, $_.Directory.Name, $_.Name } | Tee-Object out-windows\bin-listing.txt | Select-Object -First 400
+          Get-ChildItem "$b\usr\bin", "$b\ucrt64\bin" -File | Sort-Object Length -Descending | ForEach-Object { '{0,10:N0} {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\bin-listing.txt > $null
+          exit 0
 
       - name: Compress
         run: |

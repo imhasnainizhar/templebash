@@ -30,7 +30,8 @@ if ($Extras) {
     'ucrt64\bin\av_libglesv2.dll', 'ucrt64\libexec\git-core\av_libglesv2.dll', 'ucrt64\bin\msalruntime.dll', 'ucrt64\libexec\git-core\msalruntime.dll',
     'ucrt64\libexec\git-core\git-daemon.exe', 'ucrt64\libexec\git-core\git-http-backend.exe', 'ucrt64\libexec\git-core\git-http-push.exe',
     'ucrt64\libexec\git-core\git-imap-send.exe', 'ucrt64\libexec\git-core\git-remote-ftp.exe', 'ucrt64\libexec\git-core\git-remote-ftps.exe',
-    'ucrt64\bin\scalar.exe', 'ucrt64\libexec\git-core\scalar.exe'
+    'ucrt64\bin\scalar.exe', 'ucrt64\libexec\git-core\scalar.exe',
+    'ucrt64\libexec\git-core\tcl*.dll', 'ucrt64\libexec\git-core\tk*.dll'
   )
 }
 $total = 0L
