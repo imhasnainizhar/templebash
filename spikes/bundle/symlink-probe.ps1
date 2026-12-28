@@ -19,7 +19,7 @@ mode="$1"
 cd /c/tbprobe/work && rm -rf t && mkdir t && cd t
 echo target > target
 if [ "$mode" = default ]; then unset MSYS; else export MSYS="winsymlinks:$mode"; fi
-ln -s target link; echo "ln rc=$?"
+ln -s target link; echo "ln rc=$?"; echo "dir: $(ls -A | tr '\n' ' ')"
 if [ -L link ]; then echo "is-symlink=yes readlink=$(readlink link)"; else echo "is-symlink=no first-line=$(head -n 1 link 2>&1)"; fi
 /c/Windows/System32/whoami.exe /priv | grep -i symboliclink || echo "no symlink privilege in token"
 '@ | Set-Content -Encoding ascii -NoNewline "$base\p.sh"

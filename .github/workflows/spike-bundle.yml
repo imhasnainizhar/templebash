@@ -77,6 +77,8 @@ jobs:
           "post-install.bat finished=$done exit $($pi.ExitCode), seconds $([int]$sw.Elapsed.TotalSeconds); files left in etc\post-install: $((Get-ChildItem "$b\etc\post-install" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ' ')" | Tee-Object out-windows\summary.txt -Append
           ./spikes/bundle/measure.ps1 -Path $b -Label FULL | Tee-Object out-windows\full.txt | Select-Object -First 30
           ./spikes/bundle/measure.ps1 -Path $b -Label FULL -Top 60 | Select-Object -Skip 1 > out-windows\full-dirs.txt
+          "--- licence-like files in the full tree (outside share\licenses):"
+          Get-ChildItem $b -Recurse -File -Force -Include 'COPYING*', 'LICENSE*', 'LICENCE*', 'COPYRIGHT*', 'CYGWIN_LICENSE*' | Where-Object { $_.FullName -notmatch '\\share\\licenses\\' } | ForEach-Object { '{0,9:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\licence-files-full.txt
           "FULL: $((Get-Content out-windows\full.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
 
       - name: Trim

@@ -34,6 +34,20 @@ if ($Extras) {
     'ucrt64\libexec\git-core\tcl*.dll', 'ucrt64\libexec\git-core\tk*.dll'
   )
 }
+# Licence texts that live inside the doc directories are kept: copy them to share\licenses\<package> before the docs go.
+$pat = 'COPYING*', 'LICENSE*', 'LICENCE*', 'COPYRIGHT*', 'CYGWIN_LICENSE*', 'NOTICE*', 'UNLICENSE*'
+foreach ($share in 'usr\share', 'ucrt64\share') {
+  $docs = Join-Path $Root "$share\doc"
+  if (-not (Test-Path $docs)) { continue }
+  foreach ($f in Get-ChildItem $docs -Recurse -File -Include $pat -Force) {
+    $rel = $f.FullName.Substring($docs.Length + 1).Split('\')
+    $pkg = $rel[0]
+    $dest = Join-Path $Root "$share\licenses\$pkg"
+    New-Item -ItemType Directory $dest -Force | Out-Null
+    $target = Join-Path $dest $f.Name
+    if (-not (Test-Path $target)) { Copy-Item -LiteralPath $f.FullName -Destination $target; "kept licence file: $share\licenses\$pkg\$($f.Name) ($($f.Length) bytes, from doc\$($rel -join '\'))" }
+  }
+}
 $total = 0L
 foreach ($i in $items) {
   foreach ($m in @(Get-Item -Path (Join-Path $Root $i) -Force -ErrorAction SilentlyContinue)) {
