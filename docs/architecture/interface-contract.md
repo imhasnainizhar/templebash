@@ -1,0 +1,171 @@
+Rev: 1 | Updated: 2026-12-28
+
+# Interface contract
+
+What each crate offers the others. The code holds the full signatures and docs; this file fixes
+the decisions between crates. Changing a public signature needs the coordinator's approval.
+
+## Versions
+
+Rust 1.100.1 (`rust-toolchain.toml`), edition 2024, MSRV 1.95, `Cargo.lock` committed, `unsafe` forbidden.
+
+| Crate | Version | Note |
+|---|---|---|
+| egui, egui-winit, egui-wgpu | 0.38.1 | decides wgpu and winit |
+| wgpu | 30.0.2 | |
+| winit | 0.30.13 | 0.31 is beta and egui does not use it |
+| cosmic-text | 0.19.0 | |
+| alacritty_terminal | 0.26.0 | |
+| portable-pty | 0.9.0 | |
+
+Shared versions are in `[workspace.dependencies]`; crates use `x.workspace = true`.
+Stub crates start with `#![allow(unused_variables)]`; the slice that implements one removes it.
+
+## Who owns which state
+
+| State | Owner | Others get it as |
+|---|---|---|
+| Settings, undo history, settings file | `tb-store::Store` | `Arc<Settings>` snapshot |
+| Built-in themes and templates | `tb-core::builtin` (constant, never stored) | `Settings::find_theme`, `find_template` |
+| Shell process, screen, scrollback, selection, prompt marks, title, folder | `tb-term::View` | `GridSnapshot`, `ViewEvent` |
+| Tabs, split tree, focus, divider sizes | `tb-panes::Workspace` | `PaneLayout` |
+| GPU device, glyph cache, cursor animation | `tb-render::Renderer` | pixels |
+| Open Settings section, unfinished input, open menu | `tb-settings` | `Request`, `Action` |
+| `ViewId` numbers, `View`s by id, chrome grid (bars, borders), clipboard, windows, event loop | `tb-app` | |
+
+Dependencies: every library depends on `tb-core` only. `tb-app` depends on all.
+
+## tb-core (implemented, except `layout::arrange`)
+
+| Module | Types |
+|---|---|
+| `id` | `ThemeId`, `TemplateId`, `PieceId`, `ArtId` (text), `ViewId(u64)` |
+| `geom` | `GridSize {cols, rows}`, `CellPos {col, row}`, `CellRect`, `PixelSize` |
+| `color` | `Rgb` (`#rrggbb`, `contrast_ratio`), `ColorRole`, `ParseColorError` |
+| `grid` | `GridSnapshot`, `Cell`, `CellColor`, `Attrs`, `Underline`, `CellWidth`, `CursorState`, `Selection` |
+| `clock` | `trait Clock { fn now(&self) -> Duration }`, `SystemClock`, `ManualClock::advance` |
+| `input` | `Key`, `Modifiers`, `KeyEvent`, `MouseEvent`, `MouseKind`, `MouseButton`, `CellSide` |
+| `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` |
+| `theme` | `Theme`, `ThemeColors` (with `ansi: [Rgb; 16]`, `role()`), `CursorStyle`, `CursorShape` |
+| `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits |
+| `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected |
+| `settings` | `Settings` (serde, missing keys take defaults), `CursorSettings`, `WindowSettings`, `PaneStyle`, `ShellChoice` |
+| `change` | `Change`, `ThemeEdit`, `TemplateEdit`, `ColorSlot` |
+| `builtin` | `themes()`, `templates()` |
+| `layout` | `arrange(&Template, columns: u16) -> Vec<Placed>` (stub, slice 7) |
+
+### Grid snapshot
+
+- `GridSnapshot::blank(size)`; cells row by row, `cell(pos)`, `cell_mut(pos)`, `cells()`, `size()`.
+- Public fields: `cursor`, `selection`, `scroll_offset`, `history_len`, `alt_screen`.
+- Colours stay unresolved: `Default`, `Indexed(0..=255)` (0 to 15 are `ThemeColors::ansi`), `Rgb`,
+  `Role` (chrome only), `Surface`, `SurfaceHigh`. The renderer resolves them, so a theme change
+  needs no new snapshot. `tb-term` turns colours a program redefined (OSC 4, 10, 11) into `Rgb`.
+- `Attrs`: bold, dim, italic, strikeout, inverse, hidden. Underline is separate, with its own colour.
+- A wide character is a `Wide` cell then a `Spacer` cell. Combining marks are in `combining`.
+- Cursor: `pos`, `visible`, and `shape`/`blink` only when the program asked.
+- Selection: viewport cells, inclusive, clipped to the screen, `block` for rectangles.
+
+## tb-term (slice 2)
+
+```rust
+View::spawn(id: ViewId, ViewOptions { command: ShellCommand, size, scrollback_lines }, waker: Waker) -> Result<View, TermError>
+view.poll_events() -> Vec<ViewEvent>            // never blocks
+view.snapshot() -> GridSnapshot
+view.send_key(&KeyEvent) -> Result<(), TermError>
+view.send_mouse(&MouseEvent) -> Result<MouseOutcome, TermError>   // SentToProgram | Handled | Ignored
+view.paste_needs_confirmation(&str) -> bool
+view.paste(&str) -> Result<(), TermError>
+view.feed_output(&[u8])                          // start screen; the shell does not see it
+view.resize(GridSize), scroll(i32), scroll_to_bottom(), selection_text(), clear_selection()
+view.at_empty_prompt(), is_busy(), title(), cwd(), exit_status(), id()
+ShellCommand::system_default()
+```
+
+- `ViewEvent`: `OutputReady`, `Title(Option<String>)`, `Bell`, `Cwd(PathBuf)`, `CopyToClipboard(String)`, `Exit(ExitStatus { code: u32 })`.
+- `Waker` is `Arc<dyn Fn() + Send + Sync>`, called from the view's threads; the app then polls.
+- `TermError`: `Spawn { program, reason }`, `Pty`, `Io`, `Exited`.
+- Inside the view: replies to the program (`PtyWrite`), bounded reader queue, exit by `try_wait`.
+- Word and line selection come from `MouseEvent::clicks`; positions are relative to the view's grid.
+
+## tb-render (slice 3)
+
+```rust
+Renderer::for_window(target: impl Into<wgpu::SurfaceTarget<'static>>, size: PixelSize, scale_factor: f64, style: RenderStyle, clock: Arc<dyn Clock>)
+Renderer::offscreen(size, scale_factor, style, clock)        // both -> Result<Renderer, RenderError>
+r.set_style(RenderStyle), resize(PixelSize, f64), cell_metrics(), grid_size()
+r.render(&Frame, overlay: Option<&mut dyn FnMut(Overlay)>) -> Result<FrameStatus, RenderError>
+r.render_to_image(&Frame) -> Result<Image, RenderError>      // Image { size, rgba }
+```
+
+- `Frame { size: GridSize, layers: &[Layer] }`; `Layer { view: Option<ViewId>, origin: CellPos, grid: &GridSnapshot, focused }`.
+  Layers draw in order. Bars, borders and the `/` menu are layers built by `tb-app`.
+- `RenderStyle { theme: Theme, font_size, cursor: CursorSettings, window: WindowSettings, reduced_motion }`.
+  Transparency and "keep text readable" are the renderer's; window blur is `tb-app`'s.
+- All animation time comes from the `Clock`. `FrameStatus::redraw_after` schedules the next frame.
+- `Overlay { device, queue, encoder, target, format, size }` is where `tb-app` runs `egui-wgpu`.
+- `tb_render::wgpu` re-exports wgpu. `RenderError`: `NoAdapter`, `Device`, `Surface`, `Font`.
+- Box, block and braille characters are drawn by the renderer.
+- Offscreen tests need a graphics adapter; the Linux CI runner may need a software Vulkan driver.
+
+## tb-store (slice 6)
+
+```rust
+Store::open(path: PathBuf, clock: Arc<dyn Clock>) -> (Store, Option<LoadProblem>)
+store.snapshot() -> Arc<Settings>,  path()
+store.apply(Change) -> Result<Applied { new_theme, new_template }, StoreError>
+store.undo() / redo() -> Result<bool, StoreError>,  can_undo(), can_redo()
+export_theme(&Theme) -> String
+import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::AddTheme
+```
+
+- `apply` saves atomically before it returns. On `Err` nothing changed.
+- Changes of one kind to one target within 800 ms are one undo step (as in the preview).
+- Editing a built-in theme or template edits a copy, selects it, and reports its id (BR-set-05).
+- `SelectTheme` also takes the theme's template and cursor style.
+- Editing `Background`, `Text` or `Accent` recomputes the colours that depend on it, as `derive` in the preview does.
+- `LoadProblem`: `Damaged { kept_as, reason }`, `Unreadable`. A missing file is not a problem.
+- `StoreError`: `Write`, `UnknownTheme`, `UnknownTemplate`, `BuiltIn`, `Invalid`.
+- `ThemeFileError`: `Json`, `NotATheme`, `Color`.
+- Theme file, as the preview writes it: `{"templebash-theme": 1, "name", "template", "art",
+  "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
+  selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.
+
+## tb-panes (slice 5; tabs in slice 4)
+
+```rust
+Workspace::new(first: ViewId, area: GridSize)
+resize, new_tab(view) -> TabId, tabs, active_tab, select_tab, views(tab)
+split(target, SplitDirection::{Right, Down}, new), close(view) -> Closed::{Focus, TabClosed, LastView}
+focused, focus(view), focus_towards(Direction), swap_towards(Direction)
+resize_focused(Direction, cells), drag_divider(DividerId, CellPos)
+layout() -> PaneLayout { panes: [PaneRect { view, outer, inner }], dividers: [DividerRect { id, rect, split }] }
+```
+
+`MIN_VIEW` is 20 by 4. Errors: `PaneError::{UnknownView, UnknownTab, TooSmall}`. Cells are relative to `area`.
+
+## tb-settings (slices 8 to 10)
+
+```rust
+SettingsUi::default(): open(Section), close(), is_open(), show(&mut egui::Ui, &Settings, History) -> Vec<Request>
+ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), show(&mut egui::Ui) -> Option<Action>
+```
+
+`Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`.
+`tb-app` carries them out. `tb_settings::egui` re-exports egui.
+
+## tb-plugins (slice 11)
+
+```rust
+trait PluginAdapter: Send { fn tool(), fn list() -> Result<Listing, PluginError>, fn run(&PluginAction) -> Result<(), PluginError> }
+Claude { program }, Codex { program, config }, installed() -> Vec<Box<dyn PluginAdapter>>
+```
+
+`Listing`: `Plugins(Vec<Plugin>)` or `Unknown(raw)`. `PluginAction`: add, remove, enable, disable, update.
+`PluginError`: `NotInstalled`, `Failed(tool's text)`, `Unsupported`, `Io`. Calls block.
+
+## Built-in choices
+
+The preview names drawn shapes as theme art; the app uses the small library piece of each:
+`daylight-sun`, `midnight-moon`, `organic-leaf`, `mars-planet`, `forest-pine`, and `temple-small`
+for "Symbols and 3 boxes". Settings has no background image (U-21, BR-start-06).
