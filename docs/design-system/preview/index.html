@@ -217,6 +217,25 @@ button{cursor:pointer}
 .sw .card .thumb{padding:8px 10px}
 .sw .thumb pre.sc{margin:0;display:block;background:transparent;--fs:calc(98cqw / var(--cols) / var(--rat,.6));--lh:calc(var(--lr,1.9) * 100cqw / var(--cols))}
 
+.sw .seg{display:inline-flex;gap:0}
+.sw .seg button.b{border-radius:0;margin-left:-1px}
+.sw .seg button.b[aria-pressed="true"]{background:#383838;border-color:#e0e0e0;position:relative;color:#fff}
+.sw .lcw{overflow:auto;border:1px solid var(--sw-line);background:var(--t-bg);max-width:100%}
+.sw .lc{position:relative;margin:0 auto;background-image:radial-gradient(circle,color-mix(in srgb,var(--t-fg) 22%,transparent) 1px,transparent 1.3px);touch-action:none;user-select:none}
+.sw .lc pre.lcp{margin:0;position:absolute;left:0;top:0;background:transparent;overflow:visible}
+.sw .lc pre.lcp i{width:var(--cwp,1ch)}
+.sw .lov{position:absolute;inset:0;z-index:3}
+.sw .lr{position:absolute;border:1px dashed color-mix(in srgb,var(--t-fg) 38%,transparent);box-sizing:border-box;cursor:move;outline-offset:2px;touch-action:none}
+.sw .lr:hover{border-color:var(--t-fg)}
+.sw .lr.on{z-index:2;border:1px solid var(--t-fg);background:color-mix(in srgb,var(--t-fg) 7%,transparent)}
+.sw .lr .ln{position:absolute;left:0;top:-15px;padding:0 4px;font-size:10.5px;line-height:14px;white-space:nowrap;background:var(--t-fg);color:var(--t-bg);display:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.sw .lr.on .ln,.sw .lr:focus-visible .ln{display:block}
+.sw .lr:focus-visible{outline:2px solid var(--t-fg)}
+.sw .lr i{position:absolute;background:var(--t-fg);border:1px solid var(--t-bg)}
+.sw .lr .hr{right:-4px;top:30%;bottom:30%;width:7px;cursor:ew-resize}
+.sw .lr .hb{bottom:-4px;left:30%;right:30%;height:7px;cursor:ns-resize}
+.sw .lr .hc{right:-5px;bottom:-5px;width:10px;height:10px;cursor:nwse-resize}
+
 .toasthide{display:none}
 @media (prefers-reduced-motion:reduce){.winwrap,.wall{transition:none}}
 </style>
@@ -730,10 +749,10 @@ function artBuf(id,cfg,c,r){
 /* the whole start screen for a window W columns wide. items: one rect per art or box, for clicks and the editor */
 function layoutStart(W,tpl){
   const out=new Buf(W,0),rects=[],Wm=tpl.wmode==='max'?Math.min(W,Math.max(30,Math.floor(tpl.maxw/cw))):W,ox=Math.floor((W-Wm)/2),stk=tpl.stack&&Wm<STACKCOLS,sx=Wm/DW,els=tpl.items.filter(i=>i.on);
-  const put=(it,x,y,b)=>{out.blit(b,ox+x,y);rects.push({kind:'sbox',box:it.id,x:ox+x,y,w:b.w,h:b.h})};
+  const put=(it,x,y,b,sw,sh)=>{out.blit(b,ox+x,y);rects.push({kind:'sbox',box:it.id,x:ox+x,y,w:b.w,h:b.h,sw:sw||b.w,sh:Math.max(sh||0,b.h)})};
   if(!stk)els.forEach(it=>{
     const x=Math.round(it.x*sx);let w=Math.max(it.t==='art'?8:10,Math.round(it.w*sx));if(Wm-x>=8)w=Math.min(w,Wm-x);
-    put(it,x,it.y,it.t==='art'?artBuf(artIdOf(it),it,w,Math.round(it.h*w/it.w)):boxBuf(it,w));
+    const r=Math.round(it.h*w/it.w);put(it,x,it.y,it.t==='art'?artBuf(artIdOf(it),it,w,r):boxBuf(it,w),w,it.t==='art'?r:0);
   });
   else{let y=0;els.forEach(it=>{
     let b,x=0;
@@ -741,7 +760,7 @@ function layoutStart(W,tpl){
     else b=boxBuf(tpl.align==='center'&&it.border==='none'?{...it,ta:'center'}:it,Wm);
     put(it,x,y,b);y+=b.h+1});
   }
-  out.grow(Math.max(out.h,1));out.items=rects;out.tplw=Wm;return out;
+  out.grow(Math.max(out.h,1));out.items=rects;out.geom={Wm,ox,stk,sx};return out;
 }
 const startBuf=W=>layoutStart(W,curTpl());
 function rowsOfBuf(b){
@@ -1789,7 +1808,7 @@ function newWindow(){
 }
 
 /* ---------- settings: a normal GUI window above the terminal ---------- */
-const SW={open:false,sec:'templates',sel:null,pv:'wide',undo:[],redo:[],base:null,live:[],el:null,main:null,nav:null,last:'',lastT:0,drag:null};
+const SW={open:false,sec:'layout',sel:null,pv:'wide',undo:[],redo:[],base:null,live:[],el:null,main:null,nav:null,last:'',lastT:0,drag:null};
 const SECS=[];   /* [id, label, builder], filled in below in the order of the sidebar */
 let CID=0;
 function h(tag,cls,attrs,...kids){
@@ -1896,6 +1915,8 @@ function swBuild(){
     w.style.left=clamp(e.clientX-pr.left-SW.drag.dx,0,Math.max(0,winEl.clientWidth-w.offsetWidth))+'px';w.style.top=clamp(e.clientY-pr.top-SW.drag.dy,0,Math.max(0,winEl.clientHeight-w.offsetHeight))+'px'});
   const end=()=>{SW.drag=null};t.addEventListener('pointerup',end);t.addEventListener('pointercancel',end);
   w.addEventListener('keydown',swKey);
+  SW.main.addEventListener('pointermove',layDrag);
+  const dEnd=e=>{if(SW.d&&e.pointerId===SW.d.pid){try{SW.main.releasePointerCapture(e.pointerId)}catch(_){}SW.d=null}};SW.main.addEventListener('pointerup',dEnd);SW.main.addEventListener('pointercancel',dEnd);
 }
 function swKey(e){
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSettings();return}
@@ -1910,10 +1931,10 @@ function swKey(e){
 function swRender(){
   if(!SW.open)return;
   const fe=document.activeElement,key=fe&&SW.main.contains(fe)?fe.getAttribute('data-k'):null,top=SW.main.scrollTop;
-  SW.live=[];SW.nav.replaceChildren(...SECS.map(([id,label])=>h('button',null,{type:'button','aria-current':id===SW.sec?'page':null,'data-sec':id,on:{click:()=>{SW.sec=id;SW.sel=null;swRender();SW.main.scrollTop=0}}},label)));
+  SW.live=[];SW.post=[];SW.nav.replaceChildren(...SECS.map(([id,label])=>h('button',null,{type:'button','aria-current':id===SW.sec?'page':null,'data-sec':id,on:{click:()=>{SW.sec=id;SW.sel=null;swRender();SW.main.scrollTop=0}}},label)));
   const cur=SECS.find(s=>s[0]===SW.sec)||SECS[0];SW.sec=cur[0];
   SW.main.replaceChildren(cur[2]());SW.main.setAttribute('aria-label',cur[1]);SW.main.setAttribute('role','region');
-  SW.main.scrollTop=top;
+  SW.main.scrollTop=top;SW.post.forEach(f=>f());
   if(key){const n=SW.main.querySelector('[data-k="'+key+'"]');if(n)n.focus({preventScroll:true})}
   swBtns();
 }
@@ -2195,6 +2216,114 @@ SECS.push(['art','Text art',function(){
     box('Type your own',null,row('Name',nm),ta,h('div','acts',null,btn('Add to the library',addTyped)),swHint('Spaces and line breaks are kept. Up to 40 rows of 110 columns. Use a fixed-width look: every character is one cell.')),
     box('From an image',null,h('div','acts',{style:'margin-top:0'},btn('Choose an image file\u2026',()=>$('#fileIn').click())),
       swHint('SVG, PNG, JPEG, WebP or GIF, under 1.5 MB. It is turned into characters: the picture itself is never shown, here or in the terminal. It stays in this browser.'),msg,mine)));
+  return m;
+}]);
+
+/* ---------- section: layout (visual editor of the start screen) ---------- */
+const PV={wide:112,medium:76,small:44},PVN={wide:'Wide',medium:'Medium',small:'Small'};
+const elName=(t,it)=>it.t==='art'?'Text art':(it.title||'Text box '+(boxesOf(t).indexOf(it)+1));
+SW.post=[];SW.lc=null;SW.d=null;
+function lcMeasure(fs){const o=probe.style.fontSize;probe.style.fontSize=fs+'px';const w=probe.getBoundingClientRect().width/20;probe.style.fontSize=o;return w}
+function itemOf(id){return curTpl().items.find(i=>i.id===id)}
+/* apply a move or resize, in design units, to the item `id`; the first change to a built-in makes a copy */
+function layApply(id,fn,key){tedit(key||'lay',t=>{const it=t.items.find(i=>i.id===id);if(it)fn(it)})}
+const clampItem=it=>{it.x=clamp(it.x,0,170);it.y=clamp(it.y,0,60);it.w=clamp(it.w,it.t==='art'?8:10,170);it.h=clamp(it.h,it.t==='art'?2:0,60)};
+function layoutBox(t){
+  const stk=layoutStart(PV[SW.pv],t).geom.stk,cols=PV[SW.pv];
+  const lcw=h('div','lcw'),lc=h('div','lc'),pre=h('pre','grid tp lcp',{'aria-hidden':'true'}),ov=h('div','lov',{role:'group','aria-label':'Start screen layout'});
+  lc.append(pre,ov);lcw.append(lc);
+  const size=()=>{
+    const W=Math.max(200,lcw.clientWidth-2),cell=Math.min(9.5,Math.max(5.2,W/cols)),cellH=Math.round(cell*(parseFloat(root.style.getPropertyValue('--lr'))||1.9)*10)/10,fs=cell/(parseFloat(root.style.getPropertyValue('--rat'))||.6);
+    const adv=lcMeasure(fs);pre.style.cssText='--fs:'+fs+'px;--lh:'+cellH+'px;--cwp:'+cell+'px;letter-spacing:'+(cell-adv)+'px';
+    lc.style.width=cols*cell+'px';lc.style.backgroundSize=cell+'px '+cellH+'px';SW.lc={cell,cellH,cols,sx:1,stk};drawLc()};
+  const drawLc=()=>{
+    const tt=curTpl(),buf=layoutStart(cols,tt),g=buf.geom,L=SW.lc;if(!L)return;L.sx=g.sx;L.stk=g.stk;
+    const rows=Math.max(18,buf.h+3);lc.style.height=rows*L.cellH+'px';pre.innerHTML=render(buf);
+    const fid=document.activeElement&&ov.contains(document.activeElement)?document.activeElement.dataset.id:null;ov.replaceChildren();
+    buf.items.forEach(r=>{
+      const on=r.box===SW.sel,it=tt.items.find(i=>i.id===r.box);if(!it)return;
+      const n=h('div','lr'+(on?' on':''),{role:'button',tabindex:'0','data-id':r.box,'data-k':'lr-'+r.box,'aria-pressed':String(on),'aria-label':elName(tt,it)+(g.stk?'. Order follows the list.':'. Arrow keys move it, Shift and arrows resize it.'),style:'left:'+r.x*L.cell+'px;top:'+r.y*L.cellH+'px;width:'+r.sw*L.cell+'px;height:'+r.sh*L.cellH+'px'},h('span','ln',{text:elName(tt,it)}));
+      if(on&&!g.stk)[['r','hr'],['b','hb'],['rb','hc']].forEach(([k,c])=>n.append(h('i',c,{'data-h':k,'aria-hidden':'true'})));
+      ov.append(n)});
+    if(fid){const f=ov.querySelector('[data-id="'+fid+'"]');if(f)f.focus({preventScroll:true})}
+  };
+  SW.live.push(drawLc);
+  SW.post.push(()=>{size();if(SW.ro)SW.ro.disconnect();SW.ro=new ResizeObserver(()=>{if(lcw.isConnected)size()});SW.ro.observe(lcw)});
+  ov.addEventListener('pointerdown',e=>{
+    const lr=e.target.closest('.lr');if(!lr)return;const id=lr.dataset.id,it=itemOf(id),L=SW.lc;if(!it)return;
+    const rect=layoutStart(cols,curTpl()).items.find(r=>r.box===id);
+    if(!L.stk){e.preventDefault();SW.d={id,hd:e.target.dataset.h||'m',x0:e.clientX,y0:e.clientY,o:clone(it),bh:rect?rect.sh:it.h,pid:e.pointerId,moved:false};try{SW.main.setPointerCapture(e.pointerId)}catch(_){}}
+    if(SW.sel!==id){SW.sel=id;if(L.stk)swRender();else{const sel=SW.sel;SW.live.forEach(f=>f());setTimeout(()=>{if(SW.sel===sel)swRenderKeep()},0)}}
+  });
+  ov.addEventListener('click',e=>{const lr=e.target.closest('.lr');if(lr&&SW.sel!==lr.dataset.id){SW.sel=lr.dataset.id;swRender()}});
+  ov.addEventListener('keydown',e=>{
+    const lr=e.target.closest('.lr');if(!lr||SW.lc.stk)return;const k=e.key,dx=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0,dy=k==='ArrowDown'?1:k==='ArrowUp'?-1:0;if(!dx&&!dy)return;e.preventDefault();
+    const id=lr.dataset.id;if(SW.sel!==id)SW.sel=id;
+    layApply(id,it=>{if(e.shiftKey){it.w+=dx;it.h=(it.t==='art'&&dx&&!dy?Math.round(it.h*(it.w)/(it.w-dx)):it.h+dy)}else{it.x+=dx;it.y+=dy}clampItem(it)},'lay-key');
+  });
+  return lcw;
+}
+/* pointer drag and resize, listened for on the stable main pane so a re-render never drops the capture */
+function layDrag(e){
+  const d=SW.d,L=SW.lc;if(!d||!L||e.pointerId!==d.pid)return;
+  const ddx=Math.round((e.clientX-d.x0)/L.cell/(L.sx||1)),ddy=Math.round((e.clientY-d.y0)/L.cellH);
+  if(!d.moved&&!ddx&&!ddy)return;d.moved=true;const o=d.o;
+  layApply(d.id,it=>{
+    if(d.hd==='m'){it.x=o.x+ddx;it.y=o.y+ddy}
+    else{
+      if(d.hd==='r'||d.hd==='rb'){it.w=o.w+ddx;if(it.t==='art'&&d.hd==='r')it.h=Math.round(o.h*it.w/o.w)}
+      if(d.hd==='b'||d.hd==='rb'){it.h=(it.t==='art'?o.h:d.bh)+ddy}
+    }
+    clampItem(it)},'lay-drag');
+}
+function swRenderKeep(){const sc=SW.main.scrollTop;swRender();SW.main.scrollTop=sc}
+SECS.push(['layout','Layout',function(){
+  const t=curTpl(),m=h('div');
+  if(!SW.pv)SW.pv=SW.main.clientWidth<560?'small':'wide';
+  if(!t.items.some(i=>i.id===SW.sel))SW.sel=t.items[0]?t.items[0].id:null;
+  const it=t.items.find(i=>i.id===SW.sel),cur=()=>itemOf(SW.sel)||it;
+  /* top: template, preview size */
+  const seg=h('div','seg',{role:'group','aria-label':'Preview window size'},Object.keys(PV).map(k=>h('button','b',{type:'button','aria-pressed':String(SW.pv===k),title:PV[k]+' columns',on:{click:()=>{SW.pv=k;swRenderKeep()}}},PVN[k]+' ('+PV[k]+')')));
+  const top=box('Start screen',null,
+    h('div','fr',null,h('span','lb',{text:'Template'}),h('b',null,{text:t.name}),h('span',null,{style:'color:var(--sw-dim)',text:t.builtin?'built in: your first change makes a copy':'yours'})),
+    row(null,cSwitch('Show the start screen in the first view',()=>S.start.on,v=>chg('s-on',()=>{S.start.on=v}))),
+    h('div','fr',null,h('span','lb',{text:'Preview as'}),seg));
+  m.append(top);
+  const stkNow=layoutStart(PV[SW.pv],t).geom.stk;
+  m.append(box('Layout','full',layoutBox(t),swHint(stkNow?'On a window this small the pieces stack in the order of the list below, so dragging is off. Switch the preview to Wide or Medium to drag.':'Drag a piece to move it, drag its right or bottom edge to resize. With the keyboard: Tab to a piece, arrow keys move it, Shift and arrow keys resize it. The number fields below do the same.')));
+  /* elements */
+  const list=h('div','tlist',{role:'radiogroup','aria-label':'Pieces of the start screen'});
+  t.items.forEach((x,i)=>{
+    const on=x.id===SW.sel;
+    list.append(h('div','fr',{style:'margin:0;flex-wrap:nowrap;gap:4px'},
+      h('button','trow',{type:'button',role:'radio','aria-checked':String(on),'data-k':'el-'+x.id,on:{click:()=>{SW.sel=x.id;swRenderKeep()}}},h('span','nm',{text:elName(t,x)+(x.on?'':' (hidden)')}),h('span','tg2',{text:x.t==='art'?'art':'box'})),
+      h('button','x',{type:'button','aria-label':'Move '+elName(t,x)+' up in the order',disabled:i===0,on:{click:()=>tedit('ord',tt=>{const a=tt.items;[a[i],a[i-1]]=[a[i-1],a[i]]},{render:true})}},'\u2191'),
+      h('button','x',{type:'button','aria-label':'Move '+elName(t,x)+' down in the order',disabled:i===t.items.length-1,on:{click:()=>tedit('ord',tt=>{const a=tt.items;[a[i],a[i+1]]=[a[i+1],a[i]]},{render:true})}},'\u2193'),
+      h('button','x',{type:'button','aria-label':'Duplicate '+elName(t,x),disabled:x.t==='art',title:x.t==='art'?'There is one art piece':'Duplicate',on:{click:()=>tedit('dup',tt=>{const s=tt.items.find(q=>q.id===x.id),n=clone(s);n.id='b'+Date.now().toString(36);n.x=s.x+2;n.y=s.y+2;if(n.title)n.title+=' copy';tt.items.splice(i+1,0,n);SW.sel=n.id},{render:true})}},'\u29c9'),
+      h('button','x',{type:'button','aria-label':'Delete '+elName(t,x),disabled:x.t==='art',title:x.t==='art'?'Hide the art with Show instead':'Delete',on:{click:()=>tedit('del',tt=>{tt.items.splice(i,1);SW.sel=(tt.items[Math.max(0,i-1)]||{}).id},{render:true})}},'\u00d7')));
+  });
+  const add=btn('Add a text box',()=>tedit('add',tt=>{const g=layoutStart(DW,tt),bot=Math.max(0,...g.items.map(r=>r.y+r.h)),n=mkBox('b'+Date.now().toString(36),{x:2,y:Math.min(40,bot+1),w:46,title:'New box',border:'thin',lines:[{l:'',k:'t',f:'os',v:'Your text here'}]});tt.items.push(n);SW.sel=n.id},{render:true}),{off:t.items.length>=14});
+  const els=box('Pieces',null,list,h('div','acts',null,add),swHint('The order is also the stacking order on small windows.'));
+  /* selected piece */
+  const sel=h('div');
+  if(it){
+    const set=(k)=>v=>layApply(it.id,x=>{x[k]=v;clampItem(x)},'pos-'+k+it.id);
+    const fixedArt=it.t==='art'&&!!(artById(it.img==='theme'?THEMES[S.theme].img:it.img)||{}).lines;
+    sel.append(box('"'+elName(t,it)+'"',null,row(null,cSwitch('Show',()=>cur().on,v=>layApply(it.id,x=>{x.on=v},'on'+it.id))),
+      h('div','fr',null,h('label','lb',{htmlFor:'swx',text:'Column'}),(()=>{const n=cNum(()=>cur().x,set('x'),0,170,1,'Column (x)');n.id='swx';return n})(),h('label',null,{htmlFor:'swy',text:'Row'}),(()=>{const n=cNum(()=>cur().y,set('y'),0,60,1,'Row (y)');n.id='swy';return n})()),
+      h('div','fr',null,h('label','lb',{htmlFor:'sww',text:'Width'}),(()=>{const n=cNum(()=>cur().w,v=>layApply(it.id,x=>{if(x.t==='art')x.h=Math.round(x.h*v/x.w);x.w=v;clampItem(x)},'pos-w'+it.id),it.t==='art'?8:10,170,1,'Width in columns');n.id='sww';return n})(),h('label',null,{htmlFor:'swh',text:it.t==='art'?'Height':'Min height'}),(()=>{const n=cNum(()=>cur().h,set('h'),it.t==='art'?2:0,60,1,'Height in rows');n.id='swh';n.disabled=fixedArt;return n})()),
+      it.t==='box'?row('Text align',cSelect(Object.entries(TAS),()=>cur().ta,v=>layApply(it.id,x=>{x.ta=v},'ta'+it.id))):null,
+      swHint(it.t==='art'?(fixedArt?'This piece has its own size. Width is the most it may take on any window.':'Columns and rows are character cells. Width and height set the size of the drawing.'):'Columns and rows are character cells. A box grows to fit its lines; height is the least it takes.'),
+      h('div','acts',null,btn(it.t==='art'?'Choose art\u2026':'Edit title, lines and colours\u2026',()=>openSettings(it.t==='art'?'art':'templates',it.id)))));
+  }
+  /* width and small windows */
+  const wid=box('Window width',null,row('Fit',cSelect([['responsive','Fill the window'],['max','Stop at a maximum width']],()=>curTpl().wmode,v=>tedit('wm',tt=>{tt.wmode=v},{render:true}))),
+    row('Maximum',cRange(()=>curTpl().maxw,v=>tedit('maxw',tt=>{tt.maxw=v}),360,960,20,v=>v+' px')),
+    swHint(t.wmode==='max'?'The start screen is centred and never wider than this.':'Pieces spread over the whole width of the window. Set a maximum to keep it compact.'));
+  const small=box('Small windows',null,row(null,cSwitch('Stack art and text in one column',()=>curTpl().stack,v=>tedit('stk',tt=>{tt.stack=v}))),
+    row('Align',cSelect([['center','Centred'],['left','Left']],()=>curTpl().align,v=>tedit('al',tt=>{tt.align=v}))),
+    swHint('A small window is narrower than '+STACKCOLS+' columns. Pieces then follow the order of the list, one under the other.'));
+  m.append(h('div','gbs',null,els,sel,wid,small));
   return m;
 }]);
 
