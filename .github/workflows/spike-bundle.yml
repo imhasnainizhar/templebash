@@ -248,3 +248,20 @@ jobs:
           name: bundle-macos-x86_64
           path: out-macos-x86_64
           if-no-files-found: ignore
+
+  licences-source:
+    name: licences as written in the pinned source tarballs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the licence files and notices of each pinned tarball
+        run: |
+          mkdir -p dl src
+          for t in bash-5.3.tar.gz coreutils-9.12.tar.xz findutils-4.11.0.tar.xz sed-4.10.tar.xz grep-3.12.tar.xz gawk-5.4.2.tar.xz tar-1.35.tar.xz gzip-1.15.tar.xz diffutils-3.12.tar.xz less-710.tar.gz; do
+            python3 spikes/bundle/fetch.py "$t" --pins spikes/bundle/pins.txt --out dl | cut -c1-60
+            d="src/${t%%.tar*}"; mkdir -p "$d"; tar -xf "dl/$t" -C "$d" --strip-components=1
+            echo "== $t"
+            for f in COPYING LICENSE; do [ -f "$d/$f" ] && { echo "-- $f: $(grep -m1 -v '^[[:space:]]*$' "$d/$f" | sed 's/^[[:space:]]*//') | $(grep -m1 -E 'Version [0-9]' "$d/$f" | sed 's/^[[:space:]]*//')"; }; done
+            grep -rhoE -m1 'License GPLv[0-9]\+[^"\\]*|either version [0-9] of the License[^"\\]*' --include=*.c --include=*.h "$d" 2>/dev/null | sort -u | head -n 3 | sed 's/^/   source says: /'
+          done
