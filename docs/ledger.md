@@ -27,3 +27,4 @@ the project uses them), constraint (scope, limits).
 | U-18 | "keep setting ui minimal dark with grid box like ui" | business | active, refines U-03 | docs/ledger.md until rules are written |
 | U-19 | "keep default templates a little minimal." | business | active, refines U-03 and U-13 | docs/ledger.md until rules are written |
 | U-20 | "i want text drawm images, not these solid images by default." | business | active, refines U-13 and U-15 | docs/ledger.md until rules are written |
+| U-21 | "remove them from settings also" (the solid images) | business | active, extends U-20; image files in U-13 are now input that gets drawn as text | docs/ledger.md until rules are written |
