@@ -45,7 +45,7 @@ Dependencies: every library depends on `tb-core` only. `tb-app` depends on all.
 | `grid` | `GridSnapshot`, `Cell`, `CellColor`, `Attrs`, `Underline`, `CellWidth`, `CursorState`, `Selection` |
 | `clock` | `trait Clock { fn now(&self) -> Duration }`, `SystemClock`, `ManualClock::advance` |
 | `input` | `Key`, `Modifiers`, `KeyEvent`, `MouseEvent`, `MouseKind`, `MouseButton`, `CellSide` |
-| `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` |
+| `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` (Ctrl+Shift on Linux and Windows, Cmd on macOS; bash keeps its Alt keys, BR-term-16) |
 | `theme` | `Theme`, `ThemeColors` (with `ansi: [Rgb; 16]`, `role()`), `CursorStyle`, `CursorShape` |
 | `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits |
 | `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected |
@@ -80,6 +80,7 @@ view.feed_output(&[u8])                          // start screen; the shell does
 view.resize(GridSize), scroll(i32), scroll_to_bottom(), selection_text(), clear_selection()
 view.at_empty_prompt(), is_busy(), title(), cwd(), exit_status(), id()
 ShellCommand::system_default()
+ShellCommand::system_default_is_command_prompt() -> bool   // Windows without Git for Windows
 ```
 
 - `ViewEvent`: `OutputReady`, `Title(Option<String>)`, `Bell`, `Cwd(PathBuf)`, `CopyToClipboard(String)`, `Exit(ExitStatus { code: u32 })`.
@@ -124,9 +125,12 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
 - Editing a built-in theme or template edits a copy, selects it, and reports its id (BR-set-05).
 - `SelectTheme` also takes the theme's template and cursor style.
 - Editing `Background`, `Text` or `Accent` recomputes the colours that depend on it, as `derive` in the preview does.
-- `LoadProblem`: `Damaged { kept_as, reason }`, `Unreadable`. A missing file is not a problem.
+- `LoadProblem`: `Damaged { kept_as, reason }`, `Newer { version: u32 }`, `Unreadable`. A missing
+  file is not a problem. After `Newer` or `Unreadable` the file is left as it is and every change
+  returns `StoreError::Write`.
 - `StoreError`: `Write`, `UnknownTheme`, `UnknownTemplate`, `BuiltIn`, `Invalid`.
-- `ThemeFileError`: `Json`, `NotATheme`, `Color`.
+- `ThemeFileError`: `Json`, `NotATheme`, `TooLarge` (over 64 KiB), `Version` (a
+  `"templebash-theme"` number other than 1), `Color`.
 - Theme file, as the preview writes it: `{"templebash-theme": 1, "name", "template", "art",
   "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
   selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.
