@@ -89,7 +89,12 @@ impl App {
             Zoom::Reset => Settings::default().font_size,
         };
         let size = size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
-        if let Err(error) = self.store.apply(Change::SetFontSize(size)) {
+        self.change(Change::SetFontSize(size));
+    }
+
+    /// Applies one change to the settings and shows it in every window.
+    fn change(&mut self, change: Change) {
+        if let Err(error) = self.store.apply(change) {
             for window in self.windows.values_mut() {
                 window.terminal.set_notice(error.to_string());
             }
@@ -103,6 +108,7 @@ impl App {
         let style = window::style(&settings, self.reduced_motion);
         for window in self.windows.values_mut() {
             window.terminal.set_pane_style(settings.panes);
+            window.terminal.set_theme(settings.theme.clone());
             window.restyle(style.clone());
         }
     }
@@ -130,6 +136,7 @@ impl App {
                     }
                 }
                 Effect::Zoom(zoom) => self.zoom(zoom),
+                Effect::Theme(theme) => self.change(Change::SelectTheme(theme)),
                 Effect::Quit => {
                     let ids: Vec<WindowId> = self.windows.keys().copied().collect();
                     for id in ids {
@@ -192,6 +199,7 @@ impl ApplicationHandler<Wake> for App {
         let now = Instant::now();
         let mut next = None;
         for window in self.windows.values_mut() {
+            window.tick(now);
             let due = window.redraw_at.is_some_and(|at| at <= now);
             if due {
                 window.redraw_at = None;
@@ -199,7 +207,8 @@ impl ApplicationHandler<Wake> for App {
             if window.terminal.take_dirty() || due {
                 window.request_redraw();
             }
-            next = [next, window.redraw_at].into_iter().flatten().min();
+            let wake = [next, window.redraw_at, window.press_at()];
+            next = wake.into_iter().flatten().min();
         }
         // Idle: sleep until something happens.
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));

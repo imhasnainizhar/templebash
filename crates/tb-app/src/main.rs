@@ -6,6 +6,7 @@
 mod app;
 mod chrome;
 mod keys;
+mod menu_window;
 mod platform;
 mod report;
 mod terminal;

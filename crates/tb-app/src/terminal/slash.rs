@@ -1,0 +1,406 @@
+//! The `/` menu (BH-term-09): what it lists, and how it follows what is typed at an empty prompt.
+//!
+//! Everything typed goes to the shell as usual, so a path arrives exactly as typed. The menu only
+//! keeps a copy of the line. When a command is picked, that many characters are erased first.
+
+use tb_core::action::Action;
+use tb_core::builtin;
+use tb_core::geom::{CellPos, GridSize};
+use tb_core::grid::GridSnapshot;
+use tb_core::id::{ThemeId, ViewId};
+use tb_core::input::{Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
+use tb_panes::SplitDirection;
+use tb_settings::context_menu::chord_label;
+use tb_term::View;
+
+use super::{Effect, Session, Terminal};
+use crate::chrome::{self, MenuRow};
+use crate::keys::{Command, Zoom};
+
+/// `/name` is a folder of the system, so the user is typing a path.
+const SYSTEM_FOLDERS: [&str; 17] = [
+    "usr", "etc", "home", "bin", "var", "tmp", "opt", "dev", "proc", "sys", "lib", "root", "mnt",
+    "srv", "boot", "run", "sbin",
+];
+/// The widest and the narrowest the box gets, the window allowing.
+const WIDTH: std::ops::RangeInclusive<u16> = 40..=56;
+/// The box's rows besides the commands: two borders and the line of keys.
+const AROUND: u16 = 3;
+
+/// The menu's copy of the prompt line. It lives while the line starts with the `/` that was typed
+/// at an empty prompt.
+pub(super) struct Slash {
+    view: ViewId,
+    typed: String,
+    selected: usize,
+    /// The list of themes is open.
+    themes: bool,
+    /// What was selected when `/` was typed: typing drops the selection.
+    copy: Option<String>,
+    split_right: bool,
+    split_down: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Pick {
+    Run(Command),
+    Themes,
+    Theme(ThemeId),
+}
+
+struct Entry {
+    /// Without the `/`.
+    name: String,
+    about: String,
+    keys: Option<Action>,
+    pick: Pick,
+}
+
+fn entry(name: &str, about: &str, keys: Option<Action>, pick: Pick) -> Entry {
+    Entry {
+        name: name.into(),
+        about: about.into(),
+        keys,
+        pick,
+    }
+}
+
+/// True once `query`, what follows the `/`, can only be a path or an argument of one.
+fn is_path(query: &str) -> bool {
+    let first = query.split_whitespace().next().unwrap_or_default();
+    query.starts_with(char::is_whitespace) || first.contains('/') || SYSTEM_FOLDERS.contains(&first)
+}
+
+impl Slash {
+    /// What the menu shows now; nothing when it is not for this line.
+    fn entries(&self, current: &ThemeId) -> Vec<Entry> {
+        let themes = builtin::themes().iter().map(|theme| {
+            let about = if theme.id == *current {
+                format!("{}, in use", theme.name)
+            } else {
+                theme.name.clone()
+            };
+            let name = format!("theme {}", theme.id.as_str());
+            entry(&name, &about, None, Pick::Theme(theme.id.clone()))
+        });
+        if self.themes {
+            return themes.collect();
+        }
+        let query = self.typed.strip_prefix('/').unwrap_or_default();
+        if is_path(query) {
+            return Vec::new();
+        }
+        let query = query.to_ascii_lowercase();
+
+        let run = |name, about, action, command| entry(name, about, action, Pick::Run(command));
+        let mut all = vec![
+            run("new", "New tab", Some(Action::NewTab), Command::NewTab),
+            run(
+                "window",
+                "New window",
+                Some(Action::NewWindow),
+                Command::NewWindow,
+            ),
+        ];
+        if self.split_right {
+            all.push(run(
+                "split right",
+                "View on the right",
+                Some(Action::SplitRight),
+                Command::Split(SplitDirection::Right),
+            ));
+        }
+        if self.split_down {
+            all.push(run(
+                "split down",
+                "View below",
+                Some(Action::SplitDown),
+                Command::Split(SplitDirection::Down),
+            ));
+        }
+        all.push(run(
+            "close",
+            "Close view or tab",
+            Some(Action::CloseView),
+            Command::CloseView,
+        ));
+        if self.copy.is_some() {
+            all.push(run(
+                "copy",
+                "Copy the selection",
+                Some(Action::Copy),
+                Command::Copy,
+            ));
+        }
+        all.push(run(
+            "paste",
+            "Paste the clipboard",
+            Some(Action::Paste),
+            Command::Paste,
+        ));
+        // One line for the themes until a theme is asked for.
+        if "theme".starts_with(&query) {
+            all.push(entry("theme", "Colour theme", None, Pick::Themes));
+        } else {
+            all.extend(themes);
+        }
+        for (name, about, zoom) in [
+            ("zoom in", "Larger text", Zoom::In),
+            ("zoom out", "Smaller text", Zoom::Out),
+            ("zoom reset", "Default text size", Zoom::Reset),
+        ] {
+            all.push(run(name, about, None, Command::Zoom(zoom)));
+        }
+        // `/settings` and `/plugins` go here once those screens exist.
+
+        all.retain(|e| e.name.contains(&query));
+        // Names that start with what was typed come first.
+        all.sort_by_key(|e| !e.name.starts_with(&query));
+        all
+    }
+}
+
+/// Where the box stands and which commands it has room for.
+struct Placed {
+    origin: CellPos,
+    size: GridSize,
+    first: usize,
+}
+
+impl Terminal {
+    /// Starts following the line when `/` is typed at an empty prompt, before the shell gets it.
+    pub(super) fn watch_for_slash(&mut self, event: &KeyEvent) {
+        let Some(text) = event.text.as_deref().filter(|t| t.starts_with('/')) else {
+            return;
+        };
+        // AltGr counts as Ctrl with Alt on Windows; either one alone makes a control character.
+        let ctrl = event.mods.contains(Modifiers::CTRL);
+        let alt = event.mods.contains(Modifiers::ALT);
+        if ctrl != alt || event.mods.contains(Modifiers::SUPER) {
+            return;
+        }
+        let view = self.view();
+        if !view.is_some_and(View::at_empty_prompt) {
+            return;
+        }
+        let copy = view.and_then(View::selection_text);
+        let target = self.tabs.panes.focused();
+        self.slash = Some(Slash {
+            view: target,
+            typed: text.into(),
+            selected: 0,
+            themes: false,
+            copy,
+            split_right: self.can_split(SplitDirection::Right),
+            split_down: self.can_split(SplitDirection::Down),
+        });
+    }
+
+    /// Opens the menu from somewhere else than the keyboard, by typing its `/`.
+    pub(super) fn open_commands(&mut self) -> Vec<Effect> {
+        if self.slash.is_some() || !self.view().is_some_and(View::at_empty_prompt) {
+            return Vec::new();
+        }
+        self.key(&KeyEvent {
+            key: Key::Char('/'),
+            mods: Modifiers::empty(),
+            text: Some("/".into()),
+            repeat: false,
+        })
+    }
+
+    /// A key while the line is followed. `None` when the shell must get it too.
+    pub(super) fn slash_key(&mut self, event: &KeyEvent) -> Option<Vec<Effect>> {
+        let slash = self.slash.as_mut()?;
+        let entries = slash.entries(&self.theme);
+        let shown = !entries.is_empty();
+        let plain = event.mods.is_empty() || event.mods == Modifiers::SHIFT;
+        self.dirty = true;
+        match event.key {
+            Key::Escape | Key::Left if plain && slash.themes => slash.themes = false,
+            Key::Escape if plain && shown => self.slash = None,
+            Key::Up | Key::Down if plain && shown => {
+                let len = entries.len();
+                let by = if event.key == Key::Up { len - 1 } else { 1 };
+                slash.selected = (slash.selected.min(len - 1) + by) % len;
+            }
+            Key::Enter if plain && shown => {
+                let selected = slash.selected.min(entries.len() - 1);
+                return Some(if event.repeat {
+                    Vec::new()
+                } else {
+                    self.pick(selected)
+                });
+            }
+            Key::Backspace if plain => {
+                slash.themes = false;
+                slash.selected = 0;
+                slash.typed.pop();
+                if slash.typed.is_empty() {
+                    self.slash = None;
+                }
+                return None;
+            }
+            _ => {
+                let typing = !event.mods.intersects(Modifiers::CTRL | Modifiers::SUPER)
+                    && !matches!(event.key, Key::Enter | Key::Tab | Key::Escape);
+                match event.text.as_deref() {
+                    Some(text) if typing && !text.chars().any(char::is_control) => {
+                        slash.typed.push_str(text);
+                        slash.themes = false;
+                        slash.selected = 0;
+                    }
+                    // Anything else may change the line in ways the copy cannot follow.
+                    _ => self.slash = None,
+                }
+                return None;
+            }
+        }
+        Some(Vec::new())
+    }
+
+    /// Runs the command in line `index` of the menu.
+    fn pick(&mut self, index: usize) -> Vec<Effect> {
+        let Some(slash) = &mut self.slash else {
+            return Vec::new();
+        };
+        let Some(entry) = slash.entries(&self.theme).into_iter().nth(index) else {
+            return Vec::new();
+        };
+        if entry.pick == Pick::Themes {
+            let current = builtin::themes().iter().position(|t| t.id == self.theme);
+            slash.themes = true;
+            slash.selected = current.unwrap_or(0);
+            return Vec::new();
+        }
+        let Some(slash) = self.slash.take() else {
+            return Vec::new();
+        };
+        let session = self.tabs.sessions.get_mut(&slash.view);
+        if let Some(view) = session.and_then(Session::view_mut) {
+            let erase = KeyEvent {
+                key: Key::Backspace,
+                mods: Modifiers::empty(),
+                text: None,
+                repeat: false,
+            };
+            for _ in slash.typed.chars() {
+                // Fails only for a shell that just exited.
+                let _ = view.send_key(&erase);
+            }
+        }
+        match entry.pick {
+            Pick::Run(Command::Copy) => slash.copy.map(Effect::Copy).into_iter().collect(),
+            Pick::Run(command) => self.command(command),
+            Pick::Theme(id) => vec![Effect::Theme(id)],
+            Pick::Themes => Vec::new(),
+        }
+    }
+
+    fn placed(&self) -> Option<Placed> {
+        let slash = self.slash.as_ref()?;
+        let count = slash.entries(&self.theme).len();
+        let layout = self.tabs.panes.layout();
+        let pane = layout.panes.iter().find(|p| p.view == slash.view)?;
+        let view = self.tabs.sessions.get(&slash.view)?.view()?;
+        let room = self.size.rows.saturating_sub(self.top() + 1);
+        let shown = u16::try_from(count)
+            .unwrap_or(u16::MAX)
+            .min(room.saturating_sub(AROUND));
+        if shown == 0 {
+            return None;
+        }
+        let cols = pane
+            .inner
+            .size
+            .cols
+            .clamp(*WIDTH.start(), *WIDTH.end())
+            .min(self.size.cols);
+        let rows = shown + AROUND;
+        // Above the prompt line, else below it, else as low as it fits.
+        let line = pane.inner.origin.row + self.top() + view.snapshot().cursor.pos.row;
+        let bottom = self.size.rows.saturating_sub(1);
+        let row = match line.checked_sub(rows) {
+            Some(above) if above >= self.top() => above,
+            _ if line + 1 + rows <= bottom => line + 1,
+            _ => bottom.saturating_sub(rows),
+        };
+        let col = pane.inner.origin.col.min(self.size.cols - cols);
+        let selected = slash.selected.min(count - 1);
+        Some(Placed {
+            origin: CellPos::new(col, row),
+            size: GridSize::new(cols, rows),
+            first: (selected + 1).saturating_sub(usize::from(shown)),
+        })
+    }
+
+    /// The box and where it goes.
+    pub(super) fn command_menu(&self) -> Option<(CellPos, GridSnapshot)> {
+        let placed = self.placed()?;
+        let slash = self.slash.as_ref()?;
+        let entries = slash.entries(&self.theme);
+        let shown = usize::from(placed.size.rows - AROUND);
+        let rows: Vec<MenuRow> = entries
+            .iter()
+            .skip(placed.first)
+            .take(shown)
+            .map(|e| MenuRow {
+                name: format!("/{}", e.name),
+                about: e.about.clone(),
+                keys: e.keys.map_or_else(String::new, |a| {
+                    chord_label(&self.shortcuts, a).to_lowercase()
+                }),
+            })
+            .collect();
+        let selected = slash.selected.min(entries.len() - 1) - placed.first;
+        Some((
+            placed.origin,
+            chrome::command_menu(placed.size.cols, &rows, selected),
+        ))
+    }
+
+    /// A mouse event while the menu is on screen. `None` when it is for what is under the menu.
+    pub(super) fn command_menu_mouse(&mut self, event: &MouseEvent) -> Option<Vec<Effect>> {
+        let placed = self.placed()?;
+        let col = event.pos.col.checked_sub(placed.origin.col);
+        let row = event.pos.row.checked_sub(placed.origin.row);
+        let inside =
+            col.is_some_and(|c| c < placed.size.cols) && row.is_some_and(|r| r < placed.size.rows);
+        let pressed = match event.kind {
+            MouseKind::Press(button) => Some(button),
+            _ => None,
+        };
+        if !inside {
+            return match pressed {
+                Some(button) => {
+                    self.slash = None;
+                    self.dirty = true;
+                    // A right click goes on to open the other menu.
+                    (button != MouseButton::Right).then(|| {
+                        self.swallow = true;
+                        Vec::new()
+                    })
+                }
+                None => None,
+            };
+        }
+        let line = row
+            .and_then(|r| r.checked_sub(1))
+            .filter(|&r| r < placed.size.rows - AROUND)
+            .map(|r| placed.first + usize::from(r));
+        if let Some(index) = line
+            && let Some(slash) = &mut self.slash
+        {
+            self.dirty |= slash.selected != index;
+            slash.selected = index;
+            if pressed == Some(MouseButton::Left) {
+                self.swallow = true;
+                return Some(self.pick(index));
+            }
+        }
+        if pressed.is_some() {
+            self.swallow = true;
+        }
+        Some(Vec::new())
+    }
+}

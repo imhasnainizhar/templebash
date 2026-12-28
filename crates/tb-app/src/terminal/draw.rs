@@ -105,7 +105,7 @@ impl Terminal {
         let Some(session) = self.tabs.active() else {
             return Vec::new();
         };
-        let mut panes = self.view_panes(focused && self.ask.is_none());
+        let mut panes = self.view_panes(focused && self.ask.is_none() && !self.menu.is_open());
         if self.top() == 1 {
             let active = self.tabs.active_index();
             let bar = chrome::tab_bar(self.size.cols, &self.slots(), active, self.hover);
@@ -120,6 +120,9 @@ impl Terminal {
         let status = chrome::status_bar(self.size.cols, &folder, notice);
         let last = self.size.rows.saturating_sub(1);
         panes.push(Pane::chrome(CellPos::new(0, last), status));
+        if let Some((origin, grid)) = self.command_menu() {
+            panes.push(Pane::chrome(origin, grid));
+        }
         if let Some((origin, question)) = self.question() {
             panes.push(Pane::chrome(origin, question.grid));
         }

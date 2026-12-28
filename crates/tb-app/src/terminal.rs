@@ -3,6 +3,8 @@
 
 mod closing;
 mod draw;
+mod menu;
+mod slash;
 mod splits;
 mod views;
 
@@ -15,10 +17,12 @@ use std::time::{Duration, Instant};
 use tb_core::action::Shortcut;
 use tb_core::geom::{CellPos, GridSize};
 use tb_core::grid::GridSnapshot;
-use tb_core::id::ViewId;
+use tb_core::id::{ThemeId, ViewId};
 use tb_core::input::{Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::PaneStyle;
 use tb_panes::{DividerId, SplitDirection, TabId, Workspace};
+use tb_settings::context_menu::ContextMenu;
+use tb_settings::egui::{Vec2, vec2};
 use tb_term::{ShellCommand, View, ViewEvent};
 
 use crate::chrome::{self, BarHit, Hover};
@@ -52,6 +56,8 @@ pub enum Effect {
     /// Read the clipboard and hand it to [`Terminal::paste`].
     Paste,
     Zoom(Zoom),
+    /// Select this theme.
+    Theme(ThemeId),
     /// Close every window.
     Quit,
 }
@@ -147,6 +153,16 @@ pub struct Terminal {
     drag: Option<(DividerId, SplitDirection, u16)>,
     style: PaneStyle,
     preedit: String,
+    /// The theme in use, for the menus to mark.
+    theme: ThemeId,
+    /// The line the `/` menu follows.
+    slash: Option<slash::Slash>,
+    /// The right-click menu.
+    pub menu: ContextMenu,
+    /// The button that closed or used a menu is still down: its release is nobody's.
+    swallow: bool,
+    /// A cell in the right-click menu's units.
+    cell: Vec2,
     /// Something on screen changed since the last [`Terminal::take_dirty`].
     dirty: bool,
 }
@@ -170,6 +186,11 @@ impl Terminal {
             drag: None,
             style: PaneStyle::default(),
             preedit: String::new(),
+            theme: tb_core::builtin::themes()[1].id.clone(),
+            slash: None,
+            menu: ContextMenu::default(),
+            swallow: false,
+            cell: vec2(8.0, 16.0),
             dirty: true,
         };
         terminal.start(id, None);
@@ -229,6 +250,9 @@ impl Terminal {
                 _ => Vec::new(),
             };
         }
+        if self.menu.is_open() {
+            return self.menu_key(event);
+        }
         if self.notice.take().is_some() {
             self.dirty = true;
         }
@@ -244,11 +268,20 @@ impl Terminal {
                 command,
                 Command::Scroll(_) | Command::Zoom(_) | Command::Resize(_)
             );
+            // The command may change the line or leave the view.
+            self.slash = None;
             return if event.repeat && !repeats {
                 Vec::new()
             } else {
                 self.command(command)
             };
+        }
+        if self.slash.is_some() {
+            if let Some(effects) = self.slash_key(event) {
+                return effects;
+            }
+        } else {
+            self.watch_for_slash(event);
         }
         let Some(session) = self.tabs.active_mut() else {
             return Vec::new();
@@ -298,6 +331,8 @@ impl Terminal {
             Command::Paste => return vec![Effect::Paste],
             Command::Quit => return vec![Effect::Quit],
             Command::Zoom(zoom) => return vec![Effect::Zoom(zoom)],
+            Command::Menu => self.open_menu_at_cursor(),
+            Command::Commands => return self.open_commands(),
             Command::Scroll(to) => {
                 let rows = self.view().map_or(0, |v| v.snapshot().size().rows);
                 let page = i32::from(rows.saturating_sub(1).max(1));
@@ -345,6 +380,7 @@ impl Terminal {
         if self.ask.is_some() || text.is_empty() {
             return;
         }
+        self.slash = None;
         let Some(session) = self.tabs.active_mut() else {
             return;
         };
@@ -381,6 +417,33 @@ impl Terminal {
             return Vec::new();
         }
 
+        // The click that closes the menu goes no further.
+        if self.menu.is_open() {
+            if pressed.is_some() {
+                self.swallow = true;
+                self.close_menu();
+            }
+            return Vec::new();
+        }
+        if self.swallow && pressed.is_none() {
+            match event.kind {
+                MouseKind::Release(_) | MouseKind::Move { held: None } => self.swallow = false,
+                _ => {}
+            }
+            return Vec::new();
+        }
+        self.swallow = false;
+        if let Some(effects) = self.command_menu_mouse(&event) {
+            return effects;
+        }
+        let on_status = event.pos.row + 1 == self.size.rows;
+        if on_status
+            && pressed == Some(MouseButton::Left)
+            && chrome::commands_hint(self.size.cols).contains(&event.pos.col)
+        {
+            return self.open_commands();
+        }
+
         let free = self.grab.is_none() && self.drag.is_none();
         let in_bar = self.top() == 1 && event.pos.row == 0 && free;
         let slots = if in_bar { self.slots() } else { Vec::new() };
@@ -398,6 +461,10 @@ impl Terminal {
                 (Some(MouseButton::Left), BarHit::CloseTab(i))
                 | (Some(MouseButton::Middle), BarHit::Tab(i)) => return self.close_tab(i),
                 (Some(MouseButton::Left), BarHit::NewTab) => self.new_tab(),
+                (Some(MouseButton::Right), _) => self.open_menu(event.pos),
+                (Some(MouseButton::Left), BarHit::Nothing) if event.clicks == 2 => {
+                    self.open_menu(event.pos);
+                }
                 _ => {}
             }
             return Vec::new();
@@ -411,6 +478,11 @@ impl Terminal {
         let shown = self.tabs.views(self.tabs.panes.active_tab()).contains(&id);
         let session = self.tabs.sessions.get_mut(&id);
         let events = session.and_then(Session::view_mut).map(View::poll_events);
+        // A program took the terminal: the line is no longer the prompt's.
+        if self.slash.is_some() && self.view().is_some_and(View::is_busy) {
+            self.slash = None;
+            self.dirty = true;
+        }
         let mut effects = Vec::new();
         for event in events.into_iter().flatten() {
             match event {
@@ -445,6 +517,7 @@ fn area(window: GridSize, top_bar: bool) -> GridSize {
 
 #[cfg(test)]
 mod tests {
+    mod menus;
     mod splits;
 
     use std::sync::mpsc::{self, Receiver};

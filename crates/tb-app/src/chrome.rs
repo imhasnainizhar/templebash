@@ -1,5 +1,5 @@
-//! What templebash draws itself, all as text on the grid (BH-term-01): the two bars, questions and
-//! messages.
+//! What templebash draws itself, all as text on the grid (BH-term-01): the two bars, the `/` menu,
+//! questions and messages.
 
 use tb_core::color::ColorRole;
 use tb_core::geom::{CellPos, CellRect, GridSize};
@@ -8,8 +8,6 @@ use tb_core::settings::PaneStyle;
 use tb_core::template::LineStyle;
 
 const COMMANDS: &str = "/ commands";
-/// Off until the `/` menu exists (slice 10): the bar offers nothing that does nothing.
-const COMMAND_MENU: bool = false;
 /// The longest a tab name gets before it is cut.
 const LABEL: usize = 20;
 /// The shortest it gets before the row scrolls instead.
@@ -228,8 +226,14 @@ pub fn tab_bar(cols: u16, slots: &[Slot], active: usize, hover: Hover) -> GridSn
     grid
 }
 
-/// The bottom bar: the folder, and `/ commands` once there is a menu (BH-term-02). A notice takes
-/// the line instead.
+/// The columns of `/ commands` on a bottom bar `cols` wide.
+pub fn commands_hint(cols: u16) -> std::ops::Range<u16> {
+    let width = text_width(COMMANDS);
+    let start = cols.saturating_sub(width + 1);
+    start..start + width
+}
+
+/// The bottom bar: the folder and `/ commands` (BH-term-02). A notice takes the line instead.
 /// `folder` is empty when the shell does not report one.
 pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot {
     let mut grid = GridSnapshot::blank(GridSize::new(cols, 1));
@@ -238,8 +242,7 @@ pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot
         put(&mut grid, 1, 0, &line, ACCENT, Attrs::empty());
         return grid;
     }
-    let hint = if COMMAND_MENU { COMMANDS } else { "" };
-    let commands = cols.saturating_sub(text_width(hint) + 1);
+    let commands = commands_hint(cols).start;
     let room = usize::from(commands.saturating_sub(3));
     // The end of a long path says more than its start.
     let folder = if usize::from(text_width(folder)) > room {
@@ -250,7 +253,86 @@ pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot
         folder.to_owned()
     };
     put(&mut grid, 1, 0, &folder, DIM, Attrs::empty());
-    put(&mut grid, commands, 0, hint, DIM, Attrs::empty());
+    put(&mut grid, commands, 0, COMMANDS, DIM, Attrs::empty());
+    grid
+}
+
+/// One command of the `/` menu.
+pub struct MenuRow {
+    pub name: String,
+    pub about: String,
+    pub keys: String,
+}
+
+/// The `/` menu as a box of text: the commands, the selected one inverted, and the keys it takes.
+pub fn command_menu(cols: u16, rows: &[MenuRow], selected: usize) -> GridSnapshot {
+    let shown = u16::try_from(rows.len()).unwrap_or(u16::MAX);
+    let size = GridSize::new(cols, shown.saturating_add(3));
+    let mut grid = GridSnapshot::blank(size);
+    for row in 0..size.rows {
+        for col in 0..cols {
+            if let Some(cell) = grid.cell_mut(CellPos::new(col, row)) {
+                (cell.fg, cell.bg) = (ACCENT, CellColor::Surface);
+                let (top, bottom) = (row == 0, row + 1 == size.rows);
+                let (left, right) = (col == 0, col + 1 == cols);
+                cell.ch = match (top, bottom, left, right) {
+                    (true, _, true, _) => '┌',
+                    (true, _, _, true) => '┐',
+                    (_, true, true, _) => '└',
+                    (_, true, _, true) => '┘',
+                    (true, ..) | (_, true, ..) => '─',
+                    (_, _, true, _) | (_, _, _, true) => '│',
+                    _ => ' ',
+                };
+            }
+        }
+    }
+    put(&mut grid, 2, 0, " commands ", ACCENT, Attrs::BOLD);
+    let names = 16.min(cols / 2);
+    for (index, (row, command)) in (1..).zip(rows).enumerate() {
+        let picked = index == selected;
+        let ink = |plain| if picked { TEXT } else { plain };
+        let keys = if cols >= 36 { &*command.keys } else { "" };
+        let end = cols.saturating_sub(2);
+        let keys_at = end.saturating_sub(text_width(keys));
+        let name_room = usize::from(names.saturating_sub(1));
+        let name = cut(&command.name, name_room);
+        put(&mut grid, 2, row, &name, ink(ACCENT), Attrs::BOLD);
+        let gap = if keys.is_empty() { 0 } else { 1 };
+        let about_room = keys_at.saturating_sub(2 + names + gap);
+        let about = cut(&command.about, usize::from(about_room));
+        put(&mut grid, 2 + names, row, &about, ink(DIM), Attrs::empty());
+        put(&mut grid, keys_at, row, keys, ink(DIM), Attrs::empty());
+        if picked {
+            for col in 1..cols.saturating_sub(1) {
+                if let Some(cell) = grid.cell_mut(CellPos::new(col, row)) {
+                    cell.attrs |= Attrs::INVERSE;
+                    if cell.ch == ' ' {
+                        cell.fg = TEXT;
+                    }
+                }
+            }
+        }
+    }
+    let mut col = 2;
+    for (key, does) in [("enter", " run  "), ("esc", " close")] {
+        col = put(
+            &mut grid,
+            col,
+            shown.saturating_add(1),
+            key,
+            ACCENT,
+            Attrs::BOLD,
+        );
+        col = put(
+            &mut grid,
+            col,
+            shown.saturating_add(1),
+            does,
+            DIM,
+            Attrs::empty(),
+        );
+    }
     grid
 }
 

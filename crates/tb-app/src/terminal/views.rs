@@ -38,6 +38,8 @@ impl Terminal {
     pub(super) fn switched(&mut self) {
         self.grab = None;
         self.drag = None;
+        self.slash = None;
+        self.menu.close();
         self.preedit.clear();
         self.dirty = true;
     }

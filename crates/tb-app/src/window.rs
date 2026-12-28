@@ -1,4 +1,4 @@
-//! One window: its renderer and the winit events that become terminal input.
+//! One window: its renderer and the winit events that become terminal or menu input.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -8,13 +8,15 @@ use tb_core::geom::{CellPos, PixelSize};
 use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::{Settings, WindowSettings};
 use tb_panes::SplitDirection;
-use tb_render::{Frame, Layer, RenderStyle, Renderer};
+use tb_render::{Frame, Layer, Overlay, RenderStyle, Renderer};
+use tb_settings::egui;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
-use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, MouseScrollDelta, Touch, TouchPhase, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorIcon, WindowAttributes, WindowId};
 
 use crate::keys;
+use crate::menu_window::MenuWindow;
 use crate::report;
 use crate::terminal::{Effect, Spawner, Terminal};
 
@@ -22,6 +24,10 @@ use crate::terminal::{Effect, Spawner, Terminal};
 const MULTI_CLICK: Duration = Duration::from_millis(400);
 /// Lines per notch of a mouse wheel.
 const WHEEL_LINES: f32 = 3.0;
+/// A finger held this long opens the menu (BH-term-11).
+const LONG_PRESS: Duration = Duration::from_millis(500);
+/// How far a held finger may wander, in logical pixels.
+const PRESS_SLOP: f64 = 10.0;
 
 #[derive(Default)]
 struct Pointer {
@@ -31,6 +37,8 @@ struct Pointer {
     last_press: Option<(Instant, CellPos, MouseButton, u8)>,
     /// Wheel movement not yet worth a line.
     wheel: f32,
+    /// The finger that may be a long press: its number, when it counts, where it went down.
+    finger: Option<(u64, Instant, PhysicalPosition<f64>)>,
 }
 
 pub struct Window {
@@ -40,6 +48,7 @@ pub struct Window {
     pub terminal: Terminal,
     modifiers: Modifiers,
     pointer: Pointer,
+    menu: MenuWindow,
     focused: bool,
     title: String,
     /// When the renderer wants the next frame. `None` while nothing moves.
@@ -106,17 +115,110 @@ impl Window {
         .map_err(|e| e.to_string())?;
         let mut terminal = Terminal::new(spawner, renderer.grid_size(), settings.shortcuts.clone());
         terminal.set_pane_style(settings.panes);
+        terminal.set_theme(settings.theme.clone());
         window.request_redraw();
-        Ok(Self {
+        let mut opened = Self {
             renderer,
             window,
             terminal,
             modifiers: Modifiers::empty(),
             pointer: Pointer::default(),
+            menu: MenuWindow::default(),
             focused: true,
             title: String::new(),
             redraw_at: None,
-        })
+        };
+        opened.fit();
+        Ok(opened)
+    }
+
+    /// Tells the terminal the size of a cell, which the menu's place is counted in.
+    fn fit(&mut self) {
+        let cell = self.renderer.cell_metrics();
+        let scale = self.window.scale_factor() as f32;
+        self.terminal.set_cell_size(egui::vec2(
+            cell.width as f32 / scale,
+            cell.height as f32 / scale,
+        ));
+    }
+
+    /// A pixel of the window in the menu's units.
+    fn point(&self, at: PhysicalPosition<f64>) -> egui::Pos2 {
+        let at = at.to_logical::<f32>(self.window.scale_factor());
+        egui::pos2(at.x, at.y)
+    }
+
+    fn cell_at(&self, at: PhysicalPosition<f64>) -> CellPos {
+        let cell = self.renderer.cell_metrics();
+        let of = |pixel: f64, size: u32| (pixel.max(0.0) / f64::from(size)) as u16;
+        CellPos::new(of(at.x, cell.width), of(at.y, cell.height))
+    }
+
+    /// Gives the menu a button of the pointer or a finger.
+    fn menu_button(&mut self, at: egui::Pos2, button: MouseButton, pressed: bool) {
+        let button = match button {
+            MouseButton::Left => egui::PointerButton::Primary,
+            MouseButton::Middle => egui::PointerButton::Middle,
+            MouseButton::Right => egui::PointerButton::Secondary,
+        };
+        self.menu.push(egui::Event::PointerMoved(at));
+        self.menu.push(egui::Event::PointerButton {
+            pos: at,
+            button,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        self.request_redraw();
+    }
+
+    /// Winit sends fingers apart from the mouse: they work the menu and hold it open.
+    fn touch(&mut self, touch: Touch) -> Vec<Effect> {
+        let at = self.point(touch.location);
+        if self.terminal.menu.is_open() {
+            self.pointer.finger = None;
+            match touch.phase {
+                TouchPhase::Started if self.terminal.menu.contains(at) => {
+                    self.menu_button(at, MouseButton::Left, true);
+                }
+                TouchPhase::Started => self.terminal.close_menu(),
+                TouchPhase::Moved => {
+                    self.menu.push(egui::Event::PointerMoved(at));
+                    self.request_redraw();
+                }
+                TouchPhase::Ended => self.menu_button(at, MouseButton::Left, false),
+                TouchPhase::Cancelled => self.menu.push(egui::Event::PointerGone),
+            }
+            return Vec::new();
+        }
+        match (touch.phase, self.pointer.finger) {
+            (TouchPhase::Started, _) => {
+                let due = Instant::now() + LONG_PRESS;
+                self.pointer.finger = Some((touch.id, due, touch.location));
+            }
+            (TouchPhase::Moved, Some((id, _, start))) if id == touch.id => {
+                let slop = PRESS_SLOP * self.window.scale_factor();
+                if (touch.location.x - start.x).hypot(touch.location.y - start.y) > slop {
+                    self.pointer.finger = None;
+                }
+            }
+            (TouchPhase::Ended | TouchPhase::Cancelled, _) => self.pointer.finger = None,
+            _ => {}
+        }
+        Vec::new()
+    }
+
+    /// When a held finger becomes a long press.
+    pub fn press_at(&self) -> Option<Instant> {
+        self.pointer.finger.map(|(_, due, _)| due)
+    }
+
+    pub fn tick(&mut self, now: Instant) {
+        if let Some((_, due, at)) = self.pointer.finger
+            && due <= now
+        {
+            self.pointer.finger = None;
+            self.terminal.open_menu(self.cell_at(at));
+        }
     }
 
     pub fn id(&self) -> WindowId {
@@ -131,11 +233,14 @@ impl Window {
         self.window.set_blur(blurred(&style.window));
         self.renderer.set_style(style);
         self.terminal.resize(self.renderer.grid_size());
+        self.fit();
         self.request_redraw();
     }
 
     fn resize(&mut self, size: PhysicalSize<u32>, scale: f64) {
         self.renderer.resize(pixels(size), scale);
+        self.terminal.close_menu();
+        self.fit();
         // A minimised window has no size; the shells keep theirs.
         if size.width > 0 && size.height > 0 {
             self.terminal.resize(self.renderer.grid_size());
@@ -194,7 +299,7 @@ impl Window {
     pub fn event(&mut self, event: WindowEvent) -> Vec<Effect> {
         match event {
             WindowEvent::CloseRequested => return self.terminal.request_close(),
-            WindowEvent::RedrawRequested => self.draw(),
+            WindowEvent::RedrawRequested => return self.draw(),
             WindowEvent::Resized(size) => self.resize(size, self.window.scale_factor()),
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.resize(self.window.inner_size(), scale_factor);
@@ -202,6 +307,9 @@ impl Window {
             WindowEvent::Occluded(false) => self.request_redraw(),
             WindowEvent::Focused(focused) => {
                 self.focused = focused;
+                if !focused {
+                    self.terminal.close_menu();
+                }
                 self.request_redraw();
             }
             WindowEvent::ModifiersChanged(modifiers) => {
@@ -220,15 +328,19 @@ impl Window {
             WindowEvent::Ime(Ime::Commit(text)) => return self.terminal.commit(&text),
             WindowEvent::Ime(Ime::Disabled) => self.terminal.set_preedit(String::new()),
             WindowEvent::CursorMoved { position, .. } => {
-                let cell = self.renderer.cell_metrics();
-                let at = |pixel: f64, size: u32| (pixel.max(0.0) / f64::from(size)) as u16;
                 self.pointer.position = position;
-                self.pointer.cell =
-                    CellPos::new(at(position.x, cell.width), at(position.y, cell.height));
+                self.pointer.cell = self.cell_at(position);
+                let over_menu = self.terminal.menu.is_open();
+                if over_menu {
+                    self.menu
+                        .push(egui::Event::PointerMoved(self.point(position)));
+                    self.request_redraw();
+                }
                 let held = self.pointer.held;
                 let effects = self.mouse(MouseKind::Move { held }, 1);
                 self.window
                     .set_cursor(match self.terminal.divider_at(self.pointer.cell) {
+                        _ if over_menu => CursorIcon::Default,
                         Some(SplitDirection::Right) => CursorIcon::ColResize,
                         Some(SplitDirection::Down) => CursorIcon::RowResize,
                         None => CursorIcon::Text,
@@ -242,6 +354,17 @@ impl Window {
                     winit::event::MouseButton::Right => MouseButton::Right,
                     _ => return Vec::new(),
                 };
+                if self.terminal.menu.is_open() {
+                    let at = self.point(self.pointer.position);
+                    let pressed = state == ElementState::Pressed;
+                    // The menu gets its own clicks, and every release.
+                    if self.terminal.menu.contains(at) || !pressed {
+                        self.menu_button(at, button, pressed);
+                        if pressed {
+                            return Vec::new();
+                        }
+                    }
+                }
                 return match state {
                     ElementState::Pressed => self.press(button),
                     ElementState::Released => {
@@ -250,13 +373,46 @@ impl Window {
                     }
                 };
             }
+            WindowEvent::MouseWheel { delta, .. } if self.terminal.menu.is_open() => {
+                let (unit, delta) = match delta {
+                    MouseScrollDelta::LineDelta(x, y) => {
+                        (egui::MouseWheelUnit::Line, egui::vec2(x, y))
+                    }
+                    MouseScrollDelta::PixelDelta(moved) => {
+                        let moved = moved.to_logical::<f32>(self.window.scale_factor());
+                        (egui::MouseWheelUnit::Point, egui::vec2(moved.x, moved.y))
+                    }
+                };
+                self.menu.push(egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    phase: egui::TouchPhase::Move,
+                    modifiers: egui::Modifiers::NONE,
+                    source: egui::MouseWheelSource::Unknown,
+                });
+                self.request_redraw();
+            }
             WindowEvent::MouseWheel { delta, .. } => return self.wheel(delta),
+            WindowEvent::CursorLeft { .. } => self.menu.push(egui::Event::PointerGone),
+            WindowEvent::Touch(touch) => return self.touch(touch),
             _ => {}
         }
         Vec::new()
     }
 
-    fn draw(&mut self) {
+    fn draw(&mut self) -> Vec<Effect> {
+        let size = self.window.inner_size();
+        let mut menu_again = None;
+        let chosen = self.menu.frame(
+            &mut self.terminal.menu,
+            [size.width, size.height],
+            self.window.scale_factor() as f32,
+            &mut menu_again,
+        );
+        let effects = chosen.map_or_else(Vec::new, |action| self.terminal.menu_chose(action));
+        if chosen.is_some() {
+            self.window.set_cursor(CursorIcon::Text);
+        }
         let panes = self.terminal.panes(self.focused);
         let layers: Vec<Layer<'_>> = panes
             .iter()
@@ -271,10 +427,15 @@ impl Window {
             size: self.renderer.grid_size(),
             layers: &layers,
         };
-        self.redraw_at = match self.renderer.render(&frame, None) {
+        let open = self.terminal.menu.is_open();
+        let mut paint = |over: Overlay<'_>| self.menu.paint(over);
+        let overlay: Option<&mut dyn FnMut(Overlay<'_>)> =
+            if open { Some(&mut paint) } else { None };
+        self.redraw_at = match self.renderer.render(&frame, overlay) {
             Ok(status) => {
                 report::started();
-                status.redraw_after.map(|after| Instant::now() + after)
+                let blink = status.redraw_after.map(|after| Instant::now() + after);
+                [blink, menu_again].into_iter().flatten().min()
             }
             Err(error) => {
                 report::draw_failed(&format!("cannot draw: {error}"));
@@ -302,5 +463,6 @@ impl Window {
             });
             self.title = title;
         }
+        effects
     }
 }

@@ -15,6 +15,9 @@ impl Terminal {
             return Vec::new();
         };
         let in_front = self.tabs.panes.focused() == id;
+        if in_front {
+            self.close_menu();
+        }
         // Waits for the shell to die, so not on this thread.
         if let Ok(view) = session.shell {
             thread::spawn(move || drop(view));
@@ -77,6 +80,8 @@ impl Terminal {
 
     /// The user asked to close the window.
     pub fn request_close(&mut self) -> Vec<Effect> {
+        // The question must be seen.
+        self.close_menu();
         if self.tabs.sessions.values().any(Session::busy) {
             self.ask = Some(Ask::CloseWindow);
             self.dirty = true;

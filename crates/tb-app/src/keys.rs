@@ -35,6 +35,10 @@ pub enum Command {
     Quit,
     Zoom(Zoom),
     Scroll(Scroll),
+    /// Open the right-click menu.
+    Menu,
+    /// Open the `/` menu.
+    Commands,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,7 +145,7 @@ pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
 
 /// The window's own meaning of a key press, or `None` when it belongs to the program.
 ///
-/// Actions of later slices (menus, Settings) are not taken, so their keys reach the program.
+/// Actions of later slices (Settings, plugins) are not taken, so their keys reach the program.
 pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Option<Command> {
     let chord = KeyChord {
         key: event.key,
@@ -191,18 +195,25 @@ pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Op
     shortcuts
         .iter()
         .filter(|s| s.chord == chord)
-        .find_map(|s| match s.action {
-            Action::NewTab => Some(Command::NewTab),
-            Action::NewWindow => Some(Command::NewWindow),
-            Action::CloseView => Some(Command::CloseView),
-            Action::SplitRight => Some(Command::Split(SplitDirection::Right)),
-            Action::SplitDown => Some(Command::Split(SplitDirection::Down)),
-            Action::Focus(direction) => Some(Command::Focus(direction)),
-            Action::Swap(direction) => Some(Command::Swap(direction)),
-            Action::ResizeView(direction) => Some(Command::Resize(direction)),
-            Action::SelectTab(n) => Some(Command::SelectTab(usize::from(n.saturating_sub(1)))),
-            Action::Copy => Some(Command::Copy),
-            Action::Paste => Some(Command::Paste),
-            _ => None,
-        })
+        .find_map(|s| of_action(s.action))
+}
+
+/// What the window does for `action`, when it can yet.
+pub fn of_action(action: Action) -> Option<Command> {
+    match action {
+        Action::NewTab => Some(Command::NewTab),
+        Action::NewWindow => Some(Command::NewWindow),
+        Action::CloseView => Some(Command::CloseView),
+        Action::SplitRight => Some(Command::Split(SplitDirection::Right)),
+        Action::SplitDown => Some(Command::Split(SplitDirection::Down)),
+        Action::Focus(direction) => Some(Command::Focus(direction)),
+        Action::Swap(direction) => Some(Command::Swap(direction)),
+        Action::ResizeView(direction) => Some(Command::Resize(direction)),
+        Action::SelectTab(n) => Some(Command::SelectTab(usize::from(n.saturating_sub(1)))),
+        Action::Copy => Some(Command::Copy),
+        Action::Paste => Some(Command::Paste),
+        Action::OpenContextMenu => Some(Command::Menu),
+        Action::OpenCommands => Some(Command::Commands),
+        _ => None,
+    }
 }
