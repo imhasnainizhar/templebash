@@ -640,3 +640,170 @@ impl Terminal {
         panes
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::{self, Receiver};
+
+    use tb_core::action::default_shortcuts;
+
+    use super::*;
+
+    /// A window with real shells, polled as the event loop does it.
+    struct Window {
+        terminal: Terminal,
+        woken: Receiver<ViewId>,
+        effects: Vec<Effect>,
+    }
+
+    impl Window {
+        fn open() -> Self {
+            let program = if cfg!(windows) {
+                std::env::var_os("ComSpec").map_or_else(|| "cmd.exe".into(), PathBuf::from)
+            } else {
+                "/bin/sh".into()
+            };
+            let (sender, woken) = mpsc::channel();
+            let spawner = Spawner {
+                command: ShellCommand {
+                    program,
+                    args: Vec::new(),
+                    env: Vec::new(),
+                    cwd: None,
+                },
+                ids: Arc::new(AtomicU64::new(1)),
+                wake: Arc::new(move |id| {
+                    let _ = sender.send(id);
+                }),
+                home: None,
+            };
+            Self {
+                terminal: Terminal::new(spawner, GridSize::new(80, 24), default_shortcuts()),
+                woken,
+                effects: Vec::new(),
+            }
+        }
+
+        fn press(&mut self, key: Key, mods: Modifiers, text: Option<&str>) {
+            let event = KeyEvent {
+                key,
+                mods,
+                text: text.map(Into::into),
+                repeat: false,
+            };
+            let effects = self.terminal.key(&event);
+            self.effects.extend(effects);
+        }
+
+        fn alt(&mut self, c: char) {
+            self.press(Key::Char(c), Modifiers::ALT, None);
+        }
+
+        fn run(&mut self, line: &str) {
+            for c in line.chars() {
+                let text = c.to_string();
+                self.press(Key::Char(c), Modifiers::empty(), Some(&text));
+            }
+            self.press(Key::Enter, Modifiers::empty(), None);
+        }
+
+        fn screen(&self) -> String {
+            Self::text(self.terminal.panes(true).iter())
+        }
+
+        /// The grid of the tab in front, without the bars: a tab's name may hold the same words.
+        fn view_text(&self) -> String {
+            Self::text(self.terminal.panes(true).iter().take(1))
+        }
+
+        fn text<'a>(panes: impl Iterator<Item = &'a Pane>) -> String {
+            let rows = panes.flat_map(|p| {
+                let cols = usize::from(p.grid.size().cols);
+                p.grid.cells().chunks(cols)
+            });
+            rows.map(|row| row.iter().map(|c| c.ch).collect::<String>() + "\n")
+                .collect()
+        }
+
+        fn wait(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
+            let started = Instant::now();
+            while !done(self) {
+                assert!(
+                    started.elapsed() < Duration::from_secs(20),
+                    "no {what}:\n{}",
+                    self.screen()
+                );
+                if let Ok(id) = self.woken.recv_timeout(Duration::from_millis(20)) {
+                    let effects = self.terminal.poll(id);
+                    self.effects.extend(effects);
+                }
+            }
+        }
+
+        fn shows(&mut self, text: &str) {
+            self.wait(text, |w| w.view_text().contains(text));
+        }
+    }
+
+    // Bug: after opening and closing tabs, keys reach a shell other than the one on screen.
+    #[test]
+    fn keys_reach_the_tab_on_screen() {
+        let mut window = Window::open();
+        window.run("echo alpha");
+        window.shows("alpha");
+        window.alt('t');
+        window.run("echo bravo");
+        window.shows("bravo");
+        window.alt('t');
+        window.run("echo charlie");
+        window.shows("charlie");
+
+        window.alt('2');
+        window.alt('x');
+        // The left neighbour is in front now.
+        window.run("echo delta");
+        window.shows("delta");
+        assert!(window.view_text().contains("alpha"), "{}", window.screen());
+
+        window.alt('2');
+        window.shows("charlie");
+        assert!(!window.view_text().contains("delta"), "{}", window.screen());
+    }
+
+    // Bugs: the last shell exits and an empty window stays; or one exit closes every tab.
+    #[test]
+    fn the_window_closes_with_its_last_shell() {
+        let mut window = Window::open();
+        window.alt('t');
+        window.run("exit");
+        window.wait("closed tab", |w| w.terminal.tabs.len() == 1);
+        assert!(window.effects.is_empty(), "{:?}", window.effects);
+
+        window.run("exit");
+        window.wait("closed window", |w| {
+            w.effects.contains(&Effect::CloseWindow)
+        });
+    }
+
+    // Bug: closing a tab or the window kills a running program without a question (BR-term-07).
+    // Windows cannot tell without the shell's prompt marks, which this shell does not print.
+    #[cfg(unix)]
+    #[test]
+    fn closing_a_running_program_asks_first() {
+        let mut window = Window::open();
+        window.run("sleep 60");
+        window.wait("running program", |w| {
+            w.terminal.tabs.active().is_some_and(Session::busy)
+        });
+
+        window.alt('x');
+        assert!(window.screen().contains("still running in this tab"));
+        window.press(Key::Char('n'), Modifiers::empty(), Some("n"));
+        let asked = window.terminal.request_close();
+        assert!(window.screen().contains("close window"));
+        assert!(asked.is_empty() && window.effects.is_empty(), "{asked:?}");
+
+        window.press(Key::Char('y'), Modifiers::empty(), Some("y"));
+        assert_eq!(window.effects, [Effect::CloseWindow]);
+    }
+}
