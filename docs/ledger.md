@@ -31,3 +31,4 @@ the project uses them), constraint (scope, limits).
 | U-22 | "midnight means dark colors not blue mix." | business | active, refines U-13 | docs/ledger.md until rules are written |
 | U-23 | "i want this type of styles for terminal. not real app like gui. it should give terminal feel." (screenshot: btop, a full-screen text interface: near-black, thin dim borders with titles and hotkeys in the border line, dotted graphs, dense aligned text, small green/red/yellow accents) | business | active, refines U-02, U-03, U-16, U-18 | docs/ledger.md until rules are written |
 | U-24 | "yes, go with real bash and gnu tools" (Windows and macOS; Linux uses what is installed; WSL profile stays optional) | constraint | active, sets the bundle in U-07 | docs/ledger.md until architecture is written |
+| U-25 | "i want top and bottom bar minimal" | business | active, refines U-23 | docs/ledger.md until rules are written |
