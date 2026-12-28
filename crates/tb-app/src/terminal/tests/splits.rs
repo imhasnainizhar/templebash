@@ -12,7 +12,7 @@ fn a_click_picks_the_view_and_closing_it_leaves_the_other() {
     let mut window = Window::open();
     window.run("echo alpha");
     window.shows("alpha");
-    window.alt('r');
+    window.act(Action::SplitRight);
     window.run("echo bravo");
     window.shows("bravo");
     for kind in [
@@ -49,8 +49,8 @@ fn closing_a_tab_asks_about_every_view_in_it() {
     window.wait("running program", |w| {
         w.terminal.tabs.active().is_some_and(Session::busy)
     });
-    window.alt('r');
-    window.alt('t');
+    window.act(Action::SplitRight);
+    window.act(Action::NewTab);
     let effects = window.terminal.close_tab(0);
     assert!(effects.is_empty() && window.terminal.tabs.len() == 2);
     assert!(window.screen().contains("still running in this tab"));
