@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds templebash.exe with its icon and zips it. Runs in Git Bash on Windows.
-#   package.sh <label> <licences-dir> <out-dir>
+#   package.sh <label> <licences-dir> <out-dir> [bundle-dir]
 set -euo pipefail
+# The bundle's folder may be relative to the caller's.
+shell=${4:+$(cd "$4" && pwd)}
 cd "$(dirname "$0")/../.."
 label=$1 licenses=$2
 mkdir -p "$3"
@@ -25,4 +27,5 @@ cp target/x86_64-pc-windows-msvc/release/templebash.exe "$stage/"
 cp LICENSE "$stage/LICENSE.txt"
 cp -R "$licenses" "$stage/licenses"
 sed "s/@LABEL@/$label/" packaging/windows/README.txt >"$stage/README.txt"
+[[ -z $shell ]] || cp -R "$shell" "$stage/sh"
 (cd "$work" && 7z a -tzip -bso0 "$(cygpath -w "$out/$name.zip")" "$name")

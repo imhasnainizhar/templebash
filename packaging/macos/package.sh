@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds both architectures, joins them into templebash.app, signs it ad hoc
 # and zips it. Runs on macOS.
-#   package.sh <label> <version> <licences-dir> <out-dir>
+#   package.sh <label> <version> <licences-dir> <out-dir> [bundle-dir]
 set -euo pipefail
+shell=${5:+$(cd "$5" && pwd)}
 cd "$(dirname "$0")/../.."
 label=$1 version=$2 licenses=$3
 mkdir -p "$4"
@@ -27,6 +28,8 @@ plutil -lint "$app/Contents/Info.plist"
 cp packaging/icon/templebash.icns "$app/Contents/Resources/"
 cp LICENSE "$app/Contents/Resources/"
 cp -R "$licenses" "$app/Contents/Resources/licenses"
+# Its programs are signed already; the app's signature then seals them.
+[[ -z $shell ]] || cp -R "$shell" "$app/Contents/Resources/shell"
 codesign --force --sign - "$app"
 
 cp LICENSE "$work/stage/"
