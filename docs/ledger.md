@@ -38,3 +38,4 @@ the project uses them), constraint (scope, limits).
 | U-29 | "Approve the design" (preview v7: terminal look, minimal bars, GUI settings, right-click menu, 42-piece text art library) | business | active; approves the design, not the start of the real build | docs/design-system/preview/ |
 | U-30 | "Go, build it" (the 14 steps in docs/architecture/overview.md, a small pull request for each step; the user merges) | working | active, approves the plan and the real build | docs/architecture/overview.md |
 | U-31 | "use sonnet for coding" | working | active, every coding agent runs on Sonnet, complex work included | docs/ledger.md |
+| U-32 | "yes, watch the pull requests" (watch the open pull requests and handle review comments and failed checks; the user still merges) | working | active | docs/ledger.md |
