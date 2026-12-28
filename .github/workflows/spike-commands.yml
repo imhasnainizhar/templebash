@@ -90,9 +90,36 @@ jobs:
             --path "$RUNNER_TEMP/shims" --path "$ROOT/bin" --allow "$RUNNER_TEMP/shims" --allow "$ROOT/bin" \
             --expected expected --cases "$CASES" --out results
 
+      # Probe only, not a candidate: does brush's experimental bundled coreutils build here?
+      - name: Cache brush with bundled coreutils
+        if: matrix.kind == 'rust'
+        id: cache-bundled
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/brushbundled
+          key: brushbundled-v1-${{ matrix.os }}-${{ runner.arch }}-brush0.5.0
+      - name: Build brush with experimental-bundled-coreutils (probe)
+        if: always() && matrix.kind == 'rust'
+        continue-on-error: true
+        run: |
+          ROOT="$RUNNER_TEMP/brushbundled"; EXE=""
+          [ "$RUNNER_OS" = Windows ] && EXE=.exe
+          if [ "${{ steps.cache-bundled.outputs.cache-hit }}" != true ]; then
+            cargo install --locked --root "$ROOT" brush-shell@0.5.0 --features experimental-bundled-coreutils
+          fi
+          {
+            echo "brush default vs brush + experimental-bundled-coreutils:"
+            ${{ matrix.py }} "$H" size "$RUNNER_TEMP/rustbundle/bin/brush$EXE" "$ROOT/bin/brush$EXE"
+            echo "smoke (PATH has nothing but the brush dir):"
+          } | tee bundled.txt
+          printf 'type ls\nls --version | head -n 1\necho hi | tr a-z A-Z\n' > "$RUNNER_TEMP/smoke.sh"
+          PATH="$ROOT/bin" "$ROOT/bin/brush$EXE" "$RUNNER_TEMP/smoke.sh" 2>&1 | tee -a bundled.txt
+
       # ------------------------------------------------- git for windows bash
       - name: Git for Windows bash
         if: matrix.kind == 'gitbash'
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
         run: |
           GIT="C:/Program Files/Git"
           {
@@ -141,6 +168,7 @@ jobs:
           path: |
             results
             sizes.txt
+            bundled.txt
           if-no-files-found: warn
 
   table:
