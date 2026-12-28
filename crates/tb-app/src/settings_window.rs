@@ -101,6 +101,7 @@ impl SettingsWindow {
             blur,
             reduced_motion,
             reserved: reserved(),
+            transparency_limit: Some(tb_render::transparency_limit),
         });
         Self {
             ui,

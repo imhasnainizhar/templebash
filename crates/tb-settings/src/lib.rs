@@ -14,6 +14,7 @@ use tb_core::change::Change;
 use tb_core::id::ThemeId;
 use tb_core::input::{Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
+use tb_core::theme::ThemeColors;
 
 pub use egui;
 
@@ -68,6 +69,8 @@ pub struct Environment {
     pub reduced_motion: bool,
     /// Keys the program keeps for itself, with what each one does.
     pub reserved: Vec<(KeyChord, &'static str)>,
+    /// The most transparency, in percent, that the renderer draws with "keep text readable" on.
+    pub transparency_limit: Option<fn(&ThemeColors) -> u8>,
 }
 
 /// The Settings window. Owns which section is open and unfinished input.

@@ -28,6 +28,12 @@ pub fn background_alpha(style: &RenderStyle) -> f32 {
     }
 }
 
+/// The most transparency, in percent, that "keep text readable" lets a theme with these colours
+/// have.
+pub fn transparency_limit(colors: &ThemeColors) -> u8 {
+    ((1.0 - readable_floor(colors)) * 100.0).round() as u8
+}
+
 /// The least opacity at which every text colour keeps its contrast.
 fn readable_floor(colors: &ThemeColors) -> f32 {
     // A light theme reads worst over black, a dark one over white.

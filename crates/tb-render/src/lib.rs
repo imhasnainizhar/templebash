@@ -18,6 +18,7 @@ use tb_core::id::ViewId;
 use tb_core::settings::{CursorSettings, WindowSettings};
 use tb_core::theme::Theme;
 
+pub use paint::transparency_limit;
 pub use wgpu;
 
 /// How to draw. Colours come from the theme.
