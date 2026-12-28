@@ -125,6 +125,11 @@ impl Terminal {
         terminal
     }
 
+    /// Takes on shortcuts changed in Settings.
+    pub fn set_shortcuts(&mut self, shortcuts: Vec<Shortcut>) {
+        self.shortcuts = shortcuts;
+    }
+
     /// One quiet line in place of the bottom bar, until the next key.
     pub fn set_notice(&mut self, notice: String) {
         self.notice = Some(notice);

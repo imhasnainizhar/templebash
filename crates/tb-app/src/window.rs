@@ -7,7 +7,7 @@ use tb_core::clock::SystemClock;
 use tb_core::geom::{CellPos, PixelSize};
 use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::{Settings, WindowSettings};
-use tb_render::{Frame, Layer, RenderStyle, Renderer};
+use tb_render::{Frame, Layer, Overlay, RenderStyle, Renderer};
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -15,6 +15,7 @@ use winit::window::{CursorIcon, WindowAttributes, WindowId};
 
 use crate::keys;
 use crate::report;
+use crate::settings_window::SettingsWindow;
 use crate::terminal::{Effect, Spawner, Terminal};
 
 /// Presses closer together than this on one cell count as a double or triple click.
@@ -37,6 +38,7 @@ pub struct Window {
     renderer: Renderer,
     window: Arc<winit::window::Window>,
     pub terminal: Terminal,
+    pub settings: SettingsWindow,
     modifiers: Modifiers,
     pointer: Pointer,
     focused: bool,
@@ -56,6 +58,21 @@ pub fn style(settings: &Settings, reduced_motion: bool) -> RenderStyle {
         cursor: settings.cursor,
         window: settings.window,
         reduced_motion,
+    }
+}
+
+/// Where winit can blur: macOS, and Wayland with KDE.
+fn can_blur(event_loop: &ActiveEventLoop) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        use winit::platform::wayland::ActiveEventLoopExtWayland;
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        event_loop.is_wayland() && desktop.contains("KDE")
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = event_loop;
+        cfg!(target_os = "macos")
     }
 }
 
@@ -105,10 +122,13 @@ impl Window {
         .map_err(|e| e.to_string())?;
         let terminal = Terminal::new(spawner, renderer.grid_size(), settings.shortcuts.clone());
         window.request_redraw();
+        let blur = can_blur(event_loop);
+        let settings = SettingsWindow::new(Arc::new(settings.clone()), blur, reduced_motion);
         Ok(Self {
             renderer,
             window,
             terminal,
+            settings,
             modifiers: Modifiers::empty(),
             pointer: Pointer::default(),
             focused: true,
@@ -190,6 +210,13 @@ impl Window {
     }
 
     pub fn event(&mut self, event: WindowEvent) -> Vec<Effect> {
+        let held = self.pointer.held.is_some();
+        if self
+            .settings
+            .takes(&self.window, &event, self.modifiers, held)
+        {
+            return Vec::new();
+        }
         match event {
             WindowEvent::CloseRequested => return self.terminal.request_close(),
             WindowEvent::RedrawRequested => self.draw(),
@@ -223,6 +250,9 @@ impl Window {
                 self.pointer.position = position;
                 self.pointer.cell =
                     CellPos::new(at(position.x, cell.width), at(position.y, cell.height));
+                if self.settings.is_open() {
+                    return Vec::new();
+                }
                 let held = self.pointer.held;
                 return self.mouse(MouseKind::Move { held }, 1);
             }
@@ -262,7 +292,12 @@ impl Window {
             size: self.renderer.grid_size(),
             layers: &layers,
         };
-        self.redraw_at = match self.renderer.render(&frame, None) {
+        let mut egui_again = None;
+        let settings = self.settings.frame(&self.window, &mut egui_again);
+        let mut paint = |over: Overlay<'_>| self.settings.paint(over);
+        let overlay: Option<&mut dyn FnMut(Overlay<'_>)> =
+            if settings { Some(&mut paint) } else { None };
+        self.redraw_at = match self.renderer.render(&frame, overlay) {
             Ok(status) => {
                 report::started();
                 status.redraw_after.map(|after| Instant::now() + after)
@@ -272,8 +307,11 @@ impl Window {
                 None
             }
         };
-        // Where the input method puts its candidates.
-        if let Some(pane) = panes.first() {
+        self.redraw_at = [self.redraw_at, egui_again].into_iter().flatten().min();
+        // Where the input method puts its candidates. Settings places its own.
+        if let Some(pane) = panes.first()
+            && !self.settings.is_open()
+        {
             let cell = self.renderer.cell_metrics();
             let cursor = pane.grid.cursor.pos;
             self.window.set_ime_cursor_area(
