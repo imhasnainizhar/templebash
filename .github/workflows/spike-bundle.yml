@@ -82,11 +82,19 @@ jobs:
       - name: Trim
         run: |
           $b = "$env:RUNNER_TEMP\tb\bundle"
-          Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 45 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-before-trim.txt
           ./spikes/bundle/trim-windows.ps1 -Root $b | Tee-Object out-windows\trim.txt
-          Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 45 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-after-trim.txt
+          ./spikes/bundle/measure.ps1 -Path $b -Label TRIMMED-KEEP-GCM -Top 40 | Tee-Object out-windows\trimmed-keep-gcm.txt
+          "TRIMMED (keeps Git Credential Manager): $((Get-Content out-windows\trimmed-keep-gcm.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
+          ./spikes/bundle/trim-windows.ps1 -Root $b -Extras | Tee-Object out-windows\trim-extras.txt
+          "--- system gitconfig credential lines before:"; & "$b\ucrt64\bin\git.exe" config --system --show-origin --get-all credential.helper
+          & "$b\ucrt64\bin\git.exe" config --system --unset-all credential.helper
+          "--- after: exit $LASTEXITCODE"; & "$b\ucrt64\bin\git.exe" config --system --show-origin --get-all credential.helper
           ./spikes/bundle/measure.ps1 -Path $b -Label TRIMMED -Top 40 | Tee-Object out-windows\trimmed.txt
-          "TRIMMED: $((Get-Content out-windows\trimmed.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
+          "TRIMMED (final, no Git Credential Manager): $((Get-Content out-windows\trimmed.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
+          "--- 60 largest files left:"
+          Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 60 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-after-trim.txt
+          "--- usr\bin and ucrt64\bin left, name and size:"
+          Get-ChildItem "$b\usr\bin", "$b\ucrt64\bin" -File | Sort-Object Length -Descending | ForEach-Object { '{0,10:N0} {1}\{2}' -f $_.Length, $_.Directory.Name, $_.Name } | Tee-Object out-windows\bin-listing.txt | Select-Object -First 400
 
       - name: Compress
         run: |

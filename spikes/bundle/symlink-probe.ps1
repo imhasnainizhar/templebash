@@ -14,7 +14,7 @@ New-Item -ItemType Directory "$base\work", "$base\home" -Force | Out-Null
 robocopy $Bundle "$base\bundle" /E /NFL /NDL /NJH /NJS /NP | Out-Null
 icacls $base /grant 'Everyone:(OI)(CI)F' /T /Q | Out-Null
 @'
-export PATH=/usr/bin HOME=/c/tbprobe/home
+export PATH=/usr/bin HOME=/c/tbprobe/home MSYS2_ARG_CONV_EXCL='*'
 mode="$1"
 cd /c/tbprobe/work && rm -rf t && mkdir t && cd t
 echo target > target
@@ -45,10 +45,12 @@ function Probe($who, $mode) {
     & $bash "$base\p.sh" $mode 2>&1
   }
 }
+if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+Set-ItemProperty $k -Name AllowDevelopmentWithoutDevLicense -Value 0 -Type DWord
+"developer mode turned off (the hosted runner has it on): $(DevMode)"
 foreach ($m in 'default', 'nativestrict', 'native') { Probe 'standard-user' $m }
 foreach ($m in 'default', 'nativestrict') { Probe 'runner-admin' $m }
 
-if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
 Set-ItemProperty $k -Name AllowDevelopmentWithoutDevLicense -Value 1 -Type DWord
 "developer mode turned on: $(DevMode)"
 foreach ($m in 'default', 'nativestrict', 'native') { Probe 'standard-user' $m }

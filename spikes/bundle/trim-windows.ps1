@@ -1,6 +1,6 @@
 # Remove from an extracted PortableGit what a terminal does not need. Prints bytes removed per item.
-# Usage: trim-windows.ps1 -Root DIR
-param([Parameter(Mandatory)][string]$Root)
+# Usage: trim-windows.ps1 -Root DIR [-Extras]   (-Extras: also drop Git Credential Manager and the git network daemons)
+param([Parameter(Mandatory)][string]$Root, [switch]$Extras)
 $items = @(
   # launchers and docs of the Git for Windows distribution itself
   'git-bash.exe', 'git-cmd.exe', 'post-install.bat', 'ReleaseNotes.html', 'README.portable',
@@ -22,6 +22,17 @@ $items = @(
   # gpg (commit signing) and git-lfs: optional extras
   'usr\bin\gpg*.exe', 'usr\bin\dirmngr*.exe', 'usr\bin\keyboxd.exe', 'usr\bin\kbxutil.exe', 'usr\bin\watchgnupg.exe', 'ucrt64\bin\git-lfs.exe'
 )
+if ($Extras) {
+  $items = @(
+    # Git Credential Manager (.NET, with its UI libraries) and git servers a terminal does not run
+    'ucrt64\bin\git-credential-manager*', 'ucrt64\libexec\git-core\git-credential-manager*',
+    'ucrt64\bin\libSkiaSharp.dll', 'ucrt64\libexec\git-core\libSkiaSharp.dll', 'ucrt64\bin\libHarfBuzzSharp.dll', 'ucrt64\libexec\git-core\libHarfBuzzSharp.dll',
+    'ucrt64\bin\av_libglesv2.dll', 'ucrt64\libexec\git-core\av_libglesv2.dll', 'ucrt64\bin\msalruntime.dll', 'ucrt64\libexec\git-core\msalruntime.dll',
+    'ucrt64\libexec\git-core\git-daemon.exe', 'ucrt64\libexec\git-core\git-http-backend.exe', 'ucrt64\libexec\git-core\git-http-push.exe',
+    'ucrt64\libexec\git-core\git-imap-send.exe', 'ucrt64\libexec\git-core\git-remote-ftp.exe', 'ucrt64\libexec\git-core\git-remote-ftps.exe',
+    'ucrt64\bin\scalar.exe', 'ucrt64\libexec\git-core\scalar.exe'
+  )
+}
 $total = 0L
 foreach ($i in $items) {
   foreach ($m in @(Get-Item -Path (Join-Path $Root $i) -Force -ErrorAction SilentlyContinue)) {
