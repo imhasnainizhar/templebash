@@ -16,5 +16,6 @@ the project uses them), constraint (scope, limits).
 | U-07 | "defaults are ok." (the 5 defaults: bundled shell and commands on Windows and macOS plus optional WSL profile; `/` opens a command menu that yields to real paths; start screen on each new tab, scrolls away, can be turned off; v1 leaves out AI features, accounts, cloud sync, terminal plugins, SSH manager; open source under the repo license, unsigned installers first) | business | active, plugins changed by U-05 | docs/ledger.md until rules are written |
 | U-08 | "no account and cloud sync. this terminals is offline." | constraint | active | docs/ledger.md until rules are written |
 | U-09 | "give commands as / plugins codex or / plugins claude. these lists both commands of both side." | business | active, refines U-05 | docs/ledger.md until rules are written |
-| U-10 | "claude installed by default and codex only when codex is installed by user." | business | active, refines U-06 | docs/ledger.md until rules are written |
+| U-10 | "claude installed by default and codex only when codex is installed by user." | business | active, Claude part changed by U-12 | docs/ledger.md until rules are written |
 | U-11 | "user can signin with claude account into terminal only for this plugin management on account and local on one place." | business | active, narrow exception to U-08 | docs/ledger.md until rules are written |
+| U-12 | "give option to user to install claude on setup with checkbox" | business | active, refines U-10 | docs/ledger.md until rules are written |
