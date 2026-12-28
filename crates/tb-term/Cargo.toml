@@ -1,0 +1,16 @@
+[package]
+name = "tb-term"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-core.workspace = true
+alacritty_terminal.workspace = true
+portable-pty.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
