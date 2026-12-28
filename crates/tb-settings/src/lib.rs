@@ -357,11 +357,15 @@ impl SettingsUi {
             self.close();
         }
         let redo = kit::button_if(&mut bar, history.can_redo, "Redo");
-        if redo.on_hover_text("Ctrl+Shift+Z").clicked() {
+        let z = |mods| {
+            let key = Key::Char('z');
+            shortcuts::chord_name(KeyChord { key, mods })
+        };
+        if redo.on_hover_text(z(COMMAND | Modifiers::SHIFT)).clicked() {
             out.push(Request::Redo);
         }
         let undo = kit::button_if(&mut bar, history.can_undo, "Undo");
-        if undo.on_hover_text("Ctrl+Z").clicked() {
+        if undo.on_hover_text(z(COMMAND)).clicked() {
             out.push(Request::Undo);
         }
         rect.bottom()

@@ -1,7 +1,8 @@
 //! From winit's keys to templebash's, and which of them are templebash's own shortcuts.
 
-use tb_core::action::{Action, KeyChord, Shortcut};
+use tb_core::action::{Action, Direction, KeyChord, Shortcut};
 use tb_core::input::{Key, KeyEvent, Modifiers};
+use tb_panes::SplitDirection;
 use winit::event::KeyEvent as WinitKey;
 use winit::keyboard::{Key as Logical, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
@@ -18,7 +19,13 @@ const COMMAND: Modifiers = if cfg!(target_os = "macos") {
 pub enum Command {
     NewTab,
     NewWindow,
-    CloseTab,
+    CloseView,
+    Split(SplitDirection),
+    Focus(Direction),
+    /// Swap the focused view with its neighbour.
+    Swap(Direction),
+    /// Move the focused view's divider.
+    Resize(Direction),
     /// From 0.
     SelectTab(usize),
     NextTab,
@@ -134,7 +141,8 @@ pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
 
 /// The window's own meaning of a key press, or `None` when it belongs to the program.
 ///
-/// Actions of later slices (splits, menus, Settings) are not taken, so their keys reach the program.
+/// Actions of later slices (menus) are not taken, so their keys reach the program. Settings takes
+/// its own before this.
 pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Option<Command> {
     let chord = KeyChord {
         key: event.key,
@@ -187,7 +195,12 @@ pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Op
         .find_map(|s| match s.action {
             Action::NewTab => Some(Command::NewTab),
             Action::NewWindow => Some(Command::NewWindow),
-            Action::CloseView => Some(Command::CloseTab),
+            Action::CloseView => Some(Command::CloseView),
+            Action::SplitRight => Some(Command::Split(SplitDirection::Right)),
+            Action::SplitDown => Some(Command::Split(SplitDirection::Down)),
+            Action::Focus(direction) => Some(Command::Focus(direction)),
+            Action::Swap(direction) => Some(Command::Swap(direction)),
+            Action::ResizeView(direction) => Some(Command::Resize(direction)),
             Action::SelectTab(n) => Some(Command::SelectTab(usize::from(n.saturating_sub(1)))),
             Action::Copy => Some(Command::Copy),
             Action::Paste => Some(Command::Paste),

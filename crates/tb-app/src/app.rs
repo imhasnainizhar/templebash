@@ -114,6 +114,7 @@ impl App {
         };
         for window in self.windows.values_mut() {
             window.terminal.set_shortcuts(settings.shortcuts.clone());
+            window.terminal.set_pane_style(settings.panes);
             window.settings.sync(Arc::clone(&settings), history);
             window.restyle(style.clone());
         }

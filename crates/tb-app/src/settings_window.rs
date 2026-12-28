@@ -1,5 +1,5 @@
-//! Settings over the terminal: Ctrl+, (Cmd+, on macOS) opens it, egui draws it on the window's
-//! surface, and while it is open nothing typed or clicked reaches the shell.
+//! Settings over the terminal: the shortcut for it opens it, egui draws it on the window's surface,
+//! and while it is open nothing typed or clicked reaches the shell.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -21,7 +21,7 @@ use winit::window::{CursorIcon, Window};
 
 use crate::keys;
 
-/// The modifier of the keys that open Settings: Cmd on macOS.
+/// The modifier of zoom: Cmd on macOS.
 const COMMAND: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::SUPER
 } else {
@@ -36,7 +36,6 @@ fn reserved() -> Vec<(KeyChord, &'static str)> {
     let shift = Modifiers::SHIFT;
     let on = |key, mods, what| (KeyChord { key, mods }, what);
     let mut all = vec![
-        on(Key::Char(','), COMMAND, "Settings"),
         on(Key::Char('='), COMMAND, "Zoom in"),
         on(Key::Char('='), COMMAND | shift, "Zoom in"),
         on(Key::Char('-'), COMMAND, "Zoom out"),
@@ -127,22 +126,16 @@ impl SettingsWindow {
         std::mem::take(&mut self.requests)
     }
 
-    /// Whether `event` is the chord that opens or closes Settings.
+    /// Whether `event` is a chord that opens or closes Settings.
     fn toggles(&self, event: &KeyEvent) -> bool {
         let chord = KeyChord {
             key: event.key,
             mods: event.mods,
         };
-        let comma = KeyChord {
-            key: Key::Char(','),
-            mods: COMMAND,
-        };
-        chord == comma
-            || self
-                .settings
-                .shortcuts
-                .iter()
-                .any(|s| s.action == Action::OpenSettings && s.chord == chord)
+        self.settings
+            .shortcuts
+            .iter()
+            .any(|s| s.action == Action::OpenSettings && s.chord == chord)
     }
 
     /// Decides where a key press goes, and acts on the ones that are for Settings.
@@ -463,6 +456,14 @@ mod tests {
         }
     }
 
+    /// The keys the default settings give `action` on this system.
+    fn keys_for(action: Action) -> KeyEvent {
+        let settings = Settings::default();
+        let shortcut = settings.shortcuts.iter().find(|s| s.action == action);
+        let chord = shortcut.expect("a default shortcut").chord;
+        press(chord.key, chord.mods)
+    }
+
     fn window() -> SettingsWindow {
         SettingsWindow::new(Arc::new(Settings::default()), false, false)
     }
@@ -478,14 +479,13 @@ mod tests {
     #[test]
     fn nothing_typed_in_settings_reaches_the_shell() {
         let mut settings = window();
-        let comma = press(Key::Char(','), COMMAND);
-        assert_eq!(settings.key(&comma), Goes::Nowhere);
+        assert_eq!(settings.key(&keys_for(Action::OpenSettings)), Goes::Nowhere);
 
         let typed = [
             press(Key::Char('a'), Modifiers::empty()),
             press(Key::Enter, Modifiers::empty()),
             press(Key::Char('c'), Modifiers::CTRL),
-            press(Key::Char('t'), Modifiers::ALT),
+            keys_for(Action::NewTab),
             press(Key::Escape, Modifiers::empty()),
         ];
         for key in typed {
@@ -504,7 +504,7 @@ mod tests {
         let (mut store, _) = Store::open(path, Arc::new(SystemClock::default()));
         let before = store.snapshot();
         let mut settings = window();
-        settings.key(&press(Key::Char(','), COMMAND));
+        settings.key(&keys_for(Action::OpenSettings));
         let edit = ThemeEdit::Color(ColorSlot::Background, Rgb::hex(0x102030));
         let change = Change::EditTheme(before.theme.clone(), edit);
         carry_out(

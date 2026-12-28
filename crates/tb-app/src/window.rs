@@ -7,6 +7,7 @@ use tb_core::clock::SystemClock;
 use tb_core::geom::{CellPos, PixelSize};
 use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::{Settings, WindowSettings};
+use tb_panes::SplitDirection;
 use tb_render::{Frame, Layer, Overlay, RenderStyle, Renderer};
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
@@ -120,7 +121,8 @@ impl Window {
             Arc::new(SystemClock::default()),
         )
         .map_err(|e| e.to_string())?;
-        let terminal = Terminal::new(spawner, renderer.grid_size(), settings.shortcuts.clone());
+        let mut terminal = Terminal::new(spawner, renderer.grid_size(), settings.shortcuts.clone());
+        terminal.set_pane_style(settings.panes);
         window.request_redraw();
         let blur = can_blur(event_loop);
         let settings = SettingsWindow::new(Arc::new(settings.clone()), blur, reduced_motion);
@@ -254,7 +256,14 @@ impl Window {
                     return Vec::new();
                 }
                 let held = self.pointer.held;
-                return self.mouse(MouseKind::Move { held }, 1);
+                let effects = self.mouse(MouseKind::Move { held }, 1);
+                self.window
+                    .set_cursor(match self.terminal.divider_at(self.pointer.cell) {
+                        Some(SplitDirection::Right) => CursorIcon::ColResize,
+                        Some(SplitDirection::Down) => CursorIcon::RowResize,
+                        None => CursorIcon::Text,
+                    });
+                return effects;
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let button = match button {

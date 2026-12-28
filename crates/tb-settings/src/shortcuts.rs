@@ -92,7 +92,7 @@ fn refusal(
         .iter()
         .find(|s| s.chord == chord && s.action != action)
         .map(|s| action_name(s.action));
-    // A chord the program keeps may be given to the action of the same name: Cmd+, on macOS.
+    // A chord the program keeps may be given to the action of the same name, such as Copy.
     let fixed = || {
         let reserved = &page.environment.reserved;
         let found = reserved.iter().find(|(taken, _)| *taken == chord);

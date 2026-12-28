@@ -37,10 +37,10 @@ fn frame(
         .collect()
 }
 
-fn alt(c: char) -> KeyEvent {
+fn press(chord: KeyChord) -> KeyEvent {
     KeyEvent {
-        key: Key::Char(c),
-        mods: Modifiers::ALT,
+        key: chord.key,
+        mods: chord.mods,
         text: None,
         repeat: false,
     }
@@ -70,13 +70,18 @@ fn a_chord_in_use_is_refused_and_its_owner_named() {
     frame(&context, &mut ui, vec![button(false)]);
 
     let settings = Settings::default();
-    // Alt+T opens a new tab.
-    assert_eq!(ui.key(&alt('t'), &settings), Some(Vec::new()));
+    let new_tab = settings
+        .shortcuts
+        .iter()
+        .find(|s| s.action == Action::NewTab)
+        .expect("a default shortcut for New tab")
+        .chord;
+    assert_eq!(ui.key(&press(new_tab), &settings), Some(Vec::new()));
     let shown = frame(&context, &mut ui, Vec::new());
     assert!(
         shown
             .iter()
-            .any(|(text, _)| text == "Alt+T is already used by New tab. Nothing changed."),
+            .any(|(text, _)| text.ends_with(" is already used by New tab. Nothing changed.")),
         "no refusal in {shown:?}"
     );
 
@@ -87,7 +92,7 @@ fn a_chord_in_use_is_refused_and_its_owner_named() {
     };
     let change = Change::SetShortcut(Action::NewWindow, Some(chord));
     assert_eq!(
-        ui.key(&alt('j'), &settings),
+        ui.key(&press(chord), &settings),
         Some(vec![Request::Apply(change)])
     );
 }

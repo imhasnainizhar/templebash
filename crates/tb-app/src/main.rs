@@ -9,7 +9,6 @@ mod keys;
 mod platform;
 mod report;
 mod settings_window;
-mod tabs;
 mod terminal;
 mod window;
 
