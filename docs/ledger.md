@@ -20,3 +20,4 @@ the project uses them), constraint (scope, limits).
 | U-11 | "user can signin with claude account into terminal only for this plugin management on account and local on one place." | business | active, narrow exception to U-08 | docs/ledger.md until rules are written |
 | U-12 | "give option to user to install claude on setup with checkbox" | business | active, refines U-10 | docs/ledger.md until rules are written |
 | U-13 | "we will also give themes for terminal like, daylight, midnight, organic, mars, forest with corresponding default set template and image. svg image and many images supported" | business | active, extends U-02 and U-03 | docs/ledger.md until rules are written |
+| U-14 | "keep multiple commits and keep pr small and multiple" | working | active | docs/ledger.md |
