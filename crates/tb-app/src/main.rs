@@ -7,7 +7,6 @@ mod app;
 mod chrome;
 mod keys;
 mod platform;
-mod tabs;
 mod terminal;
 mod window;
 

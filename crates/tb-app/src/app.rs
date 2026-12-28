@@ -89,8 +89,10 @@ impl App {
     }
 
     fn restyle(&mut self) {
-        let style = window::style(&self.store.snapshot(), self.reduced_motion);
+        let settings = self.store.snapshot();
+        let style = window::style(&settings, self.reduced_motion);
         for window in self.windows.values_mut() {
+            window.terminal.set_pane_style(settings.panes);
             window.restyle(style.clone());
         }
     }

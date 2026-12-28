@@ -2,8 +2,10 @@
 //! messages.
 
 use tb_core::color::ColorRole;
-use tb_core::geom::{CellPos, GridSize};
+use tb_core::geom::{CellPos, CellRect, GridSize};
 use tb_core::grid::{Attrs, CellColor, CellWidth, GridSnapshot, Underline};
+use tb_core::settings::PaneStyle;
+use tb_core::template::LineStyle;
 
 const COMMANDS: &str = "/ commands";
 /// The longest a tab name gets before it is cut.
@@ -301,6 +303,90 @@ pub fn question(room: GridSize, lines: &[String], yes: &str, no: &str) -> Questi
         no: no_start..no_end,
         buttons,
     }
+}
+
+/// The border around one view with its title, as the strips left of, right of, above and below
+/// `inner`, so that nothing is drawn under the view. The focused view's border takes the accent.
+pub fn frame(
+    outer: CellRect,
+    inner: CellRect,
+    style: PaneStyle,
+    title: &str,
+    focused: bool,
+) -> Vec<(CellPos, GridSnapshot)> {
+    let [top_left, top_right, bottom_left, bottom_right, across, down] = match style.line {
+        LineStyle::Thin => ['┌', '┐', '└', '┘', '─', '│'],
+        LineStyle::Rounded => ['╭', '╮', '╰', '╯', '─', '│'],
+        LineStyle::Heavy => ['┏', '┓', '┗', '┛', '━', '┃'],
+        LineStyle::Dashed => ['┌', '┐', '└', '┘', '┄', '┆'],
+        LineStyle::Double => ['╔', '╗', '╚', '╝', '═', '║'],
+        LineStyle::None => [' '; 6],
+    };
+    let GridSize { cols, rows } = outer.size;
+    let line = if focused {
+        ACCENT
+    } else {
+        CellColor::Role(style.color)
+    };
+    let mut full = GridSnapshot::blank(outer.size);
+    for row in 0..rows {
+        for col in 0..cols {
+            if let Some(cell) = full.cell_mut(CellPos::new(col, row)) {
+                let (top, bottom) = (row == 0, row + 1 == rows);
+                let (left, right) = (col == 0, col + 1 == cols);
+                cell.fg = line;
+                cell.ch = match (top, bottom, left, right) {
+                    (true, _, true, _) => top_left,
+                    (true, _, _, true) => top_right,
+                    (_, true, true, _) => bottom_left,
+                    (_, true, _, true) => bottom_right,
+                    (true, ..) | (_, true, ..) => across,
+                    (_, _, true, _) | (_, _, _, true) => down,
+                    _ => ' ',
+                };
+            }
+        }
+    }
+    let room = usize::from(cols.saturating_sub(6));
+    if room >= 3 && !title.is_empty() {
+        let (fg, attrs) = if focused {
+            (TEXT, Attrs::BOLD)
+        } else {
+            (DIM, Attrs::empty())
+        };
+        let title = format!(" {} ", cut(title, room));
+        put(&mut full, 2, 0, &title, fg, attrs);
+    }
+
+    // Rows and columns of `inner`, counted from `outer`.
+    let left = inner.origin.col.saturating_sub(outer.origin.col).min(cols);
+    let top = inner.origin.row.saturating_sub(outer.origin.row).min(rows);
+    let right = left.saturating_add(inner.size.cols).min(cols);
+    let bottom = top.saturating_add(inner.size.rows).min(rows);
+    [
+        (0, 0, cols, top),
+        (0, bottom, cols, rows - bottom),
+        (0, top, left, bottom - top),
+        (right, top, cols - right, bottom - top),
+    ]
+    .into_iter()
+    .filter(|&(.., wide, high)| wide > 0 && high > 0)
+    .map(|(col, row, wide, high)| {
+        let mut strip = GridSnapshot::blank(GridSize::new(wide, high));
+        for y in 0..high {
+            for x in 0..wide {
+                if let (Some(to), Some(from)) = (
+                    strip.cell_mut(CellPos::new(x, y)),
+                    full.cell(CellPos::new(col + x, row + y)),
+                ) {
+                    *to = from.clone();
+                }
+            }
+        }
+        let at = CellPos::new(outer.origin.col + col, outer.origin.row + row);
+        (at, strip)
+    })
+    .collect()
 }
 
 /// A screen with only these lines, for a view that has no shell.
