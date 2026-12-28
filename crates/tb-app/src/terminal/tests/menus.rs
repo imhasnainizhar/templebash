@@ -139,3 +139,29 @@ fn the_menu_takes_no_click_from_a_program_that_uses_the_mouse() {
         "{screen}"
     );
 }
+
+// Bug: Enter runs whatever is first in the list for a line meant for the shell, so `/c` closes the
+// view; or a line of the menu looks picked when Enter would not run it (BH-term-09).
+#[test]
+fn enter_runs_a_command_only_when_one_is_picked() {
+    let mut window = bash();
+    let highlighted = |w: &Window| {
+        let (_, menu) = w.terminal.command_menu().expect("the menu");
+        menu.cells()
+            .iter()
+            .any(|c| c.attrs.contains(tb_core::grid::Attrs::INVERSE))
+    };
+
+    window.type_text("/c");
+    assert!(!highlighted(&window), "{}", window.screen());
+    window.press(Key::Enter, Modifiers::empty(), None);
+    window.shows("/c: No such file");
+    window.prompt();
+
+    window.type_text("/");
+    assert!(!highlighted(&window), "{}", window.screen());
+    window.press(Key::Down, Modifiers::empty(), None);
+    assert!(highlighted(&window), "{}", window.screen());
+    window.press(Key::Enter, Modifiers::empty(), None);
+    assert_eq!(window.terminal.tabs.len(), 2);
+}

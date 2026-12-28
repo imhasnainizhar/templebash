@@ -2,6 +2,9 @@
 //!
 //! Everything typed goes to the shell as usual, so a path arrives exactly as typed. The menu only
 //! keeps a copy of the line. When a command is picked, that many characters are erased first.
+//! Enter is the shell's too until two letters are typed or a line is chosen.
+
+use std::path::Path;
 
 use tb_core::action::Action;
 use tb_core::builtin;
@@ -33,6 +36,8 @@ pub(super) struct Slash {
     view: ViewId,
     typed: String,
     selected: usize,
+    /// The arrows or the mouse moved to a line since the last typing.
+    chosen: bool,
     /// The list of themes is open.
     themes: bool,
     /// What was selected when `/` was typed: typing drops the selection.
@@ -72,6 +77,15 @@ fn is_path(query: &str) -> bool {
 }
 
 impl Slash {
+    /// Enter runs the highlighted line, instead of going to the shell with the text (BH-term-09).
+    fn runs_on_enter(&self) -> bool {
+        let query = self.typed.strip_prefix('/').unwrap_or_default();
+        let letters = query.chars().filter(|c| c.is_alphabetic()).count();
+        // A bare `/` is a folder too, yet a line chosen from its list is meant.
+        (self.themes || self.chosen || letters >= 2)
+            && (query.is_empty() || !Path::new(&self.typed).exists())
+    }
+
     /// What the menu shows now; nothing when it is not for this line.
     fn entries(&self, current: &ThemeId) -> Vec<Entry> {
         let themes = builtin::themes().iter().map(|theme| {
@@ -195,6 +209,7 @@ impl Terminal {
             view: target,
             typed: text.into(),
             selected: 0,
+            chosen: false,
             themes: false,
             copy,
             split_right: self.can_split(SplitDirection::Right),
@@ -228,9 +243,16 @@ impl Terminal {
             Key::Up | Key::Down if plain && shown => {
                 let len = entries.len();
                 let by = if event.key == Key::Up { len - 1 } else { 1 };
-                slash.selected = (slash.selected.min(len - 1) + by) % len;
+                // With nothing highlighted, Down starts at the first line and Up at the last.
+                let from = if slash.runs_on_enter() {
+                    slash.selected.min(len - 1)
+                } else {
+                    len - by
+                };
+                slash.selected = (from + by) % len;
+                slash.chosen = true;
             }
-            Key::Enter if plain && shown => {
+            Key::Enter if plain && shown && slash.runs_on_enter() => {
                 let selected = slash.selected.min(entries.len() - 1);
                 return Some(if event.repeat {
                     Vec::new()
@@ -241,6 +263,7 @@ impl Terminal {
             Key::Backspace if plain => {
                 slash.themes = false;
                 slash.selected = 0;
+                slash.chosen = false;
                 slash.typed.pop();
                 if slash.typed.is_empty() {
                     self.slash = None;
@@ -255,6 +278,7 @@ impl Terminal {
                         slash.typed.push_str(text);
                         slash.themes = false;
                         slash.selected = 0;
+                        slash.chosen = false;
                     }
                     // Anything else may change the line in ways the copy cannot follow.
                     _ => self.slash = None,
@@ -358,7 +382,12 @@ impl Terminal {
                 }),
             })
             .collect();
-        let selected = slash.selected.min(entries.len() - 1) - placed.first;
+        // Past the last row: none is highlighted.
+        let selected = if slash.runs_on_enter() {
+            slash.selected.min(entries.len() - 1) - placed.first
+        } else {
+            usize::MAX
+        };
         Some((
             placed.origin,
             chrome::command_menu(placed.size.cols, &rows, selected),
@@ -397,8 +426,9 @@ impl Terminal {
         if let Some(index) = line
             && let Some(slash) = &mut self.slash
         {
-            self.dirty |= slash.selected != index;
+            self.dirty |= slash.selected != index || !slash.chosen;
             slash.selected = index;
+            slash.chosen = true;
             if pressed == Some(MouseButton::Left) {
                 self.swallow = true;
                 return Some(self.pick(index));
