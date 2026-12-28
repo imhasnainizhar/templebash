@@ -153,6 +153,7 @@ layout() -> PaneLayout { panes: [PaneRect { view, outer, inner }], dividers: [Di
 ```rust
 SettingsUi::default(): open(Section), close(), is_open(), show(&mut egui::Ui, &Settings, History) -> Vec<Request>
 ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), show(&mut egui::Ui) -> Option<Action>
+  offer(Offer), key(&KeyEvent) -> Option<Action>, contains(egui::Pos2), take_theme() -> Option<ThemeId>
 ```
 
 `Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`.
