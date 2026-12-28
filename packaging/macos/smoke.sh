@@ -8,6 +8,9 @@ trap 'rm -rf "$work"' EXIT
 
 ditto -x -k "$1/templebash-$2-macos-universal.zip" "$work"
 app=$work/templebash.app
+# What is inside, for whoever checks the run.
+find "$work" -type f -exec ls -l {} +
+plutil -p "$app/Contents/Info.plist"
 codesign --verify --deep --strict --verbose=2 "$app"
 lipo "$app/Contents/MacOS/templebash" -verify_arch arm64 x86_64
 test -s "$app/Contents/Resources/licenses/THIRD-PARTY-LICENSES.txt"

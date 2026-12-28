@@ -15,6 +15,11 @@ check() {
     echo "ok: $1"
 }
 
+# What is inside, for whoever checks the run.
+tar -tvzf "$dist/templebash-$label-linux-x86_64.tar.gz"
+dpkg-deb --info "$dist/templebash_${label}_amd64.deb"
+dpkg-deb --contents "$dist/templebash_${label}_amd64.deb"
+
 tar -C "$work" -xzf "$dist/templebash-$label-linux-x86_64.tar.gz"
 pkg=$work/templebash-$label-linux-x86_64
 test -s "$pkg/licenses/THIRD-PARTY-LICENSES.txt"
