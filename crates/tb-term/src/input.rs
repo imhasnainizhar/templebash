@@ -143,9 +143,9 @@ pub(crate) fn paste(bracketed: bool, text: &str) -> Vec<u8> {
     format!("\x1b[200~{clean}\x1b[201~").into_bytes()
 }
 
-/// True for more than one line. One line that ends in a line break is one line.
-pub(crate) fn several_lines(text: &str) -> bool {
-    text.trim_end_matches(['\r', '\n']).contains(['\r', '\n'])
+/// True for text with a line break anywhere, the end included: the shell runs what is before it.
+pub(crate) fn has_line_break(text: &str) -> bool {
+    text.contains(['\r', '\n'])
 }
 
 /// xterm button numbers.
@@ -245,6 +245,14 @@ mod tests {
                 .and_then(|s| s.strip_suffix("\x1b[201~"))
                 .unwrap();
             assert!(!body.contains(['\x1b', '\u{9b}']), "{body:?}");
+        }
+    }
+
+    // Bug: a copied command with its line break runs the moment it is pasted.
+    #[test]
+    fn a_line_break_at_the_end_counts() {
+        for text in ["rm x\r", "rm x\n", "rm x\r\n"] {
+            assert!(has_line_break(text), "{text:?}");
         }
     }
 

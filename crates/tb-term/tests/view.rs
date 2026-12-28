@@ -360,7 +360,7 @@ fn paste_and_clipboard_rules() {
 
     let view = &mut shell.view;
     assert!(view.paste_needs_confirmation("ls\nrm x"));
-    assert!(!view.paste_needs_confirmation("ls\n"));
+    assert!(view.paste_needs_confirmation("ls\n"));
     view.feed_output(b"\x1b[?2004h");
     assert!(!view.paste_needs_confirmation("ls\nrm x"));
 }
