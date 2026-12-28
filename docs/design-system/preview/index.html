@@ -31,7 +31,7 @@ button{cursor:pointer}
 .grip:hover::before,.winwrap.drag .grip::before{opacity:1}
 @media (max-width:520px){.grip{display:none}.stage{padding:0 6px 8px}.pv{padding:6px 8px 4px}}
 .wall{position:absolute;inset:-10px;overflow:hidden;opacity:var(--wo,0);transition:opacity .2s;pointer-events:none;z-index:0}
-.wall svg,.wprev svg{display:block;width:100%;height:100%}
+.wall svg{display:block;width:100%;height:100%}
 .rm .wall{transition:none}
 .win{position:relative;z-index:1;height:clamp(420px,calc(100dvh - 76px),780px);overflow:hidden;border:1px solid var(--t-faint);background:color-mix(in srgb,var(--t-bg) var(--wp,100%),transparent);backdrop-filter:blur(var(--wb,0px));-webkit-backdrop-filter:blur(var(--wb,0px));color:var(--t-fg);text-shadow:var(--tsh,none)}
 .win,.win *{font-family:var(--mono)}
@@ -76,9 +76,6 @@ button{cursor:pointer}
 .rm .cur,.rm .cur[data-blink]{animation:none!important;transition:none!important}
 .kb{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0;background:transparent;z-index:0;caret-color:transparent}
 /* preview of a desktop behind a see-through window, behind the grid */
-.ovl{position:absolute;left:0;right:0;z-index:1;overflow:hidden;pointer-events:none}
-.wprev{position:absolute;overflow:hidden}
-.wpwin{position:absolute;backdrop-filter:blur(var(--wb,0px));-webkit-backdrop-filter:blur(var(--wb,0px));background:color-mix(in srgb,var(--t-bg) var(--wp,100%),transparent)}
 /* context menu, selection, second sample window: quiet neutral GUI on top of the terminal */
 :root{--ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 .sel{background:var(--t-sel,#2a3a2a)}
@@ -109,6 +106,104 @@ button{cursor:pointer}
 .xw-p input{flex:1;min-width:0;background:transparent;border:0;outline:0;padding:0;font:inherit;color:var(--t-fg);caret-color:var(--t-cur)}
 .xw-p:focus-within{background:color-mix(in srgb,var(--t-acc) 8%,transparent)}
 
+/* settings: a normal GUI window above the terminal. Neutral dark in every theme, thin borders, proportional UI font. */
+.win{container-type:inline-size;container-name:win}
+.win .sw,.win .sw *{font-family:var(--ui);text-shadow:none}
+.win .sw pre,.win .sw .mono,.win .sw input.mono,.win .sw textarea.mono{font-family:var(--mono)}
+.sw{position:absolute;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,calc(100% - 20px));height:min(640px,calc(100% - 20px));display:flex;flex-direction:column;background:#161616;color:#e4e4e4;border:1px solid #4a4a4a;box-shadow:0 10px 34px rgba(0,0,0,.55);font-size:13px;line-height:1.4;--sw-dim:#a6a6a6;--sw-line:#3a3a3a}
+.sw[hidden]{display:none}
+.sw-t{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 6px 0 12px;border-bottom:1px solid var(--sw-line);cursor:move;touch-action:none;user-select:none}
+.sw-t h2{flex:1;margin:0;font-size:13px;font-weight:600;letter-spacing:.01em}
+.sw-b{flex:1;display:flex;min-height:0}
+.sw-n{width:148px;flex:none;border-right:1px solid var(--sw-line);padding:8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.sw-n button{text-align:left;padding:6px 10px;border:1px solid transparent;background:none;color:#c8c8c8;font:inherit;cursor:pointer;border-radius:0}
+.sw-n button:hover{background:#202020}
+.sw-n button[aria-current="page"]{border-color:#666;background:#252525;color:#fff}
+.sw-m{flex:1;min-width:0;overflow:auto;padding:16px 16px 28px;position:relative}
+.sw :focus-visible{outline:2px solid #f0f0f0;outline-offset:1px}
+.sw button.b,.sw .fb{background:#222;color:#e4e4e4;border:1px solid #555;border-radius:0;padding:4px 11px;font:inherit;cursor:pointer;white-space:nowrap}
+.sw button.b:hover,.sw .fb:hover{background:#2d2d2d;border-color:#7a7a7a}
+.sw button.b:disabled{color:#8a8a8a;border-color:#3a3a3a;cursor:default;background:#1b1b1b}
+.sw button.b.pri{border-color:#a8a8a8;color:#fff}
+.sw button.x{background:none;border:1px solid transparent;color:#d0d0d0;padding:3px 9px;font-size:15px;line-height:1;cursor:pointer}
+.sw button.x:hover{border-color:#666}
+.sw button.x:disabled{color:#7e7e7e;cursor:default;border-color:transparent}
+.sw input[type=text],.sw input[type=number],.sw select,.sw textarea{background:#0e0e0e;color:#e8e8e8;border:1px solid #555;border-radius:0;padding:4px 7px;font:inherit;min-width:0}
+.sw input[type=number]{width:66px}
+.sw input::placeholder,.sw textarea::placeholder{color:#8e8e8e}
+.sw input[aria-invalid="true"]{border-color:#d09a50}
+.sw textarea{width:100%;resize:vertical;line-height:1.35}
+.sw select{padding-right:4px;max-width:100%}
+.sw input[type=color]{width:32px;height:26px;padding:1px;background:#0e0e0e;border:1px solid #555;border-radius:0;cursor:pointer}
+.sw input.hex{width:84px}
+.sw input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;border:0;padding:0;height:20px;width:150px;margin:0}
+.sw input[type=range]::-webkit-slider-runnable-track{height:2px;background:#707070}
+.sw input[type=range]::-moz-range-track{height:2px;background:#707070}
+.sw input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:16px;margin-top:-7px;background:#e8e8e8;border:0;border-radius:0}
+.sw input[type=range]::-moz-range-thumb{width:10px;height:16px;background:#e8e8e8;border:0;border-radius:0}
+.sw .tg{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.sw .tg input{-webkit-appearance:none;appearance:none;width:32px;height:17px;border:1px solid #7a7a7a;background:#0e0e0e;position:relative;margin:0;border-radius:0;cursor:pointer;flex:none}
+.sw .tg input::after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;background:#9a9a9a}
+.sw .tg input:checked{background:#333;border-color:#d8d8d8}
+.sw .tg input:checked::after{left:17px;background:#f4f4f4}
+.sw .tg input:disabled{opacity:.5;cursor:default}
+.sw .gbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 16px;align-items:start}
+.sw .gb{position:relative;border:1px solid var(--sw-line);padding:16px 12px 10px;margin:0 0 18px;min-width:0}
+.sw .gbs>.gb{margin:0}
+.sw .gb>h3{position:absolute;top:-9px;left:10px;margin:0;padding:0 6px;background:#161616;font-size:11.5px;font-weight:500;color:var(--sw-dim);letter-spacing:.02em}
+.sw .gb.full{grid-column:1/-1}
+.sw .gbs{margin-bottom:20px}
+.cub{background:var(--t-cur)}
+.sw .fr{display:flex;align-items:center;gap:8px 10px;margin:8px 0;flex-wrap:wrap}
+.sw .fr:first-child{margin-top:0}
+.sw .fr>label.lb{min-width:112px;color:#d2d2d2}
+.sw .fr output{color:var(--sw-dim);min-width:48px;font-variant-numeric:tabular-nums}
+.sw .hint{color:var(--sw-dim);font-size:12px;margin:6px 0 0}
+.sw .hint.warn{color:#e0b060}
+.sw .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sw .tlist{display:flex;flex-direction:column;gap:3px}
+.sw .trow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:5px 8px;background:none;color:#e0e0e0;border:1px solid #3a3a3a;font:inherit;cursor:pointer;border-radius:0}
+.sw .trow:hover{background:#202020}
+.sw .trow[aria-checked="true"]{border-color:#d0d0d0;background:#242424}
+.sw .trow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw .trow .tg2{color:var(--sw-dim);font-size:11.5px}
+.sw .sws{display:inline-flex;gap:1px}
+.sw .sws i{display:block;width:11px;height:14px;border:1px solid #555;box-sizing:border-box}
+.sw .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:6px 14px}
+.sw .fr.cr{flex-wrap:nowrap}
+.sw .fr.cr>label.lb{flex:1;min-width:0}
+.sw .cg .fr{margin:0;flex-wrap:nowrap}
+.sw .cg .fr>label.lb{min-width:0;flex:1;font-size:12.5px}
+.sw .chip{font-size:11.5px;color:var(--sw-dim);white-space:nowrap;min-width:52px;text-align:right}
+.sw .chip.low{color:#e0b060}
+.sw pre.pw{margin:0;padding:8px 10px;overflow:auto;border:1px solid var(--sw-line);max-width:100%}
+.sw table{border-collapse:collapse;width:100%}
+.sw th,.sw td{text-align:left;padding:5px 8px;border-bottom:1px solid #2c2c2c;font-weight:400;vertical-align:top}
+.sw th{color:var(--sw-dim);font-size:12px}
+.sw kbd{font-family:var(--mono);font-size:12px;padding:1px 6px;border:1px solid #555;background:#0e0e0e;color:#e4e4e4}
+.sw .wpv{position:relative;height:150px;overflow:hidden;border:1px solid var(--sw-line)}
+.sw .wpv>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sw .wpv-w{position:absolute;left:14px;top:14px;right:14px;bottom:14px;background:color-mix(in srgb,var(--t-bg) var(--wp,100%),transparent);backdrop-filter:blur(var(--wb,0px));-webkit-backdrop-filter:blur(var(--wb,0px));border:1px solid var(--t-faint);overflow:hidden}
+.sw .wpv-w pre{margin:0;padding:6px 8px;background:transparent}
+.sw .cpv{display:inline-block;position:relative;width:1ch;height:1.25em;vertical-align:text-bottom;color:transparent}
+.sw .cpv::before{content:"";position:absolute;inset:0;background:var(--t-cur)}
+.sw .cpv[data-shape="bar"]::before{right:auto;width:2px}
+.sw .cpv[data-shape="underline"]::before{top:auto;height:3px}
+.sw .cpv[data-shape="slanted"]::before{transform:skewX(-16deg)}
+.sw .cpv[data-blink="on"]::before{animation:cblink calc(1.2s / var(--cs)) ease-in-out infinite}
+.rm .sw .cpv::before{animation:none!important}
+.sw-fo{display:flex;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--sw-line);color:var(--sw-dim);font-size:12px}
+@container win (max-width:620px){
+ .sw{width:calc(100% - 8px);height:calc(100% - 8px)}
+ .sw-b{flex-direction:column}
+ .sw-n{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--sw-line);padding:4px 6px}
+ .sw-n button{white-space:nowrap;padding:6px 9px}
+ .sw-m{padding:14px 10px 26px}
+ .sw .gbs{grid-template-columns:1fr}
+ .sw .fr>label.lb{min-width:96px}
+ .sw .cg{grid-template-columns:1fr}
+}
+
 .toasthide{display:none}
 @media (prefers-reduced-motion:reduce){.winwrap,.wall{transition:none}}
 </style>
@@ -126,7 +221,6 @@ button{cursor:pointer}
     <div class="win" id="win" role="application" aria-label="templebash terminal, a text interface. Type / for commands.">
       <div class="bgimg" id="bgimg" hidden></div>
       <div class="tty" id="tty">
-        <div class="ovl" id="ovl" aria-hidden="true" hidden></div>
         <pre class="grid" id="grid" aria-hidden="true"></pre>
         <div class="cur" id="cur" hidden data-shape="block"><span class="cg"></span></div>
       </div>
@@ -594,7 +688,7 @@ function rowsOfBuf(b){
 
 /* ---------- sessions, tabs, panes ---------- */
 const UI={focus:null,edit:null,et:null,caret:0};
-let SEL=null,LASTB=null,tabs=[],wt=null,sessions=[],sessSeq=0,tabSeq=0,shellSeq=1,mainSession=null,SCR=null,MENU=null,TOAST=null,PD=null,ITEMS=[],CUR=null,OVL=null,STACK=false,PANEPOS=null,NAV=[],HOV=null,TOPY=0;
+let SEL=null,LASTB=null,tabs=[],wt=null,sessions=[],sessSeq=0,tabSeq=0,shellSeq=1,mainSession=null,SCR=null,MENU=null,TOAST=null,PD=null,ITEMS=[],CUR=null,STACK=false,PANEPOS=null,NAV=[],HOV=null,TOPY=0;
 const MINW=16,MINH=6;
 const A=()=>wt&&wt.focus;
 const rn=(t,c)=>[t,c||'fg'];
@@ -688,7 +782,7 @@ const CMDS=[
  {c:'/shortcuts',d:'List shortcuts'},
  {c:'/setup',d:'First-run setup'}
 ];
-const SHORTS=[['alt+t','new tab'],['alt+n','new small window'],['right-click','context menu (also double-click on empty space, long-press on touch)'],['menu key or shift+f10','context menu at the cursor'],['ctrl+shift+c','copy the selection'],['alt+1 to 9','go to tab 1 to 9'],['alt+r','split right'],['alt+d','split down'],['alt+x','close pane, or tab if alone'],['alt+s','settings'],['alt+p','plugins'],['alt+arrows','move between panes'],['alt+shift+arrows','swap panes'],['ctrl+alt+arrows','resize a pane'],['ctrl+l','clear the screen'],['/','command menu'],['esc','close a screen or the menu'],['1 to 4','settings sections']];
+const SHORTS=[['alt+t','new tab'],['alt+n','new small window'],['right-click','context menu (also double-click on empty space, long-press on touch)'],['menu key or shift+f10','context menu at the cursor'],['ctrl+shift+c','copy the selection'],['alt+1 to 9','go to tab 1 to 9'],['alt+r','split right'],['alt+d','split down'],['alt+x','close pane, or tab if alone'],['alt+s','settings'],['alt+p','plugins'],['alt+arrows','move between panes'],['alt+shift+arrows','swap panes'],['ctrl+alt+arrows','resize a pane'],['ctrl+l','clear the screen'],['/','command menu'],['esc','close a screen, settings or a menu']];
 function matchCmds(txt){
   if(txt[0]!=='/'||isRealPath(txt))return null;
   const q=txt.slice(1).toLowerCase();
@@ -734,8 +828,8 @@ function slash(s,t){
   if(cmd==='/theme'){
     if(THEMES[arg]){setTheme(arg);say(s,[['Theme set to ','fg'],[THEMES[arg].name,'ac b'],['.','fg']])}
     else if(arg)sayT(s,'Unknown theme "'+arg+'". Themes: '+Object.keys(THEMES).join(', '));
-    else{openScreen('settings','appearance');sayT(s,'Opened Settings, Appearance. Or type /theme daylight, midnight, organic, mars or forest.')}
-  }else if(cmd==='/settings'){openScreen('settings','appearance');sayT(s,'Opened Settings.')}
+    else{openSettings('themes');sayT(s,'Opened Settings, Themes. Or type /theme daylight, midnight, organic, mars or forest.')}
+  }else if(cmd==='/settings'){openSettings();sayT(s,'Opened Settings.')}
   else if(cmd==='/plugins'){
     if(arg&&arg!=='claude'&&arg!=='codex'){sayT(s,'Usage: /plugins [claude|codex]');return}
     openScreen('plugins');PS.side=arg||'all';sayT(s,'Opened the plugin manager'+(arg?' for '+(arg==='claude'?'Claude':'Codex'):' for Claude and Codex')+'.');
@@ -750,7 +844,7 @@ function slash(s,t){
 }
 
 /* ---------- keyboard text target: one hidden input drives the prompt and every text field ---------- */
-const kb=$('#kb'),tty=$('#tty'),grid=$('#grid'),curEl=$('#cur'),probe=$('#probe'),ovlEl=$('#ovl');
+const kb=$('#kb'),tty=$('#tty'),grid=$('#grid'),curEl=$('#cur'),probe=$('#probe');
 let TARGET=null,TKEY='';
 function syncTarget(){
   let key='',t=null;const s=A();
@@ -887,10 +981,9 @@ function drawScreen(b,x,y,w,h){
   if(L.side)L.side.items.forEach(i=>NAV.push({it:i,x:i.x+w-L.sw,y:i.y+hh,fixed:true}));
   L.body.items.forEach(i=>NAV.push({it:i,x:i.x,y:i.y+hh,by:i.y,fixed:false}));
   NAV=NAV.filter(n=>n.it.id&&n.it.nofocus!==true);
-  if(L.ovl){const fx=L.ovl.fixed;OVL={rects:L.ovl.rects.map(r=>[r[0]+(fx?w-L.sw:0),r[1]+hh-(fx?0:sc.sy),r[2],r[3]]),top:y,bot:y+h}}
 }
 function frame(){
-  const b=new Buf(cols,rows,true);CUR=null;OVL=null;PANEPOS=null;NAV=[];
+  const b=new Buf(cols,rows,true);CUR=null;PANEPOS=null;NAV=[];
   const top=!SCR&&tabs.length>1?1:0;TOPY=top;
   if(top)drawTabs(b);
   if(SCR)drawScreen(b,0,0,cols,rows-1);else drawPanes(b,0,top,cols,rows-top-1);
@@ -923,13 +1016,6 @@ class Flow{
  btn(id,label,fn,pri,off){return this.it({id,kind:'btn',off,click:fn},[['[ ','fa'],[label,pri?'ac b':'fg'],[' ]','fa']])}
  cho(id,vals,cur,fn,off){const n=vals.length,i=Math.max(0,vals.findIndex(v=>v[0]===cur)),step=d=>fn(vals[(i+d+n)%n][0]);
   return this.it({id,kind:'cho',off,adj:d=>{step(d);return true},click:(cx,cy,o)=>step(o&&cx!=null&&cx<o.x+o.w/2?-1:1)},[['\u2039 ','ac'],[vals[i][1],'fg b'],[' \u203a','ac']])}
- sld(id,v,min,max,fn,o={}){
-  const bw=o.w||12,hi=o.hi==null?max:Math.max(min,Math.min(max,o.hi)),span=max-min,st=o.step||1,n=Math.round((v-min)/span*bw),hn=Math.round((hi-min)/span*bw);
-  const setX=(cx,it)=>{const f=clamp((cx-it.x+.5)/bw,0,1);fn(clamp(Math.round((min+f*span)/st)*st,min,hi))};
-  this.it({id,kind:'sld',off:o.off,adj:d=>{fn(clamp(Math.round((v+d*st)/st)*st,min,hi));return true},down:(cx,cy,it)=>setX(cx,it),move:(cx,cy,it)=>setX(cx,it)},
-   [['\u25a0'.repeat(n),'ac'],['\u25a1'.repeat(Math.max(0,hn-n)),'dm'],['\u00b7'.repeat(Math.max(0,bw-Math.max(n,hn))),'fa']]);
-  return this.t(' '+(o.fmt?o.fmt(v):v),'fg');
- }
  fld(id,w,get,set,max,ph){
   const v=get(),ed=UI.edit===id,cwid=Math.max(6,Math.min(w,this.w-2));let vs=0;if(ed)vs=Math.max(0,UI.caret-(cwid-1));
   const shown=v.slice(vs,vs+cwid);
@@ -959,28 +1045,22 @@ function boxLayout(W,specs){
   }
   out.grow(Math.max(out.h,y));return out;
 }
-function headBuf(W,left,tabsDef){
-  const b=new Buf(W,1);b.fill(0,0,W,1,'');let x=1;
-  if(tabsDef){tabsDef.forEach(t=>{const foc=UI.focus===t.id,lab=t.label;
-    b.put(x,0,foc?' '+lab+' ':lab,foc?'iv b':t.on?'fg b':'dm');const w=lab.length+(foc?2:0);
-    b.items.push({id:t.id,kind:'tab',x,y:0,w,click:t.go,adj:d=>{t.step(d);return true}});x+=w+3})}
-  else b.runs(1,0,left,W-8);
-  const cl='esc';if(W>x+cl.length){const foc=UI.focus==='scr-close',w=foc?cl.length+2:cl.length,cx=W-w-1;b.put(cx,0,foc?' '+cl+' ':cl,foc?'iv':'dm');b.items.push({id:'scr-close',kind:'btn',x:cx,y:0,w,click:closeScreen})}
+function headBuf(W,left){
+  const b=new Buf(W,1);b.fill(0,0,W,1,'');b.runs(1,0,left,W-8);
+  const cl='esc';if(W>cl.length+9){const foc=UI.focus==='scr-close',w=foc?cl.length+2:cl.length,cx=W-w-1;b.put(cx,0,foc?' '+cl+' ':cl,foc?'iv':'dm');b.items.push({id:'scr-close',kind:'btn',x:cx,y:0,w,click:closeScreen})}
   return b;
 }
 
 /* ---------- screens ---------- */
 const SCRN={};
-const secs=[['appearance','Appearance'],['cursor','Cursor'],['start','Start screen'],['window','Window']],secsShort={appearance:'Look',cursor:'Cursor',start:'Start',window:'Window'};
-function openScreen(id,sec){
-  MENU=null;SEL=null;closeCtx();stopEdit();SCR={id,sec:sec||'appearance',sy:0,pv:'wide',max:0,bh:0};UI.focus=null;
+function openScreen(id){
+  MENU=null;SEL=null;closeCtx();stopEdit();SCR={id,sy:0,pv:'wide',max:0,bh:0};UI.focus=null;
   if(id==='setup'){SU.start=S.start.on;SU.claude=true;SU.prog=null;SU.msg='';UI.focus='su-claude'}else if(id==='plugins')UI.focus='pl-q'
   paint();
 }
 function closeScreen(){SCR=null;stopEdit();UI.focus=null;paint()}
-function setSec(n){SCR.sec=n;SCR.sy=0;stopEdit();paint()}
-const change=()=>{save();applyAll()};
-const TRY={v:'templebash'},FMSG={start:'',bg:''},SU={start:true,claude:true,prog:null,msg:''};
+const change=()=>{save();applyAll();swAfter()};
+const FMSG={start:'',bg:''},SU={start:true,claude:true,prog:null,msg:''};
 function pvBox(iw,hmax){
   /* the live start screen, drawn in the terminal theme (class tp) inside the dark screen */
   const wsel=SCR.pv==='small'?Math.min(iw,36):iw,b=new Buf(iw,0);
@@ -994,128 +1074,9 @@ function pvBox(iw,hmax){
 function previewSpec(sec,hmax){
   return {title:'preview',hot:'p',full:true,draw:(f,iw)=>{
     f.cho('pvw',[['wide','Wide'],['small','Small']],SCR.pv,v=>{SCR.pv=v;paint()});f.nl();
-    if(sec==='window')winPreview(f,iw);else{const b=pvBox(iw,hmax);f.b.blit(b,0,f.y);f.y+=b.h}
+    const b=pvBox(iw,hmax);f.b.blit(b,0,f.y);f.y+=b.h
   }};
 }
-function winPreview(f,iw){
-  const h=11,b=f.b,y0=f.y;b.grow(y0+h);
-  const wx=2,wy=1,ww=iw-4,wh=h-2,st=S.panes.line,half=Math.floor(ww/2),bc=PCLS[S.panes.color],dis=(x,w,num,title,l1,l2,act)=>{
-    b.box(x,y0+wy,w,wh,st,{bc:act?'ac':bc,title:[[String(num),'ac b'],[' '+title,act?'fg b':'dm']]});
-    b.put(x+2,y0+wy+1,'$ ','dm');b.put(x+4,y0+wy+1,l1,'fg');b.put(x+2,y0+wy+2,l2,'fg');};
-  dis(wx,half,1,'main','ls','docs  src',true);dis(wx+half,ww-half,2,'shell 2','git status','clean',false);
-  for(let yy=y0;yy<y0+h;yy++)for(let xx=0;xx<iw;xx++){const k=yy*b.w+xx;b.cl[k]=(b.cl[k]?b.cl[k]+' ':'')+'tq'}
-  f.y+=h;SCR.ovlRect=[0,y0,iw,h,wx,y0+wy,ww,wh];
-}
-const ctrRows=()=>{
-  const p=PAL[S.theme],ansi=['red','green','yellow','blue','magenta','cyan'],low=ansi.reduce((m,n)=>{const r=ratio(p[n],p.bg);return r<m[1]?[n,r]:m},['',99]);
-  return [['Text',ratio(p.fg,p.bg)],['Dim text',ratio(p.dim,p.bg)],['Dim on menus',ratio(p.dim,p.bg2)],['Accent',ratio(p.acc,p.bg)],['Accent label',ratio(p.accfg,p.acc)],['Lowest ANSI ('+low[0]+')',low[1]]];
-};
-function secSpecs(sec,wide,hmax){
-  const L=[];
-  if(sec==='appearance'){
-    L.push({title:'theme',hot:'t',full:true,draw:f=>{
-      Object.keys(THEMES).forEach(k=>{
-        f.rad('th-'+k,THEMES[k].name.padEnd(9),S.theme===k,()=>setTheme(k));
-        ['bg','bg3','faint','dim','acc','fg','red','green','yellow'].forEach(n=>f.t('\u2588','q-'+k+'-'+n));
-        f.t('  '+THEMES[k].desc,'dm');f.nl()});
-      f.nl();f.p('A theme also sets its cursor, start template, text box and text art. Change them afterwards in the other sections.')}});
-    L.push({title:'font size',hot:'f',draw:f=>{f.t('Size ');f.sld('fs',S.fs,11,22,v=>{S.fs=v;save();applyAll()},{w:14,fmt:v=>v+' px'});f.nl();f.p('One size for every character, so everything stays on the grid.')}});
-    L.push({title:'readability',hot:'r',draw:(f,iw)=>{
-      ctrRows().forEach(r=>{f.t(r[0].padEnd(Math.min(24,iw-12)),'fg');f.t(r[1].toFixed(1)+':1 ',r[1]>=4.5?'gn':'rd');f.t(r[1]>=4.5?'AA':'low',r[1]>=4.5?'gn':'rd');f.nl()});
-      f.nl();['red','green','yellow','blue','magenta','cyan'].forEach(n=>{f.t(' '+n+' ','tp q-'+S.theme+'-'+n+' b')});f.t(' dim ','tp q-'+S.theme+'-dim');
-      f.nl();f.p('Colours are those of the '+THEMES[S.theme].name+' terminal theme, each on its own background. This screen stays dark in every theme.')}});
-  }
-  if(sec==='cursor'){
-    L.push({title:'shape',hot:'s',draw:f=>{Object.keys(SHAPES).forEach(k=>{f.rad('sh-'+k,SHAPEG[k]+' '+SHAPES[k],S.cursor.shape===k,()=>{S.cursor.shape=k;change()});f.nl()})}});
-    L.push({title:'motion',hot:'m',draw:f=>{
-      f.chk('c-blink','Blink',S.cursor.blink,v=>{S.cursor.blink=v;change()});f.nl();
-      f.chk('c-glide','Smooth glide between positions',S.cursor.glide,v=>{S.cursor.glide=v;change()});f.nl();
-      f.chk('c-trail','Trail behind the cursor',S.cursor.trail,v=>{S.cursor.trail=v;change()});f.nl();
-      f.t('Speed ');f.sld('c-speed',S.cursor.speed,.5,2,v=>{S.cursor.speed=v;save();root.style.setProperty('--cs',v);paint()},{w:12,step:.25,fmt:v=>v+'\u00d7'})}});
-    L.push({title:'reduced motion',hot:'r',draw:f=>{
-      f.chk('c-resp','Follow my system setting',S.cursor.respect,v=>{S.cursor.respect=v;change()});f.nl();
-      f.chk('c-sim','Preview with reduced motion on',S.cursor.sim,v=>{S.cursor.sim=v;change()});f.nl();
-      if(rmActive())f.p('Reduced motion is on, so blink, glide and trail are paused. The checkboxes keep your choices.','ye')}});
-    L.push({title:'try it',hot:'t',full:true,draw:f=>{
-      f.t('$ ','gn b');f.fld('try',30,()=>TRY.v,v=>{TRY.v=v},40);f.nl();f.p('Select the field with Enter or a click, type, then use Home, End and the arrow keys to see glide and trail.')}});
-  }
-  if(sec==='start'){
-    const st=S.start,titled=st.box==='titled';
-    if(!wide)L.push(previewSpec('start',hmax));
-    L.push({title:'show',hot:'s',draw:f=>{f.chk('s-on','Start screen in the first view',st.on,v=>{st.on=v;change()});f.nl();f.p('Only the first main view shows it. New tabs and splits open with a plain prompt.')}});
-    L.push({title:'art',hot:'a',draw:f=>{
-      LIB.concat(userImgs).forEach(i=>{f.rad('a-'+i.id,i.name,st.img===i.id,()=>{st.img=i.id;change()});
-        if(i.url)f.btn('a-rm-'+i.id,'x',()=>{userImgs=userImgs.filter(u=>u!==i);store.set('userimgs',userImgs);if(st.img===i.id)st.img=THEMES[S.theme].img;change()});f.sp(2)});
-      f.nl(2);f.btn('a-add','Add image',()=>$('#fileIn').click());f.nl();
-      f.p(FMSG.start||'SVG, PNG, JPEG, WebP or GIF. Always drawn as text, background removed. Stays in this browser.')}});
-    L.push({title:'text art',hot:'t',draw:(f,iw)=>{
-      Object.keys(SETS).forEach(k=>{f.rad('cs-'+k,SETS[k].padEnd(7),st.cs===k,()=>{st.cs=k;change()});f.t(RAMPS[k].slice(1).join(''),'ac');f.nl()});
-      Object.keys(SYMC).forEach(k=>{f.rad('sc-'+k,SYMC[k],st.sc===k,()=>{st.sc=k;change()});f.sp(2)});f.nl(2);
-      f.t('Detail ');f.sld('cols',st.cols,24,110,v=>{st.cols=v;save();paint()},{w:Math.min(20,iw-22),step:2,fmt:v=>v+' columns'});f.nl();
-      f.p('Detail is the most columns the art may use.')}});
-    L.push({title:'template',hot:'m',draw:f=>{
-      Object.keys(TPLS).forEach(k=>{f.rad('tp-'+k,TPLS[k],st.tpl===k,()=>{st.tpl=k;if(TPRESET[k])Object.assign(st,TPRESET[k]);change()});f.nl()});
-      f.btn('tp-reset',"Use this theme's default",()=>{const T=THEMES[S.theme];Object.assign(st,{tpl:T.tpl,img:T.img,box:T.box});change();toast('Start screen reset to the '+T.name+' default.')})}});
-    L.push({title:'text',hot:'x',draw:(f,iw)=>{
-      const list=titled?st.boxes:st.blocks,labels=titled?BOXGRP:BLOCKS;
-      list.forEach((b,i)=>{f.chk('b-'+b.id,labels[b.id].padEnd(12),b.on,v=>{b.on=v;change()});
-        [['\u2191',-1,'up'],['\u2193',1,'dn']].forEach(([g,d,n])=>f.btn('mv-'+b.id+n,g,()=>{const j=i+d;[list[i],list[j]]=[list[j],list[i]];UI.focus='mv-'+b.id+n;change()},false,(d<0&&i===0)||(d>0&&i===list.length-1)));f.nl()});
-      f.nl();
-      if(titled){f.t('Box title ');f.fld('ctitle',24,()=>st.customTitle,v=>{st.customTitle=v;save();paint()},24);f.nl()}
-      f.t('Custom text ');f.fld('ctext',Math.max(10,iw-14),()=>st.custom,v=>{st.custom=v;save();paint()},80)}});
-    L.push({title:'text box',hot:'b',draw:f=>{Object.keys(BOXES).forEach(k=>{f.rad('bx-'+k,BOXG[k]+' '+BOXES[k],st.box===k,()=>{st.box=k;change()});f.nl()})}});
-    L.push({title:'titled box border',hot:'l',draw:f=>{
-      if(!titled)f.p('Choose Titled boxes in Text box to use these.');
-      Object.keys(LINES).forEach(k=>{const g=BOXCH[k==='none'?'none':k];f.rad('ln-'+k,g[0]+g[4]+' '+LINES[k],st.line===k,()=>{st.line=k;change()},!titled);f.nl()});f.nl();
-      Object.keys(FILLS).forEach(k=>{f.rad('fl-'+k,{none:'  ',soft:'\u2591\u2591',solid:'\u2588\u2588'}[k]+' '+FILLS[k],st.fill===k,()=>{st.fill=k;change()},!titled);f.sp(2)})}});
-    L.push({title:'width',hot:'w',draw:f=>{
-      f.rad('w-r','Fills the window',st.wmode==='responsive',()=>{st.wmode='responsive';change()});f.nl();
-      f.rad('w-m','Max width',st.wmode==='max',()=>{st.wmode='max';change()});f.nl();
-      f.t('Max ');f.sld('maxw',st.maxw,360,960,v=>{st.maxw=v;save();paint()},{w:12,step:20,fmt:v=>v+' px',off:st.wmode!=='max'})}});
-    L.push({title:'small window',hot:'s',draw:f=>{
-      f.chk('sstack','Stack art and text',st.stack,v=>{st.stack=v;change()});f.nl();
-      f.rad('al-c','Centered',st.align==='center',()=>{st.align='center';change()},!st.stack);f.sp(2);f.rad('al-l','Left',st.align==='left',()=>{st.align='left';change()},!st.stack);f.nl(2);
-      f.p('Small means narrower than about '+STACKCOLS+' columns. Use the small window size above the terminal to see it.')}});
-  }
-  if(sec==='window'){
-    const w=S.win;
-    if(!wide)L.push(previewSpec('window',hmax));
-    L.push({title:'see-through',hot:'s',draw:(f,iw)=>{
-      f.chk('w-keep','Keep text readable',w.keep!==false,v=>{w.keep=v;save();applyWin();paint()});f.nl();
-      f.t('Transparency ');f.sld('w-tr',w.keep!==false?Math.min(w.tr,WIN.maxT):w.tr,0,100,v=>{w.tr=v;save();applyWin();paint()},{w:Math.min(20,iw-24),hi:w.keep!==false?WIN.maxT:100,fmt:v=>v+'%'});f.nl();
-      f.p(w.keep!==false?(WIN.limited?'Held at '+WIN.maxT+'% for this theme and desktop. More would drop some text below 4.5:1 contrast. Your '+w.tr+'% comes back if you turn the box off.':'Goes up to '+WIN.maxT+'% on this theme and desktop before text would drop below 4.5:1 contrast. A thin outline in the terminal colour grows as it gets more see-through.'):'No limit. Text may be hard to read on a busy or bright desktop. A thin outline in the terminal colour grows with transparency to help.',w.keep!==false?'dm':'ye');
-      f.nl();f.t('Blur ');f.sld('w-blur',w.blur,0,30,v=>{w.blur=v;save();applyWin();paint()},{w:Math.min(20,iw-12),fmt:v=>v+' px'});f.nl();
-      f.p('Blur softens the desktop behind the window. It shows once transparency is above 0%.')}});
-    L.push({title:'background image',hot:'b',draw:(f,iw)=>{
-      [{id:'none',name:'None'}].concat(bgImgs).forEach(i=>{f.rad('bg-'+i.id,i.name,w.img===i.id,()=>{w.img=i.id;change()});
-        if(i.url)f.btn('bg-rm-'+i.id,'x',()=>{bgImgs=bgImgs.filter(u=>u!==i);store.set('bgimgs',bgImgs);if(w.img===i.id)w.img='none';change()});f.sp(2)});
-      f.nl(2);f.btn('bg-add','Add image',()=>$('#bgFileIn').click());f.nl();
-      f.p(FMSG.bg||'Your own file only, shown as it is behind the text. Stays in this browser.');
-      f.nl();f.t('Dim ');f.sld('w-dim',w.dim,0,100,v=>{w.dim=v;save();applyWin();paint()},{w:Math.min(20,iw-18),fmt:v=>v+'%'+(WIN.hasImg&&v/100<WIN.df?' (applies '+Math.round(WIN.df*100)+'%)':'')});f.nl();
-      if(WIN.hasImg&&w.dim/100<WIN.df)f.p('Dimming raised to '+Math.round(WIN.df*100)+'% so text stays readable on the brightest parts of the image.','ye');
-      if(WIN.hasImg)f.p('Your image sits behind the text and covers the see-through effect.')}});
-    L.push({title:'pane lines',hot:'p',full:true,draw:f=>{
-      f.t('Style ');f.cho('pl-style',Object.entries(PLINES),S.panes.line,v=>{S.panes.line=v;save();paint()});f.nl(2);
-      f.t('Colour ');Object.keys(PCOLS).forEach(k=>{f.rad('pc-'+k,[['\u2588\u2588',PCLS[k]],[' '+PCOLS[k],S.panes.color===k?'fg':'dm']],S.panes.color===k,()=>{S.panes.color=k;save();paint()});f.sp(1)});f.nl(2);
-      f.p('Lines go between split panes. The active pane\'s lines use the accent. The sample above shows the current style.')}});
-    L.push({title:'split panes',hot:'s',full:true,draw:f=>{
-      f.btn('sp-r','Split right',()=>{closeScreen();splitSession(A(),'right')});f.sp(1);f.btn('sp-d','Split down',()=>{closeScreen();splitSession(A(),'down')});f.nl(2);
-      f.p('Also /split right, /split down and /close. Alt+arrows move focus, Alt+Shift+arrows swap panes, Ctrl+Alt+arrows resize. Drag a title line to move a pane, drag a seam between panes to resize.')}});
-  }
-  return L;
-}
-SCRN.settings=function(W,H){
-  const sec=SCR.sec,wide=W>=100&&(sec==='start'||sec==='window'),sw=wide?clamp(Math.floor(W*.42),44,64):0;
-  const idx=secs.findIndex(s=>s[0]===sec),go=n=>()=>setSec(n);
-  const head=headBuf(W,null,secs.map(([id,label],i)=>({id:'sec-'+id,label:W<64?secsShort[id]:label,on:id===sec,go:go(id),step:d=>{const n=secs[(i+d+secs.length)%secs.length][0];setSec(n);UI.focus='sec-'+n}})));
-  const L={head,sw,side:null};
-  let ovl=null;
-  if(wide){const sb=new Buf(sw,H-1),sp=previewSpec(sec,H-4),bx=rbox(sp,sw,H-1);sb.blit(bx,0,0);L.side=sb;if(SCR.ovlRect&&sec==='window'){ovl={rects:[[2+SCR.ovlRect[0],1+SCR.ovlRect[1],SCR.ovlRect[2],SCR.ovlRect[3]],[2+SCR.ovlRect[4],1+SCR.ovlRect[5],SCR.ovlRect[6],SCR.ovlRect[7]]],fixed:true}}}
-  const body=boxLayout(W-sw,secSpecs(sec,wide,H-6));L.body=body;
-  if(!wide&&sec==='window'&&SCR.ovlRect){const pv=SCR.ovlRect;ovl={rects:[[2+pv[0],1+pv[1],pv[2],pv[3]],[2+pv[4],1+pv[5],pv[6],pv[7]]],fixed:false}}
-  L.ovl=ovl;return L;
-};
-
 /* ---------- plugins ---------- */
 const P0=[
  {id:'c1',side:'claude',kind:'local',name:'sample-git-helper',desc:'Commit messages and branch tidying.',cmds:[['/sample-commit','Draft a commit message from staged changes'],['/sample-tidy','List merged branches you can delete']],installed:true,on:true},
@@ -1427,7 +1388,7 @@ $('#openSetup').addEventListener('click',()=>openScreen('setup'));
 let lastCur=null,lastCtx='';
 function placeCursor(){
   if(!CUR){curEl.hidden=true;lastCur=null;return}
-  const cs=S.cursor,rm=rmActive(),foc=document.activeElement===kb,ctx=(SCR?SCR.id+SCR.sec:'t'+(wt?wt.id:0)+':'+(A()?A().id:0))+':'+(UI.edit||'');
+  const cs=S.cursor,rm=rmActive(),foc=document.activeElement===kb,ctx=(SCR?SCR.id:'t'+(wt?wt.id:0)+':'+(A()?A().id:0))+':'+(UI.edit||'');
   curEl.hidden=false;curEl.dataset.shape=cs.shape;curEl.dataset.blink=cs.blink&&!rm?'on':'off';curEl.dataset.glide=cs.glide&&!rm?'on':'off';curEl.dataset.focus=foc?'on':'off';
   curEl.style.width=cw+'px';curEl.style.height=lh+'px';
   const nj=ctx!==lastCtx;curEl.classList.toggle('nj',nj);
@@ -1441,22 +1402,14 @@ function placeCursor(){
   }
   lastCur={x:CUR.x,y:CUR.y};lastCtx=ctx;
 }
-function placeOvl(){
-  if(!OVL){ovlEl.hidden=true;return}
-  ovlEl.hidden=false;ovlEl.style.top=OVL.top*lh+'px';ovlEl.style.height=(OVL.bot-OVL.top)*lh+'px';
-  const lt=isLight();
-  if(!ovlEl.firstChild||ovlEl.dataset.lt!==String(lt)){ovlEl.dataset.lt=lt;ovlEl.innerHTML='<div class="wprev">'+wallSVG(1,lt)+'</div><div class="wpwin"></div>'}
-  const [a,w]=OVL.rects,p=ovlEl.firstChild,q=ovlEl.lastChild,set=(n,r)=>{n.style.left=r[0]*cw+'px';n.style.top=r[1]*lh+'px';n.style.width=r[2]*cw+'px';n.style.height=r[3]*lh+'px'};
-  set(p,a);set(q,w);
-}
 let rafP=0;function redrawSoon(){if(!rafP)rafP=requestAnimationFrame(()=>{rafP=0;paint()})}
 function paint(){
   if(!cols||!wt)return;syncTarget();
   let b=frame();
   if(SCR&&NAV.length&&!NAV.some(n=>n.it.id===UI.focus)){UI.focus=NAV.slice().sort((a,c)=>a.y-c.y||a.x-c.x)[0].it.id;b=frame()}
   ITEMS=b.items;LASTB=b;tty.classList.toggle('scr',!!SCR);grid.innerHTML=render(b);
-  placeCursor();placeOvl();
-  const t=SCR?SCR.id+(SCR.id==='settings'?' '+SCR.sec:''):A().title;if(paint.t!==t){paint.t=t;$('#srLive').textContent=SCR?'Screen: '+t:'Terminal: '+t}
+  placeCursor();
+  const t=SCR?SCR.id:A().title;if(paint.t!==t){paint.t=t;$('#srLive').textContent=SCR?'Screen: '+t:'Terminal: '+t}
 }
 
 /* ---------- pointer ---------- */
@@ -1547,7 +1500,6 @@ function screenKey(e){
   if(k==='Enter'||k===' '){e.preventDefault();activate();return}
   if(k==='PageDown'||k==='PageUp'){e.preventDefault();SCR.sy=clamp(SCR.sy+(k==='PageDown'?1:-1)*Math.max(1,SCR.bh-2),0,SCR.max);paint();return}
   if(k==='Home'||k==='End'){e.preventDefault();SCR.sy=k==='Home'?0:SCR.max;paint();return}
-  if(SCR.id==='settings'&&/^[1-4]$/.test(k)){e.preventDefault();const id=secs[+k-1][0];setSec(id);UI.focus='sec-'+id;paint()}
 }
 function termKey(e){
   const s=A(),k=e.key;if(!s)return;
@@ -1570,8 +1522,8 @@ function altCmd(e){
     if(e.ctrlKey){resizeKey(d);return true}
     const n=neighbour(A(),d);if(n){if(e.shiftKey){const t=wt;swapSessions(t,A(),n);paint()}else setActive(n)}return true;
   }
-  const on=(id)=>{e.preventDefault();SCR&&SCR.id===id?closeScreen():openScreen(id,'appearance');return true};
-  if(c==='KeyS')return on('settings');if(c==='KeyP')return on('plugins');
+  const on=(id)=>{e.preventDefault();SCR&&SCR.id===id?closeScreen():openScreen(id);return true};
+  if(c==='KeyS'){e.preventDefault();SW.open?closeSettings():openSettings();return true}if(c==='KeyP')return on('plugins');
   if(c==='KeyN'){e.preventDefault();newWindow();return true}
   if(SCR)return false;
   if(c==='KeyT'){e.preventDefault();newTabCmd();return true}
@@ -1590,13 +1542,14 @@ function onKeyDown(e){
 }
 kb.addEventListener('keydown',onKeyDown);
 document.querySelector('header.pv').addEventListener('click',e=>{if(e.detail>0&&e.target.closest('button'))kb.focus({preventScroll:true})});
-document.addEventListener('keydown',e=>{if(e.target===document.body&&!e.ctrlKey&&!e.metaKey){kb.focus({preventScroll:true})}});
+document.addEventListener('keydown',e=>{if(e.target===document.body&&!e.ctrlKey&&!e.metaKey&&!SW.open){kb.focus({preventScroll:true})}});
 document.addEventListener('visibilitychange',()=>paint());
+document.addEventListener('keydown',e=>{if(SW.open&&e.key==='Escape'&&!SW.el.contains(e.target)&&!CTX){e.preventDefault();closeSettings()}},true);
+window.addEventListener('resize',()=>closeCtx());
 
 
 /* ---------- selection, context menu, second sample window ---------- */
 const themeIds=()=>Object.keys(THEMES),themeName=id=>THEMES[id].name;
-function openSettings(sec,sel){openScreen('settings',sec||'appearance')}
 const isWordCh=c=>c!==undefined&&c!==' '&&c!==''&&!/[\u2500-\u257f\u2800-\u28ff\u2580-\u259f]/.test(c);
 function selRanges(){
   if(!SEL||!LASTB)return [];
@@ -1768,6 +1721,279 @@ function newWindow(){
   draw();inp.focus();
 }
 
+/* ---------- settings: a normal GUI window above the terminal ---------- */
+const SW={open:false,sec:'themes',sel:null,pv:'wide',undo:[],redo:[],base:null,live:[],el:null,main:null,nav:null,last:'',lastT:0,drag:null};
+const SECS=[];   /* [id, label, builder], filled in below in the order of the sidebar */
+let CID=0;
+function h(tag,cls,attrs,...kids){
+  const e=document.createElement(tag);if(cls)e.className=cls;
+  if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;
+    if(k==='on'){for(const ev in v)e.addEventListener(ev,v[ev])}
+    else if(k==='text')e.textContent=v;
+    else if(k==='html')e.innerHTML=v;
+    else if(['value','checked','disabled','id','title','htmlFor','rows','maxLength','hidden','min','max','step','readOnly'].includes(k))e[k]=v;
+    else e.setAttribute(k,v===true?'':v)}
+  kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(String(c)))});
+  return e;
+}
+/* history: every change takes a snapshot first, so undo, redo and "reset to saved" are plain restores */
+const swSnap=()=>JSON.stringify({S,TH:THEMES,PAL,ORIG,TP:typeof OWNT==='undefined'?null:OWNT});
+function swRestore(j){
+  const o=JSON.parse(j);S=o.S;
+  Object.keys(THEMES).forEach(k=>delete THEMES[k]);Object.keys(PAL).forEach(k=>delete PAL[k]);Object.keys(ORIG).forEach(k=>delete ORIG[k]);
+  Object.assign(THEMES,o.TH);Object.assign(PAL,o.PAL);Object.assign(ORIG,o.ORIG);
+  if(o.TP&&typeof restoreTpls==='function')restoreTpls(o.TP);
+  save();saveThemes();if(typeof saveTpls==='function')saveTpls();applyAll();swRender();
+}
+function chg(key,fn,opt){
+  const now=Date.now(),j=swSnap();
+  if(!(SW.last===key&&now-SW.lastT<800)){SW.undo.push(j);if(SW.undo.length>80)SW.undo.shift();SW.redo=[]}
+  SW.last=key;SW.lastT=now;
+  fn();
+  if(opt&&opt.render){save();applyAll();swRender()}else{save();applyAll();swAfter()}
+}
+function swAfter(){if(!SW.open)return;SW.live.forEach(f=>f());swBtns()}
+function swBtns(){
+  if(!SW.el)return;const q=n=>SW.el.querySelector('[data-a="'+n+'"]');
+  q('undo').disabled=!SW.undo.length;q('redo').disabled=!SW.redo.length;q('reset').disabled=!SW.base||SW.base===swSnap();
+}
+function swUndo(){if(!SW.undo.length)return;SW.redo.push(swSnap());SW.last='';swRestore(SW.undo.pop())}
+function swRedo(){if(!SW.redo.length)return;SW.undo.push(swSnap());SW.last='';swRestore(SW.redo.pop())}
+function swReset(){if(!SW.base||SW.base===swSnap())return;SW.undo.push(swSnap());SW.redo=[];SW.last='';swRestore(SW.base)}
+
+/* controls */
+const fieldOf=c=>c.matches('input,select,textarea,button')?c:c.querySelector('input,select,textarea,button');
+function row(label,...ctl){
+  const r=h('div','fr'),f=fieldOf(ctl[0]);
+  if(label){if(!f.id)f.id='sw'+(++CID);r.append(h('label','lb',{htmlFor:f.id,text:label}))}
+  r.append(...ctl);return r;
+}
+function box(title,cls,...kids){const id='sw'+(++CID);return h('section','gb'+(cls?' '+cls:''),{'aria-labelledby':id},h('h3',null,{id,text:title}),...kids)}
+function swHint(text,warn){return h('p','hint'+(warn?' warn':''),{text})}
+function cSwitch(label,get,set){
+  const i=h('input',null,{type:'checkbox',role:'switch',checked:!!get(),on:{change:()=>set(i.checked)}});
+  SW.live.push(()=>{i.checked=!!get()});
+  return h('label','tg',null,i,h('span',null,{text:label}));
+}
+function cSelect(opts,get,set){
+  const s=h('select',null,{on:{change:()=>set(s.value)}},opts.map(o=>h('option',null,{value:o[0],text:o[1]})));
+  s.value=get();SW.live.push(()=>{s.value=get()});return s;
+}
+function cRange(get,set,min,max,step,fmt){
+  const o=h('output',null,{text:fmt?fmt(get()):String(get())}),i=h('input',null,{type:'range',min,max,step,value:get(),on:{input:()=>{o.textContent=fmt?fmt(+i.value):i.value;set(+i.value)}}});
+  SW.live.push(()=>{i.value=get();o.textContent=fmt?fmt(get()):String(get())});
+  return h('span','fr',{style:'margin:0;flex-wrap:nowrap'},i,o);
+}
+function cNum(get,set,min,max,step,label){
+  const i=h('input',null,{type:'number',min,max,step:step||1,value:get(),'aria-label':label,on:{input:()=>{if(i.value===''||isNaN(+i.value))return;const v=clamp(Math.round(+i.value),min,max);set(v)},change:()=>{i.value=get()}}});
+  SW.live.push(()=>{if(document.activeElement!==i)i.value=get()});return i;
+}
+function cText(get,set,max,label,ph){
+  const i=h('input',null,{type:'text',maxLength:max||40,value:get(),'aria-label':label,placeholder:ph,on:{input:()=>set(i.value)}});
+  SW.live.push(()=>{if(document.activeElement!==i)i.value=get()});return i;
+}
+function cColor(get,set,name){
+  const c=h('input',null,{type:'color',value:get(),'aria-label':name+' colour picker'}),x=h('input','hex mono',{type:'text',maxLength:7,value:get(),'aria-label':name+' hex value',spellcheck:'false'});
+  c.addEventListener('input',()=>{x.value=c.value;x.setAttribute('aria-invalid','false');set(c.value)});
+  x.addEventListener('input',()=>{const v=expandHex(x.value);if(v){x.setAttribute('aria-invalid','false');c.value=v;set(v)}else x.setAttribute('aria-invalid','true')});
+  x.addEventListener('change',()=>{x.value=get();x.setAttribute('aria-invalid','false')});
+  SW.live.push(()=>{c.value=get();if(document.activeElement!==x){x.value=get();x.setAttribute('aria-invalid','false')}});
+  return h('span','fr',{style:'margin:0;flex-wrap:nowrap;gap:6px'},c,x);
+}
+const btn=(label,fn,o={})=>h('button','b'+(o.pri?' pri':''),{type:'button',disabled:!!o.off,title:o.title,on:{click:fn}},label);
+
+/* preview helpers: a real terminal sample in the terminal font, drawn in the theme being edited */
+function prePrev(b,fs,lhpx){
+  const p=h('pre','pw grid tp');p.style.cssText='--fs:'+(fs||12)+'px;--lh:'+(lhpx||16)+'px;';p.innerHTML=render(b);p.setAttribute('role','img');p.setAttribute('aria-label','Preview of the terminal');return p;
+}
+
+/* window shell */
+function swBuild(){
+  const t=h('div','sw-t',null,h('h2',null,{id:'swTitle',text:'Settings'}),
+    h('button','x',{type:'button','data-a':'undo','aria-label':'Undo',title:'Undo (Ctrl+Z)',on:{click:swUndo}},'\u21b6'),
+    h('button','x',{type:'button','data-a':'redo','aria-label':'Redo',title:'Redo (Ctrl+Shift+Z)',on:{click:swRedo}},'\u21b7'),
+    h('button','b',{type:'button','data-a':'reset',title:'Go back to how everything was when you opened Settings',on:{click:swReset}},'Reset to saved'),
+    h('button','x',{type:'button','data-a':'close','aria-label':'Close settings',title:'Close (Esc)',on:{click:()=>closeSettings()}},'\u00d7'));
+  SW.nav=h('nav','sw-n',{'aria-label':'Settings sections'});SW.main=h('div','sw-m',{id:'swMain',tabindex:'-1'});
+  const w=h('div','sw',{role:'dialog','aria-modal':'true','aria-labelledby':'swTitle',hidden:true},t,h('div','sw-b',null,SW.nav,SW.main),
+    h('div','sw-fo',null,h('span',null,{text:'Changes apply at once and stay in this browser. Esc closes.'})));
+  SW.el=w;winEl.append(w);
+  t.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button'))return;const r=w.getBoundingClientRect(),pr=winEl.getBoundingClientRect();
+    w.style.left=(r.left-pr.left)+'px';w.style.top=(r.top-pr.top)+'px';w.style.transform='none';
+    SW.drag={dx:e.clientX-r.left,dy:e.clientY-r.top};t.setPointerCapture(e.pointerId);e.preventDefault()});
+  t.addEventListener('pointermove',e=>{if(!SW.drag)return;const pr=winEl.getBoundingClientRect();
+    w.style.left=clamp(e.clientX-pr.left-SW.drag.dx,0,Math.max(0,winEl.clientWidth-w.offsetWidth))+'px';w.style.top=clamp(e.clientY-pr.top-SW.drag.dy,0,Math.max(0,winEl.clientHeight-w.offsetHeight))+'px'});
+  const end=()=>{SW.drag=null};t.addEventListener('pointerup',end);t.addEventListener('pointercancel',end);
+  w.addEventListener('keydown',swKey);
+}
+function swKey(e){
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSettings();return}
+  if(e.altKey&&e.code==='KeyS'){e.preventDefault();closeSettings();return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)){e.preventDefault();e.shiftKey?swRedo():swUndo();return}
+  if(e.key==='Tab'){
+    const f=[...SW.el.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.offsetParent!==null&&x.type!=='hidden');
+    if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}
+  }
+}
+function swRender(){
+  if(!SW.open)return;
+  const fe=document.activeElement,key=fe&&SW.main.contains(fe)?fe.getAttribute('data-k'):null,top=SW.main.scrollTop;
+  SW.live=[];SW.nav.replaceChildren(...SECS.map(([id,label])=>h('button',null,{type:'button','aria-current':id===SW.sec?'page':null,'data-sec':id,on:{click:()=>{SW.sec=id;SW.sel=null;swRender();SW.main.scrollTop=0}}},label)));
+  const cur=SECS.find(s=>s[0]===SW.sec)||SECS[0];SW.sec=cur[0];
+  SW.main.replaceChildren(cur[2]());SW.main.setAttribute('aria-label',cur[1]);SW.main.setAttribute('role','region');
+  SW.main.scrollTop=top;
+  if(key){const n=SW.main.querySelector('[data-k="'+key+'"]');if(n)n.focus({preventScroll:true})}
+  swBtns();
+}
+function openSettings(sec,sel){
+  closeCtx();if(!SW.el)swBuild();
+  if(sec&&SECS.some(s=>s[0]===sec))SW.sec=sec;if(sel!=null)SW.sel=sel;
+  if(!SW.open){SW.open=true;SW.base=swSnap();SW.undo=[];SW.redo=[];SW.last='';SW.el.hidden=false;SW.el.style.cssText=''}
+  swRender();
+  const n=SW.nav.querySelector('[aria-current="page"]');if(n)n.focus({preventScroll:true});
+}
+function closeSettings(){
+  if(!SW.open)return;SW.open=false;SW.el.hidden=true;kb.focus({preventScroll:true});paint();
+}
+
+/* ---------- section: themes ---------- */
+const COLROWS=[['bg','Background'],['fg','Text'],['dim','Dim text'],['acc','Accent'],['faint','Border'],['cur','Cursor'],['sel','Selection']];
+const ANSIL=ANSIN.map(n=>n[0].toUpperCase()+n.slice(1)).concat(ANSIN.map(n=>'Bright '+n));
+/* each checked colour: [label, foreground key or ansi index, background key, minimum] */
+function themeChecks(id){
+  const p=PAL[id],c=[['Text',p.fg,p.bg],['Dim text',p.dim,p.bg],['Dim text on panels',p.dim,p.bg2],['Accent',p.acc,p.bg],['Text on selection',p.fg,p.sel]];
+  [1,2,3,4,5,6,9,10,11,12,13,14].forEach(i=>c.push([ANSIL[i],p.ansi[i],p.bg]));
+  return c.map(x=>({label:x[0],r:ratio(x[1],x[2])}));
+}
+const themeLow=id=>themeChecks(id).filter(c=>c.r<4.5);
+function themeSample(id){
+  const p=PAL[id],b=new Buf(46,12,true),T=THEMES[id];
+  b.runs(0,0,[['~/templebash ','bl'],['$ ','gn b'],['ls','fg']],46);
+  b.runs(0,1,[['docs','bl b'],['  ',''],['src','bl b'],['  ',''],['target','bl b'],['  Cargo.toml  LICENSE','fg']],46);
+  b.runs(0,2,[['~/templebash ','bl'],['$ ','gn b'],['git status','fg']],46);
+  b.runs(0,3,[['On branch ','fg'],['main','fg b']],46);
+  b.runs(0,4,[['modified: ','rd'],['src/lib.rs','fg'],['   ','' ],['new: ','gn'],['docs/a.md','fg']],46);
+  b.runs(0,5,[['warning ','ye b'],['slow read ','fg'],['(212 ms)','dm'],['  ','' ],['info ','cy'],['ok','mg']],46);
+  b.runs(0,6,[['dim text, ','dm'],['accent text, ','ac'],['selected text','fg sel'],[' ','' ],['border ','fa'],['\u2500\u2500\u2500\u2500','fa']],46);
+  for(let i=0;i<8;i++){b.put(i*4,8,'   ','ab'+i);b.put(i*4,9,'   ','ab'+(i+8))}
+  b.put(0,11,'~ $ ','dm');b.put(4,11,' ','cub');
+  return b;
+}
+SECS.push(['themes','Themes',function(){
+  const id=S.theme,T=THEMES[id],own=!!T.own,m=h('div'),dot=k=>h('i',null,{style:'background:'+PAL[k].bg}),sw=k=>{const p=PAL[k];return h('span','sws',{'aria-hidden':'true'},[p.bg,p.fg,p.acc,p.red,p.green,p.yellow,p.blue].map(c=>h('i',null,{style:'background:'+c})))};
+  /* list */
+  const list=h('div','tlist',{role:'radiogroup','aria-label':'Theme'});
+  Object.keys(THEMES).forEach(k=>{
+    const nm=h('span','nm',{text:THEMES[k].name});if(k===id)SW.live.push(()=>{nm.textContent=THEMES[k].name});
+    const b=h('button','trow',{type:'button',role:'radio','aria-checked':String(k===id),'data-k':'th-'+k,tabindex:k===id?'0':'-1',
+      on:{click:()=>{if(k!==S.theme)chg('theme',()=>setTheme(k),{render:true})},
+        keydown:e=>{const ks=Object.keys(THEMES),i=ks.indexOf(k),d=e.key==='ArrowDown'||e.key==='ArrowRight'?1:e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();const n=ks[(i+d+ks.length)%ks.length];chg('theme',()=>setTheme(n),{render:true});const x=SW.main.querySelector('[data-k="th-'+n+'"]');if(x)x.focus()}}}},
+      sw(k),nm,h('span','tg2',{text:THEMES[k].own?'yours':'built in'}));
+    list.append(b);
+  });
+  const acts=h('div','acts',null,
+    btn('Duplicate',()=>chg('dup',()=>{const n=themeDup(id);setTheme(n)},{render:true})),
+    btn('Delete',()=>chg('del',()=>themeDel(id),{render:true}),{off:!own,title:own?'Delete this theme':'Built-in themes cannot be deleted'}),
+    btn('Reset',()=>chg('reset',()=>themeReset(id),{render:true}),{title:own?'Back to the colours it had when you made it':'Back to the original colours'}));
+  m.append(h('div','gbs',null,
+    box('Themes',null,list,acts,own?h('div','fr',{style:'margin-top:12px'},h('label','lb',{htmlFor:'swname',text:'Name'}),h('input',null,{id:'swname',type:'text',maxLength:24,value:T.name,'data-k':'name',on:{input:e=>chg('name',()=>themeRename(id,e.target.value),{render:false}),change:e=>{e.target.value=THEMES[id].name}}})):swHint('Built-in themes keep their name. Duplicate one to get a theme of your own.')),
+    box('Preview',null,(()=>{const holder=h('div');const draw=()=>{holder.replaceChildren(prePrev(themeSample(S.theme),12,16))};draw();SW.live.push(draw);return holder})(),
+      (()=>{const p=h('p','hint',{role:'status','aria-live':'polite'});const u=()=>{const low=themeLow(S.theme);p.className='hint'+(low.length?' warn':'');p.textContent=low.length?'Contrast under 4.5:1 for '+low.map(c=>c.label+' ('+c.r.toFixed(1)+':1)').join(', ')+'. Text in these colours may be hard to read.':'Every checked text colour reaches 4.5:1 against its background.'};u();SW.live.push(u);return p})())));
+  /* colours */
+  const chk={bg:null,fg:p=>ratio(p.fg,p.bg),dim:p=>ratio(p.dim,p.bg),acc:p=>ratio(p.acc,p.bg),faint:null,cur:p=>ratio(p.cur,p.bg),sel:p=>ratio(p.fg,p.sel)};
+  const chip=(f,min)=>{const c=h('span','chip');const u=()=>{const r=f(PAL[S.theme]);c.textContent=r.toFixed(1)+':1';c.className='chip'+(r<min?' low':'');c.title=r<min?'Under '+min+':1':'Reaches '+min+':1'};u();SW.live.push(u);return c};
+  const cols=box('Colours',null);
+  COLROWS.forEach(([k,label])=>{const r=row(label,cColor(()=>PAL[S.theme][k],v=>chg('c-'+k,()=>themeSet(S.theme,k,v)),label));r.classList.add('cr');r.append(chk[k]?chip(chk[k],k==='cur'?3:4.5):h('span','chip'));cols.append(r)});
+  cols.append(swHint('Ratios are against the background (the selection ratio is text on selection). Text should reach 4.5:1; the cursor 3:1.'));
+  const an=box('ANSI colours',null),g=h('div','cg');
+  ANSIL.forEach((label,i)=>{const r=row(label,cColor(()=>PAL[S.theme].ansi[i],v=>chg('a-'+i,()=>themeSetAnsi(S.theme,i,v)),label));
+    r.classList.add('cr');r.append(i&&i!==7&&i!==8&&i!==15?chip(p=>ratio(p.ansi[i],p.bg),4.5):h('span','chip'));g.append(r)});
+  an.append(g);
+  m.append(h('div','gbs',null,cols,an));
+  /* defaults and import/export */
+  const dflt=box('Defaults of this theme',null,
+    row('Start screen template',cSelect(tplOpts(),()=>THEMES[S.theme].tpl,v=>chg('d-tpl',()=>{THEMES[S.theme].tpl=v;saveThemes();themeDefaultsApply()}))),
+    row('Text art',cSelect(artOpts(),()=>THEMES[S.theme].img,v=>chg('d-img',()=>{THEMES[S.theme].img=v;saveThemes();themeDefaultsApply()}))),
+    row('Default cursor',btn('Use the current cursor',()=>chg('d-cur',()=>{THEMES[S.theme].cur={shape:S.cursor.shape,blink:S.cursor.blink,glide:S.cursor.glide,trail:S.cursor.trail};saveThemes()}),{title:'Remember the current cursor settings as this theme\u2019s cursor'})),
+    swHint('Picking a theme also sets its template, text art and cursor.'));
+  const ta=h('textarea','mono',{id:'swjson',rows:7,spellcheck:'false','aria-label':'Theme as JSON',placeholder:'Export fills this box. Paste a theme here to import it.'}),msg=h('p','hint',{role:'status','aria-live':'polite'}),file=h('input',null,{type:'file',accept:'application/json,.json','aria-label':'Import a theme file',style:'max-width:100%'});
+  const imp=txt=>{try{const n=chg('import',()=>{const n=themeImport(txt);setTheme(n);return n},{render:true});msg.textContent=''}catch(e){msg.textContent=e.message;msg.className='hint warn'}};
+  file.addEventListener('change',()=>{const f=file.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ta.value=String(r.result).slice(0,60000);importFrom(ta.value)};r.readAsText(f)});
+  function importFrom(txt){
+    /* chg pushes undo before the call; validate first so a bad file leaves no empty undo step */
+    try{const probe=JSON.parse(txt);if(!isObj(probe)||probe['templebash-theme']!==1||!isObj(probe.colors))throw new Error('This is not a templebash theme file.')}catch(e){msg.className='hint warn';msg.textContent=e instanceof SyntaxError?'That is not valid JSON.':e.message;return}
+    try{chg('import',()=>{const n=themeImport(txt);setTheme(n)},{render:true})}catch(e){msg.className='hint warn';msg.textContent=e.message;return}
+  }
+  const ie=box('Import and export',null,ta,h('div','acts',null,
+    btn('Export this theme',()=>{ta.value=themeExport(S.theme);msg.className='hint';msg.textContent='Exported "'+THEMES[S.theme].name+'". Copy it, or use the downloaded file.';
+      try{const a=h('a',null,{href:URL.createObjectURL(new Blob([ta.value],{type:'application/json'})),download:THEMES[S.theme].name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.templebash-theme.json'});document.body.append(a);a.click();a.remove()}catch(e){}}),
+    btn('Import from the box',()=>importFrom(ta.value))),
+    h('div','fr',{style:'margin-top:10px'},h('label','lb',{htmlFor:'swfile',text:'Or a file'}),(file.id='swfile',file)),msg);
+  m.append(h('div','gbs',null,dflt,ie));
+  return m;
+}]);
+function themeDefaultsApply(){const T=THEMES[S.theme];Object.assign(S.start,{tpl:T.tpl,img:T.img})}
+
+/* ---------- section: cursor ---------- */
+SECS.push(['cursor','Cursor',function(){
+  const c=S.cursor,m=h('div'),set=(k,v)=>chg('cu-'+k,()=>{c[k]=v;if(k==='speed')root.style.setProperty('--cs',v)});
+  const pv=h('pre','pw grid tp',{role:'img','aria-label':'Cursor preview'});pv.style.cssText='--fs:14px;--lh:20px';
+  const cp=h('span','cpv',{text:' '}),line=h('span',null,{text:'~/templebash $ ls -la '});pv.append(line,cp);
+  const upd=()=>{cp.dataset.shape=S.cursor.shape;cp.dataset.blink=S.cursor.blink&&!rmActive()?'on':'off'};upd();SW.live.push(upd);
+  m.append(h('div','gbs',null,
+    box('Shape',null,row('Shape',cSelect(Object.entries(SHAPES),()=>c.shape,v=>set('shape',v))),pv),
+    box('Motion',null,row(null,cSwitch('Blink',()=>c.blink,v=>set('blink',v))),row(null,cSwitch('Smooth glide between positions',()=>c.glide,v=>set('glide',v))),row(null,cSwitch('Trail behind the cursor',()=>c.trail,v=>set('trail',v))),
+      row('Speed',cRange(()=>c.speed,v=>set('speed',v),.5,2,.25,v=>v+'\u00d7'))),
+    box('Reduced motion',null,row(null,cSwitch('Follow my system setting',()=>c.respect,v=>set('respect',v))),row(null,cSwitch('Preview with reduced motion on',()=>c.sim,v=>set('sim',v))),
+      (()=>{const p=swHint('');const u=()=>{p.textContent=rmActive()?'Reduced motion is on, so blink, glide and trail are paused. Your choices are kept.':'Reduced motion is off.'};u();SW.live.push(u);return p})()),
+    swHint('The terminal behind this window uses the same cursor.')));
+  return m;
+}]);
+
+/* ---------- section: window ---------- */
+SECS.push(['window','Window',function(){
+  const w=S.win,m=h('div'),set=(k,v)=>chg('w-'+k,()=>{w[k]=v});
+  const wallHolder=h('div','wpv',{'aria-hidden':'true'}),pane=h('div','wpv-w'),pre=h('pre','grid tq');pre.style.cssText='--fs:12px;--lh:16px';
+  pane.append(pre);
+  const drawPv=()=>{
+    const lt=isLight();if(wallHolder.dataset.lt!==String(lt)){wallHolder.dataset.lt=lt;wallHolder.innerHTML=wallSVG(3,lt);wallHolder.append(pane)}
+    const b=new Buf(40,7,true),st=S.panes.line,bc=PCLS[S.panes.color];
+    b.box(0,0,19,7,st,{bc:'ac',title:[['1','ac b'],[' main','fg b']]});b.put(2,1,'$ ls','fg');b.put(2,2,'docs  src','fg');
+    b.box(19,0,21,7,st,{bc,title:[['2','ac b'],[' shell 2','dm']]});b.put(21,1,'$ git status','fg');b.put(21,2,'clean','fg');
+    pre.innerHTML=render(b)};
+  drawPv();SW.live.push(drawPv);
+  const keep=w.keep!==false;
+  const note=swHint('');const nu=()=>{const k=w.keep!==false;note.className='hint'+(k?'':' warn');note.textContent=k?(WIN.limited?'Held at '+WIN.maxT+'% for this theme and desktop. More would drop some text below 4.5:1 contrast. Your '+w.tr+'% comes back if you turn the box off.':'Goes up to '+WIN.maxT+'% on this theme and desktop before text would drop below 4.5:1 contrast.'):'No limit. Text may be hard to read on a busy or bright desktop. A thin outline in the terminal colour grows with transparency to help.'};nu();SW.live.push(nu);
+  const imgs=[{id:'none',name:'None'}].concat(bgImgs),il=h('div','tlist',{role:'radiogroup','aria-label':'Background image'});
+  imgs.forEach(i=>{il.append(h('div','fr',{style:'margin:0;flex-wrap:nowrap'},
+    h('button','trow',{type:'button',role:'radio','aria-checked':String(w.img===i.id),on:{click:()=>chg('w-img',()=>{w.img=i.id},{render:true})}},h('span','nm',{text:i.name})),
+    i.url?h('button','x',{type:'button','aria-label':'Remove image '+i.name,on:{click:()=>chg('w-imgrm',()=>{bgImgs=bgImgs.filter(u=>u!==i);store.set('bgimgs',bgImgs);if(w.img===i.id)w.img='none'},{render:true})}},'\u00d7'):null))});
+  const dm=swHint('');const du=()=>{dm.className='hint'+(WIN.hasImg&&w.dim/100<WIN.df?' warn':'');dm.textContent=WIN.hasImg&&w.dim/100<WIN.df?'Dimming raised to '+Math.round(WIN.df*100)+'% so text stays readable on the brightest parts of the image.':(FMSG.bg||'Your own file only, shown behind the text. Stays in this browser.')};du();SW.live.push(du);
+  m.append(h('div','gbs',null,
+    box('Font',null,row('Font size',cRange(()=>S.fs,v=>chg('fs',()=>{S.fs=v}),11,22,1,v=>v+' px')),swHint('One size for every character, so everything stays on the grid.')),
+    box('See-through',null,row(null,cSwitch('Keep text readable',()=>w.keep!==false,v=>set('keep',v))),
+      row('Transparency',cRange(()=>w.keep!==false?Math.min(w.tr,WIN.maxT):w.tr,v=>set('tr',v),0,100,1,v=>v+'%')),note,
+      row('Blur',cRange(()=>w.blur,v=>set('blur',v),0,30,1,v=>v+' px')),swHint('Blur softens the desktop behind the window. It shows once transparency is above 0%.')),
+    box('Preview',null,wallHolder),
+    box('Background image',null,il,h('div','acts',null,btn('Add image\u2026',()=>$('#bgFileIn').click())),dm,
+      row('Dim',cRange(()=>w.dim,v=>set('dim',v),0,100,1,v=>v+'%'))),
+    box('Borders and dividers',null,row('Line style',cSelect(Object.entries(PLINES),()=>S.panes.line,v=>chg('pl',()=>{S.panes.line=v}))),
+      row('Colour',cSelect(Object.entries(PCOLS),()=>S.panes.color,v=>chg('pc',()=>{S.panes.color=v}))),
+      swHint('Lines go between split panes. The active pane uses the accent. Drag a title line to move a pane, drag a seam to resize.'),
+      h('div','acts',null,btn('Split right',()=>{closeSettings();splitSession(A(),'right')}),btn('Split down',()=>{closeSettings();splitSession(A(),'down')})))));
+  return m;
+}]);
+
+/* ---------- section: shortcuts ---------- */
+SECS.push(['keys','Shortcuts',function(){
+  const t=h('table',null,{'aria-label':'Keyboard shortcuts'},h('thead',null,null,h('tr',null,null,h('th',null,{scope:'col',text:'Keys'}),h('th',null,{scope:'col',text:'Does'}))),
+    h('tbody',null,null,SHORTS.map(r=>h('tr',null,null,h('td',null,null,h('kbd',null,{text:r[0]})),h('td',null,{text:r[1]})))));
+  return h('div',null,null,box('Shortcuts','full',t,swHint('Shortcuts are fixed in this preview. The terminal also takes ctrl+c, ctrl+l and the usual line editing keys.')));
+}]);
+const tplOpts=()=>Object.entries(TPLS),artOpts=()=>LIB.concat(userImgs).map(i=>[i.id,i.name]);
+
 /* ---------- own images ---------- */
 function takeFile(input,msgKey,done){input.addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;const m=v=>{FMSG[msgKey]=v;paint()};
@@ -1797,7 +2023,7 @@ function boot(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(resize);
 }
 boot();
-window.__tb={items:()=>ITEMS.map(i=>({id:i.id,kind:i.kind,x:i.x,y:i.y,w:i.w,h:i.h||1})),S:()=>S,paint,dims:()=>({cols,rows,cw,lh}),floor:()=>floorMix(),dimFloor:()=>dimFloor(),text:()=>grid.textContent,tabs:()=>tabs,scr:()=>SCR};
+window.__tb={items:()=>ITEMS.map(i=>({id:i.id,kind:i.kind,x:i.x,y:i.y,w:i.w,h:i.h||1})),S:()=>S,paint,dims:()=>({cols,rows,cw,lh}),floor:()=>floorMix(),dimFloor:()=>dimFloor(),text:()=>grid.textContent,tabs:()=>tabs,scr:()=>SCR,themes:()=>THEMES,pal:()=>PAL};
 })();
 </script>
 </body>
