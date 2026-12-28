@@ -81,7 +81,12 @@ pub fn e<T: std::fmt::Display>(ctx: &str) -> impl FnOnce(T) -> String + '_ {
 
 pub fn spawn(cand: &Candidate, cwd: Option<&PathBuf>) -> Res<Session> {
     let pair = native_pty_system()
-        .openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 })
+        .openpty(PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
         .map_err(e("openpty"))?;
     let mut cmd = CommandBuilder::new(&cand.program);
     cmd.args(&cand.args);
@@ -100,8 +105,9 @@ pub fn spawn(cand: &Candidate, cwd: Option<&PathBuf>) -> Res<Session> {
     let child = pair.slave.spawn_command(cmd).map_err(e("spawn"))?;
     drop(pair.slave);
     let mut reader = pair.master.try_clone_reader().map_err(e("clone reader"))?;
-    let writer: Writer =
-        Arc::new(Mutex::new(pair.master.take_writer().map_err(e("take writer"))?));
+    let writer: Writer = Arc::new(Mutex::new(
+        pair.master.take_writer().map_err(e("take writer"))?,
+    ));
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
@@ -114,9 +120,18 @@ pub fn spawn(cand: &Candidate, cwd: Option<&PathBuf>) -> Res<Session> {
     let term = Term::new(
         Config::default(),
         &Size { cols: 80, rows: 24 },
-        Listener { writer: Arc::clone(&writer) },
+        Listener {
+            writer: Arc::clone(&writer),
+        },
     );
-    Ok(Session { term, parser: Processor::default(), rx, writer, master: pair.master, child })
+    Ok(Session {
+        term,
+        parser: Processor::default(),
+        rx,
+        writer,
+        master: pair.master,
+        child,
+    })
 }
 
 pub fn rows(term: &Term<Listener>) -> Vec<(i32, String)> {
@@ -127,7 +142,10 @@ pub fn rows(term: &Term<Listener>) -> Vec<(i32, String)> {
         let mut s = String::new();
         for c in 0..grid.columns() {
             let cell = &row[Column(c)];
-            if cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
+            if cell
+                .flags
+                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            {
                 continue;
             }
             s.push(cell.c);
@@ -149,13 +167,19 @@ pub fn has_row(term: &Term<Listener>, text: &str) -> bool {
 }
 
 pub fn row_starting(term: &Term<Listener>, prefix: &str) -> Option<String> {
-    rows(term).into_iter().map(|(_, r)| r).find(|r| r.starts_with(prefix))
+    rows(term)
+        .into_iter()
+        .map(|(_, r)| r)
+        .find(|r| r.starts_with(prefix))
 }
 
 pub fn dump(term: &Term<Listener>) -> String {
     let all = rows(term);
-    let tail: Vec<String> =
-        all.into_iter().map(|(_, r)| r).filter(|r| !r.is_empty()).collect();
+    let tail: Vec<String> = all
+        .into_iter()
+        .map(|(_, r)| r)
+        .filter(|r| !r.is_empty())
+        .collect();
     let skip = tail.len().saturating_sub(8);
     format!("grid tail: {:?}", &tail[skip..])
 }
@@ -166,7 +190,10 @@ impl Session {
     }
 
     pub fn send(&self, bytes: &[u8]) -> Res<()> {
-        let mut w = self.writer.lock().map_err(|_| "writer poisoned".to_string())?;
+        let mut w = self
+            .writer
+            .lock()
+            .map_err(|_| "writer poisoned".to_string())?;
         w.write_all(bytes).map_err(e("write"))?;
         w.flush().map_err(e("flush"))
     }
@@ -204,7 +231,10 @@ impl Session {
                 return Ok(());
             }
             if Instant::now() >= end {
-                return Err(format!("timeout ({timeout:?}) waiting for {what}; {}", dump(&self.term)));
+                return Err(format!(
+                    "timeout ({timeout:?}) waiting for {what}; {}",
+                    dump(&self.term)
+                ));
             }
             match self.rx.recv_timeout(Duration::from_millis(20)) {
                 Ok(b) => self.feed(&b),
@@ -218,7 +248,11 @@ impl Session {
 
     pub fn wait_row(&mut self, text: &str, secs: u64) -> Res<()> {
         let t = text.to_string();
-        self.wait(&format!("row {text:?}"), Duration::from_secs(secs), move |g| has_row(g, &t))
+        self.wait(
+            &format!("row {text:?}"),
+            Duration::from_secs(secs),
+            move |g| has_row(g, &t),
+        )
     }
 }
 
@@ -230,7 +264,8 @@ pub fn start(cand: &Candidate, cwd: Option<&PathBuf>) -> Res<(Session, bool)> {
         return Ok((s, true));
     }
     s.send(b"PS1='PROMPT> '\r")?;
-    s.wait_row(PROMPT, 5).map_err(|m| format!("no prompt even after typing PS1; {m}"))?;
+    s.wait_row(PROMPT, 5)
+        .map_err(|m| format!("no prompt even after typing PS1; {m}"))?;
     Ok((s, false))
 }
 
