@@ -1,8 +1,9 @@
 //! What a picture of the grid must show, checked by properties: drivers differ too much for
 //! golden images.
 
+use std::cell::OnceCell;
 use std::io::Write;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tb_core::builtin;
@@ -24,12 +25,23 @@ fn style() -> RenderStyle {
     }
 }
 
+/// One test at a time on the GPU until its thread ends: the Vulkan loader can segfault when one
+/// thread uses a device while another destroys one.
+fn take_gpu() {
+    static GPU: Mutex<()> = Mutex::new(());
+    thread_local!(static HELD: OnceCell<MutexGuard<'static, ()>> = const { OnceCell::new() });
+    HELD.with(|held| {
+        held.get_or_init(|| GPU.lock().unwrap_or_else(PoisonError::into_inner));
+    });
+}
+
 /// A renderer sized for `grid`, or `None`, said out loud, on a machine with no adapter.
 fn renderer(
     grid: GridSize,
     scale: f64,
     style: RenderStyle,
 ) -> Option<(Renderer, Arc<ManualClock>)> {
+    take_gpu();
     let clock = Arc::new(ManualClock::default());
     let empty = PixelSize::default();
     let mut renderer = match Renderer::offscreen(empty, scale, style, clock.clone()) {
