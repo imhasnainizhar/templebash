@@ -34,3 +34,4 @@ the project uses them), constraint (scope, limits).
 | U-25 | "i want top and bottom bar minimal" | business | active, refines U-23 | docs/ledger.md until rules are written |
 | U-26 | "i want settings. whole layout, templates and themes editable in normal looking gui settings when user open settings." | business | active, supersedes U-23 for settings only; U-18 and U-21 still hold there | docs/ledger.md until rules are written |
 | U-27 | "double click or right click should work to open a menu for settings or new window like things" | business | active | docs/ledger.md until rules are written |
+| U-28 | "enhance text based graphics library for user to select between. with more extended graohic which has more stuff to show and take more area" | business | active, extends U-13 and U-20; U-19 still holds for the defaults | docs/ledger.md until rules are written |
