@@ -1,0 +1,41 @@
+{
+ "id": "ringed-planet-small",
+ "name": "Ringed planet",
+ "theme": "neutral",
+ "size": "small",
+ "technique": "ascii-shading",
+ "techniques": ["ascii-shading"],
+ "bg": "dark",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "           ..         `  .    '  *",
+  "  .---       *     .        ..    ",
+  " *    --=     .  .        +**+=:  ",
+  "     .   =*.-=+++=-.⢴⣶⢶⣶⣦-*+=-:.  ",
+  " '        :+****++=--.⠛⢀⡀⠋-=-:.   ",
+  "     ⢀⣠⣴⣾.++++++==-:-:⣠⣾⣧⣿⡿⠁.    +",
+  "    ⣴⣿⢟⣿⠋.+###**+=⢀⣤⣴⣿⣿⠿⠛⠁    +   ",
+  "   ⢀⣤⣠⣔⢾⣦⣤⣀⣠⣤⣤⣴⣶⣾⣿⡿⠛⠋⠉  .         ",
+  "    ⠙⠛⠻⠿⠷⠿⠟⠛⠛⠛⠉⠉---.            ' ",
+  "           .                      ",
+  "   +   +                        * ",
+  " '     *             +      '     "
+ ],
+ "roles": [
+  "...........dd.........d..d....d..t",
+  "..dddd.......d.....d........tt....",
+  ".d....dtt.....d..d........tttttt..",
+  ".....d...ttdddtttdddtttttttttttt..",
+  ".d........ddtttttttddddddfttttt...",
+  ".....ttttddtttttttttdddddtttt....d",
+  "....tttddddtttttttddddtttt....d...",
+  "...tttfdddddddddtttttt..d.........",
+  "....ttttttttttttdddd............d.",
+  "...........d......................",
+  "...t...d........................d.",
+  ".t.....t.............t......d....."
+ ]
+}
