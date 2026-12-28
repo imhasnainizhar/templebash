@@ -185,18 +185,33 @@ pub(crate) fn system_default() -> ShellCommand {
     }
 }
 
-/// Git for Windows' bash if it is installed, else the command prompt.
+/// Looks for Git for Windows in the folders its installers use.
 #[cfg(windows)]
-pub(crate) fn system_default() -> ShellCommand {
-    let git_bash = [
+fn git_bash() -> Option<PathBuf> {
+    [
         ("ProgramFiles", r"Git\bin\bash.exe"),
         ("ProgramFiles(x86)", r"Git\bin\bash.exe"),
         ("LOCALAPPDATA", r"Programs\Git\bin\bash.exe"),
     ]
     .into_iter()
     .filter_map(|(root, rest)| Some(PathBuf::from(std::env::var_os(root)?).join(rest)))
-    .find(|p| p.is_file());
-    let (program, args) = match git_bash {
+    .find(|p| p.is_file())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn is_command_prompt() -> bool {
+    false
+}
+
+#[cfg(windows)]
+pub(crate) fn is_command_prompt() -> bool {
+    git_bash().is_none()
+}
+
+/// Git for Windows' bash if it is installed, else the command prompt.
+#[cfg(windows)]
+pub(crate) fn system_default() -> ShellCommand {
+    let (program, args) = match git_bash() {
         Some(bash) => (bash, vec!["--login".into(), "-i".into()]),
         None => (
             std::env::var_os("ComSpec").map_or_else(|| "cmd.exe".into(), PathBuf::from),

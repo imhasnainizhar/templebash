@@ -10,8 +10,9 @@ use std::time::Instant;
 use tb_core::change::Change;
 use tb_core::clock::SystemClock;
 use tb_core::id::ViewId;
-use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
+use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings, ShellChoice};
 use tb_store::Store;
+use tb_term::ShellCommand;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
@@ -19,6 +20,7 @@ use winit::window::WindowId;
 
 use crate::keys::Zoom;
 use crate::platform;
+use crate::report;
 use crate::terminal::{Effect, Spawner};
 use crate::window::{self, Window};
 
@@ -56,16 +58,24 @@ impl App {
         };
         match Window::open(event_loop, spawner, &settings, self.reduced_motion) {
             Ok(mut window) => {
+                window.terminal.explain_command_prompt(
+                    settings.shell == ShellChoice::Default
+                        && ShellCommand::system_default_is_command_prompt(),
+                );
+                // A settings problem takes the line from the hint above.
                 if let Some(problem) = self.problem.take() {
                     window.terminal.set_notice(problem);
                 }
                 self.windows.insert(window.id(), window);
             }
             Err(error) => {
-                eprintln!("templebash: cannot open a window: {error}");
+                let reason = format!("cannot open a window: {error}");
                 if self.windows.is_empty() {
+                    report::failure(&reason);
                     self.failed = true;
                     event_loop.exit();
+                } else {
+                    eprintln!("templebash: {reason}");
                 }
             }
         }
@@ -214,7 +224,7 @@ pub fn run() -> ExitCode {
     let event_loop = match builder.build() {
         Ok(event_loop) => event_loop,
         Err(error) => {
-            eprintln!("templebash: {error}");
+            report::failure(&format!("cannot start: {error}"));
             return ExitCode::FAILURE;
         }
     };
@@ -241,7 +251,7 @@ pub fn run() -> ExitCode {
         Ok(()) if !app.failed => ExitCode::SUCCESS,
         Ok(()) => ExitCode::FAILURE,
         Err(error) => {
-            eprintln!("templebash: {error}");
+            report::failure(&format!("stopped: {error}"));
             ExitCode::FAILURE
         }
     }

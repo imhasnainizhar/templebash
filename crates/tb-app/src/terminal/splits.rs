@@ -65,18 +65,18 @@ impl Terminal {
             };
             let mut grid = match &session.shell {
                 Ok(shell) => shell.snapshot(),
-                Err(error) => chrome::message(
-                    inner.size,
-                    &[
-                        "templebash could not start a shell.",
-                        error,
-                        if split {
-                            "Press Enter to close this view."
-                        } else {
-                            "Press Enter to close this tab."
-                        },
-                    ],
-                ),
+                Err(error) => {
+                    let mut lines = vec!["templebash could not start a shell.", error];
+                    if cfg!(windows) {
+                        lines.push("Install Git for Windows: https://git-scm.com/download/win");
+                    }
+                    lines.push(if split {
+                        "Press Enter to close this view."
+                    } else {
+                        "Press Enter to close this tab."
+                    });
+                    chrome::message(inner.size, &lines)
+                }
             };
             if view == front && self.composing() {
                 chrome::preedit(&mut grid, &self.preedit);

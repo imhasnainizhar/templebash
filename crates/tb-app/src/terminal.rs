@@ -27,6 +27,8 @@ const SCROLLBACK: usize = 10_000;
 const FAILED_AT_ONCE: Duration = Duration::from_secs(2);
 /// Cells a divider moves for one press of a resize key.
 const RESIZE_STEP: u16 = 2;
+const NEEDS_GIT_BASH: &str =
+    "Linux commands need Git for Windows: https://git-scm.com/download/win";
 
 /// How new tabs get their shells.
 #[derive(Clone)]
@@ -182,6 +184,13 @@ impl Terminal {
     pub fn set_notice(&mut self, notice: String) {
         self.notice = Some(notice);
         self.dirty = true;
+    }
+
+    /// Says why Linux commands are missing when the default shell is the command prompt.
+    pub fn explain_command_prompt(&mut self, fell_back: bool) {
+        if fell_back {
+            self.set_notice(NEEDS_GIT_BASH.into());
+        }
     }
 
     pub fn take_dirty(&mut self) -> bool {
@@ -759,6 +768,8 @@ fn area(window: GridSize, top_bar: bool) -> GridSize {
 
 #[cfg(test)]
 mod tests {
+    mod splits;
+
     use std::sync::mpsc::{self, Receiver};
 
     use tb_core::action::default_shortcuts;
@@ -923,54 +934,17 @@ mod tests {
         assert_eq!(window.effects, [Effect::CloseWindow]);
     }
 
-    // Bugs: a click leaves the keys with the other view; closing one view ends the other's shell
-    // or leaves the window on a view that is gone (BR-term-03).
+    // Bug: without Git for Windows the command prompt opens and nothing says why `ls` is missing.
     #[test]
-    fn a_click_picks_the_view_and_closing_it_leaves_the_other() {
+    fn a_fall_back_to_the_command_prompt_is_explained_until_a_key() {
+        let line = "Linux commands need Git for Windows: https://git-scm.com/download/win";
         let mut window = Window::open();
-        window.run("echo alpha");
-        window.shows("alpha");
-        window.alt('r');
-        window.run("echo bravo");
-        window.shows("bravo");
-        for kind in [
-            MouseKind::Press(MouseButton::Left),
-            MouseKind::Release(MouseButton::Left),
-        ] {
-            window.terminal.mouse(MouseEvent {
-                kind,
-                pos: CellPos::new(5, 5),
-                side: tb_core::input::CellSide::Left,
-                mods: Modifiers::empty(),
-                clicks: 1,
-            });
-        }
-        window.run("echo charlie");
-        window.shows("charlie");
-        assert!(window.view_text().contains("alpha"), "{}", window.screen());
-        assert!(window.screen().contains("bravo"), "{}", window.screen());
+        window.terminal.explain_command_prompt(false);
+        assert!(!window.screen().contains(line), "{}", window.screen());
 
-        window.run("exit");
-        window.wait("closed view", |w| w.terminal.tabs.sessions.len() == 1);
-        assert!(window.effects.is_empty(), "{:?}", window.effects);
-        window.run("echo delta");
-        window.shows("delta");
-        assert!(window.view_text().contains("bravo"), "{}", window.screen());
-    }
-
-    // Bug: the close mark of a tab kills a program in a view that has no focus (BR-term-07).
-    #[cfg(unix)]
-    #[test]
-    fn closing_a_tab_asks_about_every_view_in_it() {
-        let mut window = Window::open();
-        window.run("sleep 60");
-        window.wait("running program", |w| {
-            w.terminal.tabs.active().is_some_and(Session::busy)
-        });
-        window.alt('r');
-        window.alt('t');
-        let effects = window.terminal.close_tab(0);
-        assert!(effects.is_empty() && window.terminal.tabs.len() == 2);
-        assert!(window.screen().contains("still running in this tab"));
+        window.terminal.explain_command_prompt(true);
+        assert!(window.screen().contains(line), "{}", window.screen());
+        window.press(Key::Char('d'), Modifiers::empty(), Some("d"));
+        assert!(!window.screen().contains(line), "{}", window.screen());
     }
 }
