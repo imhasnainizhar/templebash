@@ -21,25 +21,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Remaining GNU tarballs and less
+      - name: less
         run: |
-          set +x
-          curl -fsSL -m 120 --retry 2 https://ftp.gnu.org/gnu/gnu-keyring.gpg -o keyring.gpg
-          pin() { # package file
-            for host in ftpmirror.gnu.org ftp.gnu.org; do
-              curl -fsSL -m 100 --retry 1 "https://$host/gnu/$1/$2" -o "$2" && break
-            done
-            curl -fsSL -m 60 --retry 2 "https://ftp.gnu.org/gnu/$1/$2.sig" -o "$2.sig"
-            if gpgv --keyring ./keyring.gpg "$2.sig" "$2" 2>sig.txt; then S="signature OK against gnu-keyring.gpg"; else S="signature NOT verified: $(tr '\n' ' ' < sig.txt)"; fi
-            echo "PIN $(sha256sum "$2" | cut -d' ' -f1)  https://ftp.gnu.org/gnu/$1/$2  size=$(stat -c %s "$2")  [$S]"
-          }
-          pin coreutils coreutils-9.12.tar.xz
-          pin gzip gzip-1.15.tar.xz
-          d="$(curl -fsSL -m 100 --retry 2 https://ftp.gnu.org/gnu/diffutils/ | grep -oE 'diffutils-[0-9]+(\.[0-9]+)+\.tar\.xz"' | tr -d '"' | sort -uV | tail -n 1)"
-          echo "newest diffutils: $d"
-          pin diffutils "$d"
-          page="$(curl -fsSL -m 100 --retry 2 https://www.greenwoodsoftware.com/less/)"
-          f="$(echo "$page" | grep -oE 'less-[0-9]+\.tar\.gz' | sort -uV | tail -n 1)"
-          echo "newest less on page: $f"
+          for u in https://www.greenwoodsoftware.com/less/ https://www.greenwoodsoftware.com/less/download.html; do
+            echo "== $u"
+            curl -fsSL -m 100 --retry 2 "$u" | grep -oiE 'href="[^"]*(tar|sig|less-)[^"]*"' | sort -u | head -n 30
+          done
+          f="$(curl -fsSL -m 100 --retry 2 https://www.greenwoodsoftware.com/less/download.html | grep -oE 'less-[0-9]+\.tar\.gz' | sort -uV | tail -n 1)"
+          echo "newest less: $f"
           curl -fsSL -m 100 --retry 2 "https://www.greenwoodsoftware.com/less/$f" -o "$f"
           echo "PIN $(sha256sum "$f" | cut -d' ' -f1)  https://www.greenwoodsoftware.com/less/$f  size=$(stat -c %s "$f")  [checksum only]"
+          tar -xzf "$f" && head -n 12 less-*/LICENSE | head -n 20
