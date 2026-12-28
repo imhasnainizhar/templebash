@@ -1,0 +1,56 @@
+name: spike-bundle
+
+# Throwaway proof: a self-contained bash + GNU tools folder per OS.
+# See spikes/bundle/RESULTS.md. This first version only resolves and records
+# the input pins (versions, sizes, sha256, GNU signature check); pins.txt is
+# committed from its output and the build jobs follow in the next commit.
+
+on:
+  push:
+    branches: [claude/adoring-clarke-rhcb08]
+    paths:
+      - "spikes/bundle/**"
+      - ".github/workflows/spike-bundle.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: discover pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Git for Windows portable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=v2.56.1.windows.2
+          gh api "repos/git-for-windows/git/releases/tags/$TAG" --jq '"tag \(.tag_name) published \(.published_at)"'
+          gh api "repos/git-for-windows/git/releases/tags/$TAG" --jq '.assets[] | select(.name|test("PortableGit")) | "asset\t\(.name)\t\(.size)\t\(.digest)\t\(.browser_download_url)"' | tee pg.tsv
+          URL="$(cut -f5 pg.tsv | grep -- '-64-bit.7z.exe$')"
+          curl -fsSL "$URL" -o PortableGit.7z.exe
+          echo "PIN $(sha256sum PortableGit.7z.exe | cut -d' ' -f1)  $URL"
+          echo "size $(stat -c %s PortableGit.7z.exe)"
+          gh api "repos/git-for-windows/git/releases/tags/$TAG" --jq .body | grep -i -E 'portablegit.*(64-bit|sha)' | head -n 8 || true
+
+      - name: GNU tarballs and less, newest release of each
+        run: |
+          curl -fsSL https://ftp.gnu.org/gnu/gnu-keyring.gpg -o keyring.gpg
+          for p in bash coreutils findutils sed grep gawk tar gzip diffutils; do
+            idx="$(curl -fsSL "https://ftp.gnu.org/gnu/$p/")"
+            echo "== $p, newest names in the index:"
+            echo "$idx" | grep -oE "$p-[0-9]+(\.[0-9]+)+\.tar\.(gz|xz)\"" | tr -d '"' | sort -uV | tail -n 4
+            f="$(echo "$idx" | grep -oE "$p-[0-9]+(\.[0-9]+)+\.tar\.xz\"" | tr -d '"' | sort -uV | tail -n 1)"
+            [ -n "$f" ] || f="$(echo "$idx" | grep -oE "$p-[0-9]+(\.[0-9]+)+\.tar\.gz\"" | tr -d '"' | sort -uV | tail -n 1)"
+            curl -fsSL "https://ftp.gnu.org/gnu/$p/$f" -o "$f"
+            curl -fsSL "https://ftp.gnu.org/gnu/$p/$f.sig" -o "$f.sig"
+            if gpgv --keyring ./keyring.gpg "$f.sig" "$f" 2>sig.txt; then S="signature OK against gnu-keyring.gpg"; else S="signature NOT verified: $(tr '\n' ' ' < sig.txt)"; fi
+            echo "PIN $(sha256sum "$f" | cut -d' ' -f1)  https://ftp.gnu.org/gnu/$p/$f  size=$(stat -c %s "$f")  [$S]"
+          done
+          echo "== less"
+          page="$(curl -fsSL https://www.greenwoodsoftware.com/less/)"
+          f="$(echo "$page" | grep -oE 'less-[0-9]+\.tar\.gz' | sort -uV | tail -n 1)"
+          echo "newest on page: $f"
+          curl -fsSL "https://www.greenwoodsoftware.com/less/$f" -o "$f"
+          echo "PIN $(sha256sum "$f" | cut -d' ' -f1)  https://www.greenwoodsoftware.com/less/$f  size=$(stat -c %s "$f")  [checksum only]"
