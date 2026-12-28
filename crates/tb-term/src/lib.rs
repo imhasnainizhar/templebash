@@ -516,9 +516,9 @@ impl View {
         viewport_to_point(self.term.grid().display_offset(), at)
     }
 
-    /// True for several lines into a program without bracketed paste (BR-term-14).
+    /// True for a line break into a program without bracketed paste (BR-term-14).
     pub fn paste_needs_confirmation(&self, text: &str) -> bool {
-        !self.term.mode().contains(TermMode::BRACKETED_PASTE) && input::several_lines(text)
+        !self.term.mode().contains(TermMode::BRACKETED_PASTE) && input::has_line_break(text)
     }
 
     /// Pastes without asking.
