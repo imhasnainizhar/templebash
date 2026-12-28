@@ -3,6 +3,8 @@
 // Stubs: the slice that implements this crate removes this line.
 #![allow(unused_variables)]
 
+pub mod context_menu;
+
 use tb_core::action::Action;
 use tb_core::change::Change;
 use tb_core::id::ThemeId;
