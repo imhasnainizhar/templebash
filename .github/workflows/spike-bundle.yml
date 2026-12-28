@@ -82,7 +82,9 @@ jobs:
       - name: Trim
         run: |
           $b = "$env:RUNNER_TEMP\tb\bundle"
-          ./spikes/bundle/trim-windows.ps1 -Root $b | Tee-Object out-windows\trim.txt | Select-Object -Last 12
+          Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 45 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-before-trim.txt
+          ./spikes/bundle/trim-windows.ps1 -Root $b | Tee-Object out-windows\trim.txt
+          Get-ChildItem $b -Recurse -File | Sort-Object Length -Descending | Select-Object -First 45 | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($b.Length + 1) } | Tee-Object out-windows\largest-after-trim.txt
           ./spikes/bundle/measure.ps1 -Path $b -Label TRIMMED -Top 40 | Tee-Object out-windows\trimmed.txt
           "TRIMMED: $((Get-Content out-windows\trimmed.txt -TotalCount 1))" | Out-File out-windows\summary.txt -Append
 
@@ -106,7 +108,7 @@ jobs:
       - name: Git smoke test from the moved folder
         run: |
           $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
-          $old = $env:PATH; $env:PATH = "$dst\usr\bin;$dst\mingw64\bin"; $env:HOME = "$env:RUNNER_TEMP\home-smoke"
+          $old = $env:PATH; $env:PATH = "$dst\usr\bin;$dst\ucrt64\bin"; $env:HOME = "$env:RUNNER_TEMP\home-smoke"
           New-Item -ItemType Directory $env:HOME -Force | Out-Null
           & "$dst\usr\bin\bash.exe" "$env:GITHUB_WORKSPACE\spikes\bundle\smoke-git.sh" 2>&1 | Tee-Object out-windows\smoke-git.txt
           $env:PATH = $old
@@ -115,7 +117,7 @@ jobs:
         run: |
           $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
           python $env:H run --candidate windows-portablegit-trimmed-moved --shell "$dst\usr\bin\bash.exe" `
-            --path "$dst\usr\bin" --path "$dst\mingw64\bin" --allow "$dst\usr\bin" --allow "$dst\mingw64\bin" --allow /usr/bin --allow /mingw64/bin `
+            --path "$dst\usr\bin" --path "$dst\ucrt64\bin" --allow "$dst\usr\bin" --allow "$dst\ucrt64\bin" --allow /usr/bin --allow /ucrt64/bin `
             --expected expected --cases $env:CASES --out out-windows\results | Tee-Object out-windows\corpus.txt | Select-Object -Last 14
 
       - name: Corpus again with MSYS=winsymlinks:nativestrict
@@ -124,19 +126,19 @@ jobs:
           $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
           $env:MSYS = 'winsymlinks:nativestrict'
           python $env:H run --candidate windows-nativestrict --shell "$dst\usr\bin\bash.exe" `
-            --path "$dst\usr\bin" --path "$dst\mingw64\bin" --allow "$dst\usr\bin" --allow "$dst\mingw64\bin" --allow /usr/bin --allow /mingw64/bin `
+            --path "$dst\usr\bin" --path "$dst\ucrt64\bin" --allow "$dst\usr\bin" --allow "$dst\ucrt64\bin" --allow /usr/bin --allow /ucrt64/bin `
             --expected expected --cases $env:CASES --out out-windows\results-nativestrict | Tee-Object out-windows\corpus-nativestrict.txt | Select-Object -Last 14
 
       - name: Licences read from the shipped files
         continue-on-error: true
         run: |
           $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
-          $old = $env:PATH; $env:PATH = "$dst\usr\bin;$dst\mingw64\bin"
-          & "$dst\usr\bin\bash.exe" "$env:GITHUB_WORKSPACE\spikes\bundle\licences.sh" "/usr/share/licenses:/mingw64/share/licenses" "bash ls find xargs sed grep awk tar gzip diff less git ssh curl" 2>&1 | Out-File out-windows\licences.txt -Encoding utf8
+          $old = $env:PATH; $env:PATH = "$dst\usr\bin;$dst\ucrt64\bin"
+          & "$dst\usr\bin\bash.exe" "$env:GITHUB_WORKSPACE\spikes\bundle\licences.sh" "/usr/share/licenses:/ucrt64/share/licenses" "bash ls find xargs sed grep awk tar gzip diff less git ssh curl" 2>&1 | Out-File out-windows\licences.txt -Encoding utf8
           $env:PATH = $old
           (Get-Item "$dst\usr\bin\msys-2.0.dll").VersionInfo | Format-List * | Out-File out-windows\msys-dll-version.txt -Encoding utf8
           Get-Content "$dst\LICENSE.txt" -TotalCount 40 | Out-File out-windows\LICENSE-head.txt -Encoding utf8
-          Get-ChildItem "$dst\usr\share\licenses", "$dst\mingw64\share\licenses" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Out-File out-windows\license-dirs.txt -Encoding utf8
+          Get-ChildItem "$dst\usr\share\licenses", "$dst\ucrt64\share\licenses" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Out-File out-windows\license-dirs.txt -Encoding utf8
           Get-Content out-windows\licences.txt -TotalCount 60
 
       - name: Symlinks, standard user, MSYS modes, Developer Mode off and on
@@ -144,6 +146,13 @@ jobs:
         run: |
           $dst = "$env:RUNNER_TEMP\with space\Temple Bash\bundle"
           ./spikes/bundle/symlink-probe.ps1 -Bundle $dst 2>&1 | Tee-Object out-windows\symlink-probe.txt
+
+      - name: Print the small result files into the log
+        if: always()
+        run: |
+          foreach ($f in 'summary', 'smoke-git', 'corpus', 'corpus-nativestrict', 'symlink-probe', 'licences', 'msys-dll-version', 'LICENSE-head', 'license-dirs', 'trimmed', 'full') {
+            "===== $f"; Get-Content "out-windows\$f.txt" -ErrorAction SilentlyContinue
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()

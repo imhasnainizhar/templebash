@@ -9,18 +9,18 @@ $items = @(
   'usr\bin\rvim.exe', 'usr\bin\rview.exe', 'usr\bin\xxd.exe', 'usr\share\vim',
   # documentation, man pages, translations
   'usr\share\doc', 'usr\share\man', 'usr\share\info', 'usr\share\locale', 'usr\share\bash-completion',
-  'mingw64\share\doc', 'mingw64\share\man', 'mingw64\share\info', 'mingw64\share\locale',
+  'ucrt64\share\doc', 'ucrt64\share\man', 'ucrt64\share\info', 'ucrt64\share\locale',
   # Tcl/Tk programs (git gui, gitk)
-  'mingw64\share\git-gui', 'mingw64\share\gitk', 'mingw64\share\gitweb', 'mingw64\bin\gitk', 'mingw64\bin\git-gui.exe',
-  'mingw64\libexec\git-core\git-gui', 'mingw64\libexec\git-core\git-gui--askpass', 'mingw64\libexec\git-core\git-citool',
-  'mingw64\lib\tcl8*', 'mingw64\lib\tk8*', 'mingw64\lib\tcl*.dll', 'mingw64\bin\wish*.exe', 'mingw64\bin\tcl*.dll', 'mingw64\bin\tk*.dll',
+  'ucrt64\share\git-gui', 'ucrt64\share\gitk', 'ucrt64\share\gitweb', 'ucrt64\bin\gitk', 'ucrt64\bin\git-gui.exe',
+  'ucrt64\libexec\git-core\git-gui', 'ucrt64\libexec\git-core\git-gui--askpass', 'ucrt64\libexec\git-core\git-citool',
+  'ucrt64\lib\tcl8*', 'ucrt64\lib\tk8*', 'ucrt64\lib\tcl*.dll', 'ucrt64\bin\wish*.exe', 'ucrt64\bin\tcl*.dll', 'ucrt64\bin\tk*.dll',
   # Perl and the git commands written in Perl
-  'usr\bin\perl*.exe', 'usr\bin\*perl*', 'usr\lib\perl5', 'usr\share\perl5', 'mingw64\lib\perl5', 'mingw64\share\perl5',
-  'mingw64\libexec\git-core\git-add--interactive', 'mingw64\libexec\git-core\git-archimport', 'mingw64\libexec\git-core\git-cvsexportcommit',
-  'mingw64\libexec\git-core\git-cvsimport', 'mingw64\libexec\git-core\git-cvsserver', 'mingw64\libexec\git-core\git-send-email',
-  'mingw64\libexec\git-core\git-svn', 'mingw64\libexec\git-core\git-instaweb',
+  'usr\bin\perl*.exe', 'usr\bin\*perl*', 'usr\lib\perl5', 'usr\share\perl5', 'ucrt64\lib\perl5', 'ucrt64\share\perl5',
+  'ucrt64\libexec\git-core\git-add--interactive', 'ucrt64\libexec\git-core\git-archimport', 'ucrt64\libexec\git-core\git-cvsexportcommit',
+  'ucrt64\libexec\git-core\git-cvsimport', 'ucrt64\libexec\git-core\git-cvsserver', 'ucrt64\libexec\git-core\git-send-email',
+  'ucrt64\libexec\git-core\git-svn', 'ucrt64\libexec\git-core\git-instaweb',
   # gpg (commit signing) and git-lfs: optional extras
-  'usr\bin\gpg*.exe', 'usr\bin\dirmngr*.exe', 'usr\bin\keyboxd.exe', 'usr\bin\kbxutil.exe', 'usr\bin\watchgnupg.exe', 'mingw64\bin\git-lfs.exe'
+  'usr\bin\gpg*.exe', 'usr\bin\dirmngr*.exe', 'usr\bin\keyboxd.exe', 'usr\bin\kbxutil.exe', 'usr\bin\watchgnupg.exe', 'ucrt64\bin\git-lfs.exe'
 )
 $total = 0L
 foreach ($i in $items) {
