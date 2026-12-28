@@ -1,7 +1,9 @@
 //! The Settings window and the right-click menu, drawn with egui.
 
+mod cursor;
 mod kit;
 mod themes;
+mod window;
 
 use egui::{
     Align, Layout, Order, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, vec2,
@@ -29,8 +31,10 @@ pub enum Section {
 type Show = fn(&mut Ui, &mut SettingsUi, &Settings, &mut Vec<Request>);
 
 /// The sections there are, in the order of the list. A new one is a line here.
-const SECTIONS: [(Section, &str, Show); 1] = [
+const SECTIONS: [(Section, &str, Show); 3] = [
     (Section::Themes, "Themes", themes::show),
+    (Section::Cursor, "Cursor", cursor::show),
+    (Section::Window, "Window", window::show),
 ];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
