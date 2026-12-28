@@ -79,6 +79,36 @@ button{cursor:pointer}
 .ovl{position:absolute;left:0;right:0;z-index:1;overflow:hidden;pointer-events:none}
 .wprev{position:absolute;overflow:hidden}
 .wpwin{position:absolute;backdrop-filter:blur(var(--wb,0px));-webkit-backdrop-filter:blur(var(--wb,0px));background:color-mix(in srgb,var(--t-bg) var(--wp,100%),transparent)}
+/* context menu, selection, second sample window: quiet neutral GUI on top of the terminal */
+:root{--ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.sel{background:var(--t-sel,#2a3a2a)}
+.win .ctx,.win .ctx *{font-family:var(--ui);text-shadow:none}
+.ctx{position:absolute;z-index:30;min-width:208px;max-width:calc(100% - 8px);background:#171717;color:#e4e4e4;border:1px solid #444;padding:3px;font-size:12.5px;line-height:1.3;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.ctx .sub{position:absolute;top:-4px;left:100%;margin-left:2px}
+.ctx .sub.l{left:auto;right:100%;margin-left:0;margin-right:2px}
+.ctx button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;margin:0;padding:5px 9px;background:none;border:0;border-radius:0;text-align:left;font:inherit;color:inherit;cursor:default;white-space:nowrap}
+.ctx button:hover,.ctx button:focus-visible,.ctx button[aria-expanded="true"]{background:#2b2b2b;outline:none}
+.ctx button:focus-visible{outline:1px solid #e4e4e4;outline-offset:-1px}
+.ctx .k{color:#a0a0a0;font-size:11.5px}
+.ctx [aria-disabled="true"]{color:#8c8c8c}
+.ctx [aria-disabled="true"]:hover{background:none}
+.ctx hr{border:0;border-top:1px solid #333;margin:3px 2px}
+.ctx .mk{display:inline-block;width:14px;color:#e4e4e4}
+.ctx.dlg{padding:8px;display:flex;flex-direction:column;gap:6px;min-width:220px}
+.ctx.dlg label{color:#a0a0a0;font-size:11.5px}
+.ctx.dlg input{width:100%;background:#0f0f0f;color:#e4e4e4;border:1px solid #555;padding:4px 6px;font:inherit}
+.ctx.dlg .row{display:flex;gap:6px;justify-content:flex-end}
+.ctx.dlg button{width:auto;border:1px solid #555;padding:3px 12px;justify-content:center}
+/* second small sample terminal window */
+.xw{position:absolute;z-index:10;display:flex;flex-direction:column;background:var(--t-bg);color:var(--t-fg);border:1px solid var(--t-faint);box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:12px;line-height:1.4}
+.xw-t{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 2px 8px;background:var(--t-bg2);border-bottom:1px solid var(--t-faint);cursor:move;touch-action:none;user-select:none;color:var(--t-dim)}
+.xw-t button{background:none;border:0;color:var(--t-dim);padding:0 6px;font-size:14px;line-height:1.2;cursor:pointer}
+.xw-t button:hover{color:var(--t-fg)}
+.xw-b{flex:1;margin:0;padding:4px 8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.xw-p{display:flex;gap:6px;padding:2px 8px 6px;align-items:center}
+.xw-p input{flex:1;min-width:0;background:transparent;border:0;outline:0;padding:0;font:inherit;color:var(--t-fg);caret-color:var(--t-cur)}
+.xw-p:focus-within{background:color-mix(in srgb,var(--t-acc) 8%,transparent)}
+
 .toasthide{display:none}
 @media (prefers-reduced-motion:reduce){.winwrap,.wall{transition:none}}
 </style>
@@ -468,7 +498,7 @@ function rowsOfBuf(b){
 
 /* ---------- sessions, tabs, panes ---------- */
 const UI={focus:null,edit:null,et:null,caret:0};
-let tabs=[],wt=null,sessions=[],sessSeq=0,tabSeq=0,shellSeq=1,mainSession=null,SCR=null,MENU=null,TOAST=null,PD=null,ITEMS=[],CUR=null,OVL=null,STACK=false,PANEPOS=null,NAV=[],HOV=null,TOPY=0;
+let SEL=null,LASTB=null,tabs=[],wt=null,sessions=[],sessSeq=0,tabSeq=0,shellSeq=1,mainSession=null,SCR=null,MENU=null,TOAST=null,PD=null,ITEMS=[],CUR=null,OVL=null,STACK=false,PANEPOS=null,NAV=[],HOV=null,TOPY=0;
 const MINW=16,MINH=6;
 const A=()=>wt&&wt.focus;
 const rn=(t,c)=>[t,c||'fg'];
@@ -492,7 +522,7 @@ function layout(n,r,out){
   layout(n.b,row?{x:r.x+la,y:r.y,w:r.w-la,h:r.h}:{x:r.x,y:r.y+la,w:r.w,h:r.h-la},out);
 }
 function setActive(s){const t=tabOf(s);if(!t)return;t.focus=s;if(wt!==t)selectTab(t);else{MENU=null;menuUpdate()}paint()}
-function selectTab(t){SCR=null;UI.edit=null;wt=t;MENU=null;menuUpdate();paint()}
+function selectTab(t){SCR=null;SEL=null;closeCtx();UI.edit=null;wt=t;MENU=null;menuUpdate();paint()}
 function splitSession(s,dir){
   const t=tabOf(s),leaf=findLeaf(t.root,s),r=leaf.rect||{w:0,h:0},eff=(STACK||dir==='down')?'col':'row';
   if(eff==='row'?r.w<2*MINW:r.h<2*MINH){toast('Not enough room to split this pane. Close a pane or make the window bigger.');return null}
@@ -549,6 +579,7 @@ const FS_DIRS='usr etc home bin var tmp opt dev proc sys lib root mnt srv boot r
 const isRealPath=t=>{const w=t.split(/\s+/)[0];return /^\/.*\//.test(w)||(w[0]==='/'&&FS_DIRS.includes(w.slice(1)))};
 const CMDS=[
  {c:'/new',d:'New tab',k:'alt+t'},
+ {c:'/window',d:'New small window',k:'alt+n'},
  {c:'/split right',d:'Pane on the right',k:'alt+r'},
  {c:'/split down',d:'Pane below',k:'alt+d'},
  {c:'/close',d:'Close pane or tab',k:'alt+x'},
@@ -561,7 +592,7 @@ const CMDS=[
  {c:'/shortcuts',d:'List shortcuts'},
  {c:'/setup',d:'First-run setup'}
 ];
-const SHORTS=[['alt+t','new tab'],['alt+1 to 9','go to tab 1 to 9'],['alt+r','split right'],['alt+d','split down'],['alt+x','close pane, or tab if alone'],['alt+s','settings'],['alt+p','plugins'],['alt+arrows','move between panes'],['alt+shift+arrows','swap panes'],['ctrl+alt+arrows','resize a pane'],['ctrl+l','clear the screen'],['/','command menu'],['esc','close a screen or the menu'],['1 to 4','settings sections']];
+const SHORTS=[['alt+t','new tab'],['alt+n','new small window'],['right-click','context menu (also double-click on empty space, long-press on touch)'],['menu key or shift+f10','context menu at the cursor'],['ctrl+shift+c','copy the selection'],['alt+1 to 9','go to tab 1 to 9'],['alt+r','split right'],['alt+d','split down'],['alt+x','close pane, or tab if alone'],['alt+s','settings'],['alt+p','plugins'],['alt+arrows','move between panes'],['alt+shift+arrows','swap panes'],['ctrl+alt+arrows','resize a pane'],['ctrl+l','clear the screen'],['/','command menu'],['esc','close a screen or the menu'],['1 to 4','settings sections']];
 function matchCmds(txt){
   if(txt[0]!=='/'||isRealPath(txt))return null;
   const q=txt.slice(1).toLowerCase();
@@ -615,6 +646,7 @@ function slash(s,t){
   }else if(cmd==='/split'){if(arg==='right'||arg==='down')splitSession(s,arg);else sayT(s,'Usage: /split right or /split down')}
   else if(cmd==='/close')closePane(s);
   else if(cmd==='/new')newTabCmd();
+  else if(cmd==='/window')newWindow();
   else if(cmd==='/shortcuts')SHORTS.forEach(r=>say(s,[[r[0].padEnd(18),'ac'],[r[1],'fg']]));
   else if(cmd==='/monitor'){const m=tabs.find(x=>leaves(x.root).some(l=>l.s.kind==='mon'));if(m)selectTab(m);else sayT(s,'The monitor tab was closed.')}
   else if(cmd==='/setup'){openScreen('setup');sayT(s,'Opened the first-run setup.')}
@@ -630,7 +662,7 @@ function syncTarget(){
   else if(!SCR&&s&&(s.kind==='sh'||s.kind==='mon')){key='s:'+s.id;t={get:()=>s.line,set:(v,c)=>{if(s.kind==='mon'&&v[0]!=='/'){v='';c=0;kb.value=''}s.line=v;s.caret=c;s.hi=-1;s.scroll=0;menuUpdate()},max:120,caret:()=>s.caret}}
   if(key!==TKEY){TKEY=key;TARGET=t;if(t){kb.maxLength=t.max;kb.value=t.get();const c=t.caret();kb.setSelectionRange(c,c)}else kb.value=''}
 }
-kb.addEventListener('input',()=>{if(!TARGET){kb.value='';return}const c=kb.selectionStart==null?kb.value.length:kb.selectionStart;TARGET.set(kb.value,c);if(UI.edit)UI.caret=c;paint()});
+kb.addEventListener('input',()=>{SEL=null;if(!TARGET){kb.value='';return}const c=kb.selectionStart==null?kb.value.length:kb.selectionStart;TARGET.set(kb.value,c);if(UI.edit)UI.caret=c;paint()});
 function syncCaret(){if(!TARGET)return;const c=kb.selectionStart;if(c==null)return;const s=A();
   if(UI.edit){if(UI.caret!==c){UI.caret=c;paint()}}else if(s&&s.caret!==c){s.caret=c;paint()}}
 kb.addEventListener('keyup',syncCaret);kb.addEventListener('focus',()=>paint());kb.addEventListener('blur',()=>setTimeout(paint,0));
@@ -650,7 +682,7 @@ function drawTabs(b){
   tabs.slice(i0,i1).forEach(t=>{
     const lab=t.focus.title.slice(0,L),w=lab.length+3,on=t===wt,hv=HOV==='t'+t.id;
     b.put(x,0,lab,on?'fg b':'dm');
-    b.items.push({id:'tab'+t.id,kind:'tab',x,y:0,w:lab.length+2,hov:'t'+t.id,click:()=>selectTab(t)});
+    b.items.push({id:'tab'+t.id,kind:'tab',t,x,y:0,w:lab.length+2,hov:'t'+t.id,click:()=>selectTab(t)});
     if(hv){b.put(x+lab.length+1,0,'x','dm');b.items.push({id:'tabx'+t.id,kind:'tabx',title:'close tab',x:x+lab.length,y:0,w:3,click:()=>closeTab(t)})}
     x+=w});
   if(x<cols-1&&HOV&&(HOV==='bar'||HOV[0]==='t')){b.put(x,0,'+','dm');b.items.push({id:'newtab',kind:'tabx',title:'new tab',x,y:0,w:2,click:newTabCmd})}
@@ -693,7 +725,7 @@ function drawSh(b,s,x,y,w,h,act){
   for(let i=start;i<end;i++)b.runs(x,y+i-start,all[i],w);
   const cpos=pl+Math.min(s.caret,s.line.length),crow=R.length+Math.floor(cpos/w);
   if(act&&crow>=start&&crow<end){CUR={x:x+cpos%w,y:y+crow-start,ch:s.line[s.caret]||' '};PANEPOS={x,y,w,h,py:CUR.y}}
-  b.items.push({id:'body'+s.id,x,y,w,h,kind:'body',click:()=>setActive(s),wheel:d=>{s.scroll=clamp(s.scroll-d,0,maxS);paint()}});
+  b.items.push({id:'body'+s.id,s,x,y,w,h,kind:'body',click:()=>setActive(s),wheel:d=>{s.scroll=clamp(s.scroll-d,0,maxS);paint()}});
 }
 function drawLeaf(b,n,multi,t){
   const s=n.s,r=n.rect,act=t.focus===s,st=S.panes.line,pad=cols<60?0:1;
@@ -767,6 +799,7 @@ function frame(){
   if(top)drawTabs(b);
   if(SCR)drawScreen(b,0,0,cols,rows-1);else drawPanes(b,0,top,cols,rows-top-1);
   drawStatus(b,rows-1);drawMenu(b);
+  selRanges().forEach(r=>b.add(r[1],r[0],r[2]-r[1]+1,1,'sel'));
   /* editing a text field: put the cursor on it */
   if(SCR&&UI.edit){const f=b.items.find(i=>i.id===UI.edit);if(f)CUR={x:f.x+1+Math.min(UI.caret-(f.vs||0),f.w-3),y:f.y,ch:(UI.et&&UI.et.get()[UI.caret])||' '}}
   return b;
@@ -844,7 +877,7 @@ function headBuf(W,left,tabsDef){
 const SCRN={};
 const secs=[['appearance','Appearance'],['cursor','Cursor'],['start','Start screen'],['window','Window']],secsShort={appearance:'Look',cursor:'Cursor',start:'Start',window:'Window'};
 function openScreen(id,sec){
-  MENU=null;stopEdit();SCR={id,sec:sec||'appearance',sy:0,pv:'wide',max:0,bh:0};UI.focus=null;
+  MENU=null;SEL=null;closeCtx();stopEdit();SCR={id,sec:sec||'appearance',sy:0,pv:'wide',max:0,bh:0};UI.focus=null;
   if(id==='setup'){SU.start=S.start.on;SU.claude=true;SU.prog=null;SU.msg='';UI.focus='su-claude'}else if(id==='plugins')UI.focus='pl-q'
   paint();
 }
@@ -1323,7 +1356,7 @@ function paint(){
   if(!cols||!wt)return;syncTarget();
   let b=frame();
   if(SCR&&NAV.length&&!NAV.some(n=>n.it.id===UI.focus)){UI.focus=NAV.slice().sort((a,c)=>a.y-c.y||a.x-c.x)[0].it.id;b=frame()}
-  ITEMS=b.items;tty.classList.toggle('scr',!!SCR);grid.innerHTML=render(b);
+  ITEMS=b.items;LASTB=b;tty.classList.toggle('scr',!!SCR);grid.innerHTML=render(b);
   placeCursor();placeOvl();
   const t=SCR?SCR.id+(SCR.id==='settings'?' '+SCR.sec:''):A().title;if(paint.t!==t){paint.t=t;$('#srLive').textContent=SCR?'Screen: '+t:'Terminal: '+t}
 }
@@ -1331,17 +1364,24 @@ function paint(){
 /* ---------- pointer ---------- */
 const cellOf=e=>{const r=tty.getBoundingClientRect();return [Math.floor((e.clientX-r.left)/cw),Math.floor((e.clientY-r.top)/lh)]};
 function hit(cx,cy,prop){for(let i=ITEMS.length-1;i>=0;i--){const o=ITEMS[i];if(cx>=o.x&&cx<o.x+o.w&&cy>=o.y&&cy<o.y+(o.h||1)&&(!prop||o[prop]))return o}return null}
-let PTR=null;
+let PTR=null,LT=null,LPT=0;
+const LPMS=520;
 tty.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;e.preventDefault();kb.focus({preventScroll:true});
-  const [cx,cy]=cellOf(e),o=hit(cx,cy);PTR={o,cx,cy,y0:e.clientY,ty:0,moved:false};
+  const [cx,cy]=cellOf(e),o=hit(cx,cy);PTR={o,cx,cy,y0:e.clientY,px:e.clientX,py:e.clientY,ty:0,moved:false,lp:false,touch:e.pointerType==='touch'};
   if(o&&o.id&&SCR)UI.focus=o.id;
+  if(!LT||Date.now()-LT.t>=380||LT.cx!==cx||LT.cy!==cy){if(SEL){SEL=null;paint()}}
+  if(!o||o.kind==='body'||o.kind==='sbox')PTR.sel=true;
   if(o&&o.down){try{tty.setPointerCapture(e.pointerId)}catch(_){}o.down(cx,cy,o);paint()}
+  else if(PTR.sel&&!PTR.touch){try{tty.setPointerCapture(e.pointerId)}catch(_){}}
+  if(PTR.touch){clearTimeout(LPT);const px=e.clientX,py=e.clientY;LPT=setTimeout(()=>{if(PTR&&!PTR.moved){PTR.lp=true;openCtxAt(px,py)}},LPMS)}
 });
 tty.addEventListener('pointermove',e=>{
   const [cx,cy]=cellOf(e);
   if(PTR){
+    if(PTR.touch&&Math.hypot(e.clientX-PTR.px,e.clientY-PTR.py)>8)clearTimeout(LPT);
     if(PTR.o&&PTR.o.move){PTR.o.move(cx,cy,PTR.o);return}
+    if(PTR.sel&&!PTR.touch&&(cx!==PTR.cx||cy!==PTR.cy)){PTR.moved=true;SEL={ax:PTR.cx,ay:PTR.cy,bx:cx,by:cy};paint();return}
     if(e.pointerType==='touch'&&(!PTR.o||!PTR.o.down)){const dy=Math.round((PTR.y0-e.clientY)/lh);if(dy!==PTR.ty){const d=dy-PTR.ty;PTR.ty=dy;PTR.moved=true;
       if(SCR){SCR.sy=clamp(SCR.sy+d,0,SCR.max);paint()}else{const w=hit(cx,cy,'wheel');if(w)w.wheel(d)}}}
     return;
@@ -1352,15 +1392,19 @@ tty.addEventListener('pointermove',e=>{
 });
 tty.addEventListener('pointerleave',e=>{if(!PTR&&HOV){HOV=null;paint()}});
 const endPtr=e=>{
+  clearTimeout(LPT);
   if(!PTR)return;const [cx,cy]=cellOf(e),p=PTR;PTR=null;
   try{tty.releasePointerCapture(e.pointerId)}catch(_){}
-  if(p.moved)return;
+  if(p.lp||p.moved)return;
+  const now=Date.now(),dbl=LT&&now-LT.t<380&&LT.cx===cx&&LT.cy===cy;LT=dbl?null:{t:now,cx,cy};
+  if(dbl&&dblClick(cx,cy,e)){kb.focus({preventScroll:true});return}
   if(p.o&&p.o.up){p.o.up(cx,cy,p.o);return}
   const o=hit(cx,cy);if(p.o&&o&&o.id===p.o.id&&o.x===p.o.x&&o.y===p.o.y&&o.click){o.click(cx,cy,o);paint()}
   kb.focus({preventScroll:true});
 };
 tty.addEventListener('pointerup',endPtr);
-tty.addEventListener('pointercancel',()=>{PTR=null;PD=null;paint()});
+tty.addEventListener('pointercancel',()=>{clearTimeout(LPT);PTR=null;PD=null;paint()});
+tty.addEventListener('contextmenu',e=>{e.preventDefault();if(CTX&&Date.now()-CTX.at<900)return;openCtxAt(e.clientX,e.clientY)});
 tty.addEventListener('wheel',e=>{
   const [cx,cy]=cellOf(e),d=Math.sign(e.deltaY)*Math.max(1,Math.round(Math.abs(e.deltaY)/lh));
   if(SCR){e.preventDefault();SCR.sy=clamp(SCR.sy+d*3,0,SCR.max);paint();return}
@@ -1430,6 +1474,7 @@ function altCmd(e){
   }
   const on=(id)=>{e.preventDefault();SCR&&SCR.id===id?closeScreen():openScreen(id,'appearance');return true};
   if(c==='KeyS')return on('settings');if(c==='KeyP')return on('plugins');
+  if(c==='KeyN'){e.preventDefault();newWindow();return true}
   if(SCR)return false;
   if(c==='KeyT'){e.preventDefault();newTabCmd();return true}
   if(c==='KeyR'){e.preventDefault();splitSession(A(),'right');return true}
@@ -1439,6 +1484,8 @@ function altCmd(e){
   return false;
 }
 function onKeyDown(e){
+  if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();openCtxKb();return}
+  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='c'){e.preventDefault();copySel();return}
   if(PD&&e.key==='Escape'){e.preventDefault();PD=null;paint();return}
   if(e.altKey&&!e.metaKey&&altCmd(e))return;
   if(SCR)screenKey(e);else termKey(e);
@@ -1447,6 +1494,181 @@ kb.addEventListener('keydown',onKeyDown);
 document.querySelector('header.pv').addEventListener('click',e=>{if(e.detail>0&&e.target.closest('button'))kb.focus({preventScroll:true})});
 document.addEventListener('keydown',e=>{if(e.target===document.body&&!e.ctrlKey&&!e.metaKey){kb.focus({preventScroll:true})}});
 document.addEventListener('visibilitychange',()=>paint());
+
+
+/* ---------- selection, context menu, second sample window ---------- */
+const themeIds=()=>Object.keys(THEMES),themeName=id=>THEMES[id].name;
+function openSettings(sec,sel){openScreen('settings',sec||'appearance')}
+const isWordCh=c=>c!==undefined&&c!==' '&&c!==''&&!/[\u2500-\u257f\u2800-\u28ff\u2580-\u259f]/.test(c);
+function selRanges(){
+  if(!SEL||!LASTB)return [];
+  let {ax,ay,bx,by}=SEL;if(ay>by||(ay===by&&ax>bx)){[ax,ay,bx,by]=[bx,by,ax,ay]}
+  const out=[],b=LASTB,last=y=>{let x=b.w-1;while(x>=0&&b.ch[y*b.w+x]===' ')x--;return x};
+  for(let y=Math.max(0,ay);y<=Math.min(b.h-1,by);y++){
+    const x0=y===ay?ax:0,x1=y===by?bx:Math.max(last(y),0);
+    if(x1>=x0)out.push([y,Math.max(0,x0),Math.min(b.w-1,x1)]);
+  }
+  return out;
+}
+function selText(){
+  if(!LASTB)return '';const b=LASTB;
+  return selRanges().map(([y,x0,x1])=>{let t='';for(let x=x0;x<=x1;x++)t+=b.ch[y*b.w+x];return t.replace(/\s+$/,'')}).join('\n');
+}
+function wordAt(cx,cy){
+  const b=LASTB;if(!b||cy<0||cy>=b.h||cx<0||cx>=b.w||!isWordCh(b.ch[cy*b.w+cx]))return null;
+  let x0=cx,x1=cx;while(x0>0&&isWordCh(b.ch[cy*b.w+x0-1]))x0--;while(x1<b.w-1&&isWordCh(b.ch[cy*b.w+x1+1]))x1++;
+  return {ay:cy,by:cy,ax:x0,bx:x1};
+}
+function fallbackCopy(t){const a=document.createElement('textarea');a.value=t;a.setAttribute('aria-hidden','true');a.style.cssText='position:fixed;left:-9999px;top:0';document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();kb.focus({preventScroll:true});toast(ok?'Copied.':'The browser blocked copying. Press ctrl+c after selecting.')}
+function copySel(){
+  const t=selText();if(!t){toast('Nothing selected. Double-click a word or drag over text.');return}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('Copied '+t.length+' character'+(t.length===1?'':'s')+'.'),()=>fallbackCopy(t));else fallbackCopy(t);
+}
+function pasteClip(){
+  kb.focus({preventScroll:true});
+  const put=t=>{if(!TARGET)return;t=String(t).replace(/\r?\n/g,' ');const v=kb.value,c=kb.selectionStart==null?v.length:kb.selectionStart,e=kb.selectionEnd==null?c:kb.selectionEnd;
+    kb.value=v.slice(0,c)+t+v.slice(e);const n=c+t.length;kb.setSelectionRange(n,n);kb.dispatchEvent(new Event('input'))};
+  if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(put,()=>toast('The browser blocked reading the clipboard. Press ctrl+v instead.'));
+  else toast('This browser cannot read the clipboard from a menu. Press ctrl+v instead.');
+}
+/* the item under a cell that has a context: a tab, a start-screen box, or a pane */
+function ctxAt(cx,cy){
+  for(let i=ITEMS.length-1;i>=0;i--){const o=ITEMS[i];
+    if((o.kind==='tab'||o.kind==='sbox'||o.kind==='body')&&cx>=o.x&&cx<o.x+o.w&&cy>=o.y&&cy<o.y+(o.h||1))return o}
+  return null;
+}
+function dblClick(cx,cy,e){
+  const o=hit(cx,cy);
+  if(o&&o.kind!=='body'&&o.kind!=='tab'&&o.kind!=='sbox'&&(o.click||o.down))return false;
+  if(!o||o.kind!=='tab'){const w=wordAt(cx,cy);if(w){SEL=w;paint();return true}}
+  openCtxAt(e.clientX,e.clientY);return true;
+}
+let CTX=null;
+function closeCtx(refocus){
+  if(!CTX)return;CTX.el.remove();CTX=null;document.removeEventListener('pointerdown',ctxOutside,true);if(refocus)kb.focus({preventScroll:true});
+}
+function ctxOutside(e){if(CTX&&!CTX.el.contains(e.target))closeCtx()}
+function ctxItems(c){
+  const L=[],sep=()=>{if(L.length&&L[L.length-1]!=='-')L.push('-')},t=c&&c.tab||wt,s=c&&c.sess||A(),sc=!!SCR;
+  if(c&&c.tab){L.push({l:'Rename tab',fn:()=>renameTab(c.tab)},{l:'Close tab',fn:()=>closeTab(c.tab)});sep()}
+  if(c&&c.sbox){L.push({l:'Edit start screen',fn:()=>openSettings('layout',c.sbox)});sep()}
+  L.push({l:'Copy',k:'Ctrl+Shift+C',off:!SEL,fn:copySel},{l:'Paste',k:'Ctrl+V',off:sc,fn:pasteClip});sep();
+  L.push({l:'New window',k:'Alt+N',fn:newWindow},{l:'New tab',k:'Alt+T',fn:newTabCmd},
+    {l:'Split right',k:'Alt+R',off:sc,fn:()=>splitSession(s,'right')},{l:'Split down',k:'Alt+D',off:sc,fn:()=>splitSession(s,'down')},
+    {l:'Close',k:'Alt+X',fn:()=>sc?closeScreen():closePane(s)});sep();
+  L.push({l:'Commands',k:'/',off:sc,fn:openMenu},
+    {l:'Theme',sub:themeIds().map(id=>({l:themeName(id),mark:S.theme===id,fn:()=>setTheme(id)}))},
+    {l:'Plugins',k:'Alt+P',fn:()=>openScreen('plugins')},{l:'Settings',k:'Alt+S',fn:()=>openSettings()});
+  return L;
+}
+function buildMenu(items,isSub){
+  const m=el('div','ctx'+(isSub?' sub':''));m.setAttribute('role','menu');m.setAttribute('aria-label',isSub?'Theme':'Terminal menu');
+  items.forEach(it=>{
+    if(it==='-'){const h=el('hr');h.setAttribute('role','separator');m.append(h);return}
+    const b=el('button');b.type='button';b.tabIndex=-1;b.setAttribute('role',it.mark!=null?'menuitemradio':'menuitem');
+    if(it.mark!=null){b.setAttribute('aria-checked',String(it.mark));const mk=el('span','mk',it.mark?'\u2713':'');b.append(mk,el('span',null,it.l))}
+    else b.append(el('span',null,it.l));
+    if(it.k)b.append(el('span','k',it.k));
+    if(it.sub){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');b.append(el('span','k','\u203a'));b._sub=it.sub}
+    if(it.off){b.setAttribute('aria-disabled','true')}
+    b._it=it;m.append(b);
+  });
+  return m;
+}
+function ctxFit(m,x,y){
+  const W=winEl.clientWidth,H=winEl.clientHeight,w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=clamp(x,4,Math.max(4,W-w-4))+'px';m.style.top=clamp(y,4,Math.max(4,H-h-4))+'px';
+}
+function openCtx(x,y,c,kbd){
+  closeCtx();closeSub();
+  const m=buildMenu(ctxItems(c),false);winEl.append(m);ctxFit(m,x,y);
+  CTX={el:m,at:Date.now(),sub:null};document.addEventListener('pointerdown',ctxOutside,true);
+  m.addEventListener('keydown',ctxKey);
+  m.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&m.contains(b))ctxPick(b)});
+  m.addEventListener('pointerover',e=>{const b=e.target.closest('button');if(b&&b.parentNode===m&&!b.hasAttribute('aria-disabled')){if(b._sub)openSub(b,false);else closeSub()}});
+  const f=menuBtns(m)[0];if(f&&kbd!==false)f.focus({preventScroll:true});
+}
+function openCtxAt(px,py){
+  const r=winEl.getBoundingClientRect(),[cx,cy]=cellOf({clientX:px,clientY:py}),o=ctxAt(cx,cy),c={};
+  if(o&&o.kind==='tab')c.tab=o.t;
+  else if(o&&o.kind==='sbox')c.sbox=o.box;
+  if(o&&o.kind==='body'&&o.s&&!SCR){c.sess=o.s;const t=tabOf(o.s);if(t&&t.focus!==o.s){t.focus=o.s;paint()}}
+  openCtx(px-r.left,py-r.top,c);
+}
+function openCtxKb(){
+  const r=winEl.getBoundingClientRect(),tr=tty.getBoundingClientRect();let x=40,y=60;
+  if(CUR){x=tr.left-r.left+CUR.x*cw;y=tr.top-r.top+(CUR.y+1)*lh}
+  openCtx(x,y,{});
+}
+function menuBtns(m){return [...m.children].filter(b=>b.tagName==='BUTTON'&&!b.hasAttribute('aria-disabled'))}
+function closeSub(){if(CTX&&CTX.sub){CTX.sub.el.remove();CTX.sub.btn.setAttribute('aria-expanded','false');CTX.sub=null}}
+function openSub(b,focus){
+  if(!CTX)return;if(CTX.sub&&CTX.sub.btn===b)return;closeSub();
+  const sm=buildMenu(b._sub,true);b.parentNode.append(sm);
+  sm.style.top=Math.max(-4,Math.min(b.offsetTop-4,winEl.clientHeight-sm.offsetHeight-12-(+CTX.el.style.top.replace('px',''))))+'px';
+  const rr=b.parentNode.getBoundingClientRect(),wr=winEl.getBoundingClientRect();
+  if(rr.right+sm.offsetWidth+4>wr.right)sm.classList.add('l');
+  b.setAttribute('aria-expanded','true');CTX.sub={el:sm,btn:b};
+  sm.addEventListener('keydown',ctxKey);sm.addEventListener('click',e=>{const x=e.target.closest('button');if(x)ctxPick(x)});
+  if(focus){const f=menuBtns(sm)[0];if(f)f.focus({preventScroll:true})}
+}
+function ctxPick(b){
+  if(b.hasAttribute('aria-disabled'))return;
+  if(b._sub){openSub(b,true);return}
+  const fn=b._it.fn;closeCtx(true);if(fn)fn();
+}
+function ctxKey(e){
+  const m=e.currentTarget,bs=menuBtns(m),i=bs.indexOf(document.activeElement),k=e.key;
+  if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();e.stopPropagation();const n=bs.length;bs[(i+(k==='ArrowDown'?1:-1)+n)%n].focus()}
+  else if(k==='Home'||k==='End'){e.preventDefault();e.stopPropagation();bs[k==='Home'?0:bs.length-1].focus()}
+  else if(k==='ArrowRight'){const b=document.activeElement;if(b&&b._sub){e.preventDefault();e.stopPropagation();openSub(b,true)}}
+  else if(k==='ArrowLeft'){if(m.classList.contains('sub')){e.preventDefault();e.stopPropagation();const b=CTX.sub.btn;closeSub();b.focus()}}
+  else if(k==='Enter'||k===' '){e.preventDefault();e.stopPropagation();if(document.activeElement&&document.activeElement.tagName==='BUTTON')ctxPick(document.activeElement)}
+  else if(k==='Escape'){e.preventDefault();e.stopPropagation();if(m.classList.contains('sub')){const b=CTX.sub.btn;closeSub();b.focus()}else closeCtx(true)}
+  else if(k==='Tab'){e.preventDefault();closeCtx(true)}
+}
+function renameTab(t){
+  closeCtx();
+  const f=el('form','ctx dlg'),id='rn'+Date.now(),lab=el('label',null,'Rename tab'),inp=el('input');lab.htmlFor=id;inp.id=id;inp.value=t.focus.title;inp.maxLength=24;
+  const row=el('div','row'),ok=el('button',null,'Rename'),no=el('button',null,'Cancel');ok.type='submit';no.type='button';row.append(no,ok);f.append(lab,inp,row);
+  f.setAttribute('role','dialog');f.setAttribute('aria-label','Rename tab');winEl.append(f);ctxFit(f,60,40);
+  const done=()=>{f.remove();kb.focus({preventScroll:true})};
+  f.addEventListener('submit',e=>{e.preventDefault();const v=inp.value.trim();if(v){t.focus.title=v.slice(0,24);paint()}done()});
+  no.addEventListener('click',done);f.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();done()}});
+  inp.focus();inp.select();
+}
+/* a second, small sample terminal window above the first one */
+const XW=[];let xwSeq=1;
+function newWindow(){
+  closeCtx();
+  const n=++xwSeq,s=newSession('terminal '+n,'~');s.kind='x';
+  sayT(s,'Small sample window '+n+'. Type help, or exit to close it.','dm');
+  const w=el('div','xw tq'),W=winEl.clientWidth,H=winEl.clientHeight,bw=Math.min(340,W-16),bh=Math.min(210,H-16),k=XW.length%5;
+  w.setAttribute('role','dialog');w.setAttribute('aria-label','Terminal window '+n);
+  w.style.cssText='width:'+bw+'px;height:'+bh+'px;left:'+clamp(W-bw-24-k*26,8,W)+'px;top:'+clamp(70+k*26,8,Math.max(8,H-bh-8))+'px';
+  const tb=el('div','xw-t'),tt=el('span',null,'terminal '+n),cl=el('button',null,'\u00d7');cl.type='button';cl.setAttribute('aria-label','Close terminal window '+n);tb.append(tt,cl);
+  const body=el('pre','xw-b'),pr=el('div','xw-p'),ps_=el('span',null,'~ $'),inp=el('input');inp.type='text';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('aria-label','Command for terminal window '+n);
+  body.setAttribute('role','log');body.tabIndex=0;pr.append(ps_,inp);w.append(tb,body,pr);winEl.append(w);
+  const X={w,s,body};XW.push(X);
+  const draw=()=>{body.innerHTML=s.lines.map(l=>(Array.isArray(l)?l:[[String(l),'fg']]).map(r=>'<span class="'+r[1]+'">'+esc(r[0])+'</span>').join('')).join('\n');body.scrollTop=body.scrollHeight};
+  const close=()=>{w.remove();XW.splice(XW.indexOf(X),1);const i=sessions.indexOf(s);if(i>=0)sessions.splice(i,1);kb.focus({preventScroll:true})};
+  cl.addEventListener('click',close);
+  inp.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'){close();return}
+    if(e.key!=='Enter')return;e.preventDefault();
+    const t=inp.value.trim();inp.value='';echo(s,t);
+    if(t==='exit'){close();return}
+    if(t[0]==='/'){const [c,a]=t.split(/\s+/);if(c==='/settings')openSettings();else if(c==='/theme'&&a&&THEMES[a]){setTheme(a);sayT(s,'Theme set.')}else sayT(s,'Only /settings and /theme <name> work in this small window.')}
+    else if(t)run(s,t);
+    draw();
+  });
+  let d=null;
+  tb.addEventListener('pointerdown',e=>{if(e.target===cl)return;tb.setPointerCapture(e.pointerId);d={x:e.clientX-w.offsetLeft,y:e.clientY-w.offsetTop};e.preventDefault()});
+  tb.addEventListener('pointermove',e=>{if(!d)return;w.style.left=clamp(e.clientX-d.x,0,winEl.clientWidth-w.offsetWidth)+'px';w.style.top=clamp(e.clientY-d.y,0,winEl.clientHeight-w.offsetHeight)+'px'});
+  tb.addEventListener('pointerup',()=>{d=null});
+  draw();inp.focus();
+}
 
 /* ---------- own images ---------- */
 function takeFile(input,msgKey,done){input.addEventListener('change',e=>{
