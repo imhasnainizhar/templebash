@@ -161,12 +161,19 @@ ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), 
 ## tb-plugins (slice 11)
 
 ```rust
-trait PluginAdapter: Send { fn tool(), fn list() -> Result<Listing, PluginError>, fn run(&PluginAction) -> Result<(), PluginError> }
-Claude { program }, Codex { program, config }, installed() -> Vec<Box<dyn PluginAdapter>>
+trait PluginAdapter: Send { fn tool(), fn canceller() -> Cancel, fn list() -> Result<Listing, PluginError>, fn run(&PluginAction) -> Result<(), PluginError> }
+Claude { program, limits }, Codex { program, config, limits }, installed() -> Vec<Box<dyn PluginAdapter>>
+installed_in(dirs, codex_config), search_dirs(), codex_config(), ACCOUNT_PLUGINS_URL
 ```
 
 `Listing`: `Plugins(Vec<Plugin>)` or `Unknown(raw)`. `PluginAction`: add, remove, enable, disable, update.
-`PluginError`: `NotInstalled`, `Failed(tool's text)`, `Unsupported`, `Io`. Calls block.
+`PluginError`: `NotInstalled`, `Failed(tool's text)`, `Unsupported`, `TimedOut`, `Cancelled`, `Io`.
+`Limits { timeout, cancel }`: 120 s for each command of the tool.
+
+Calls block: run them off the event loop. `Cancel` stops an adapter for good; call `installed()`
+again to go on. `run` returns `Ok` only when a new listing shows the change. `installed()` always
+holds the Claude adapter, which lists as `NotInstalled` when Claude is missing.
+`Unsupported`: account plugins (open `ACCOUNT_PLUGINS_URL`) and updating a Codex plugin.
 
 ## Built-in choices
 
