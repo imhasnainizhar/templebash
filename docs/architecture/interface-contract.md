@@ -79,8 +79,9 @@ view.paste(&str) -> Result<(), TermError>
 view.feed_output(&[u8])                          // start screen; the shell does not see it
 view.resize(GridSize), scroll(i32), scroll_to_bottom(), selection_text(), clear_selection()
 view.at_empty_prompt(), is_busy(), title(), cwd(), exit_status(), id()
-ShellCommand::system_default()
-ShellCommand::system_default_is_command_prompt() -> bool   // Windows without Git for Windows
+ShellCommand::system_default()                            // bundled bash, else the system's shell
+ShellCommand::system_default_is_command_prompt() -> bool   // Windows with no bundle and no Git for Windows
+installed_shells() -> Vec<InstalledShell { name, choice: ShellChoice }>   // Default first, WSL last
 ```
 
 - `ViewEvent`: `OutputReady`, `Title(Option<String>)`, `Bell`, `Cwd(PathBuf)`, `CopyToClipboard(String)`, `Exit(ExitStatus { code: u32 })`.
@@ -88,6 +89,8 @@ ShellCommand::system_default_is_command_prompt() -> bool   // Windows without Gi
 - `TermError`: `Spawn { program, reason }`, `Pty`, `Io`, `Exited`.
 - Inside the view: replies to the program (`PtyWrite`), bounded reader queue, exit by `try_wait`.
 - Word and line selection come from `MouseEvent::clicks`; positions are relative to the view's grid.
+- Bundle: `sh\` beside `templebash.exe`, `Contents/Resources/shell` in the macOS app, none on
+  Linux. Its folders go first on `PATH` (`TB_PATH` repeats that after the login files).
 
 ## tb-render (slice 3)
 

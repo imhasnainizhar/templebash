@@ -32,6 +32,7 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::ViewId;
 use tb_core::input::{CellSide, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 
+pub use crate::integration::{InstalledShell, installed_shells};
 use crate::marks::{Mark, Phase, Prompt, Scanner};
 use crate::pty::Pty;
 
@@ -53,13 +54,15 @@ pub struct ShellCommand {
 }
 
 impl ShellCommand {
-    /// The user's own shell (BR-shell-01).
+    /// The default shell: the user's own on Linux (BR-shell-01), the bundled bash on Windows and
+    /// macOS (BR-shell-02). A package without the bundle gives Git for Windows' bash or the
+    /// command prompt on Windows, and `$SHELL` on macOS.
     pub fn system_default() -> Self {
         integration::system_default()
     }
 
-    /// True on Windows without Git for Windows: [`Self::system_default`] is then the command
-    /// prompt, which has no Linux commands.
+    /// True on Windows with neither the bundle nor Git for Windows: [`Self::system_default`] is
+    /// then the command prompt, which has no Linux commands.
     pub fn system_default_is_command_prompt() -> bool {
         integration::is_command_prompt()
     }

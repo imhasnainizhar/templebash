@@ -1,10 +1,14 @@
 //! Which shell to run, and how bash and zsh learn to print prompt marks. The user's files are not
 //! edited: a temporary startup file runs theirs first and then adds the marks.
 
+use std::env;
+#[cfg(any(windows, test))]
+use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use tb_core::settings::ShellChoice;
 use tempfile::TempDir;
 
 use crate::ShellCommand;
@@ -20,6 +24,12 @@ if [ -n "${TB_LOGIN-}" ]; then
   fi
 elif [ -r ~/.bashrc ]; then
   . ~/.bashrc
+fi
+
+# The bundled tools come first, also where the files above reorder `PATH` (macOS `path_helper`).
+if [ -n "${TB_PATH-}" ]; then
+  PATH=$TB_PATH:$PATH
+  unset TB_PATH
 fi
 
 __tb_status=0
@@ -158,10 +168,159 @@ pub(crate) fn inject(command: &ShellCommand) -> Option<(ShellCommand, TempDir)> 
     Some((out, dir))
 }
 
+/// The systems that differ in which shell is the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Os {
+    Linux,
+    Mac,
+    Windows,
+}
+
+impl Os {
+    const CURRENT: Self = if cfg!(windows) {
+        Self::Windows
+    } else if cfg!(target_os = "macos") {
+        Self::Mac
+    } else {
+        Self::Linux
+    };
+}
+
+/// The bash and GNU tools that ship with templebash (BR-shell-02).
+struct Bundle {
+    os: Os,
+    bash: PathBuf,
+    /// The folders that go first on `PATH`.
+    path: Vec<PathBuf>,
+}
+
+impl Bundle {
+    /// The bundle of the program at `exe`: `sh` in the folder of `templebash.exe`, or
+    /// `Resources/shell` inside `templebash.app`. Linux has none (BR-shell-01).
+    fn beside(os: Os, exe: &Path) -> Option<Self> {
+        let folder = exe.parent()?;
+        let (bash, path) = match os {
+            Os::Linux => return None,
+            Os::Windows => {
+                let root = folder.join("sh");
+                let bin = root.join("usr").join("bin");
+                let git = root.join("ucrt64").join("bin");
+                (bin.join("bash.exe"), vec![bin, git])
+            }
+            Os::Mac => {
+                let bin = folder.parent()?.join("Resources").join("shell").join("bin");
+                (bin.join("bash"), vec![bin])
+            }
+        };
+        bash.is_file().then_some(Self { os, bash, path })
+    }
+
+    /// The bundle of the running program.
+    fn installed() -> Option<Self> {
+        let exe = env::current_exe().ok()?;
+        // A link to the program, as in `/usr/local/bin` on macOS. Windows would answer with a
+        // `\\?\` path.
+        let exe = match Os::CURRENT {
+            Os::Windows => exe,
+            Os::Linux | Os::Mac => exe.canonicalize().unwrap_or(exe),
+        };
+        Self::beside(Os::CURRENT, &exe)
+    }
+
+    /// The bundled bash as a login shell. `var` reads the environment the shell inherits.
+    fn command(&self, var: impl Fn(&str) -> Option<OsString>) -> ShellCommand {
+        let inherited = var("PATH").unwrap_or_default();
+        let folders = self
+            .path
+            .iter()
+            .cloned()
+            .chain(env::split_paths(&inherited));
+        // Joining fails only when a folder's name holds the separator.
+        let path = env::join_paths(folders).unwrap_or(inherited);
+        let mut vars: Vec<(OsString, OsString)> = vec![("PATH".into(), path)];
+        // As the startup file sees it, after the login files.
+        let inside = match self.os {
+            // The bundle's own mounts: `/ucrt64/bin` holds git.
+            Os::Windows => OsString::from("/ucrt64/bin:/usr/bin"),
+            Os::Linux | Os::Mac => self.path.iter().fold(OsString::new(), |mut all, p| {
+                if !all.is_empty() {
+                    all.push(":");
+                }
+                all.push(p);
+                all
+            }),
+        };
+        vars.push(("TB_PATH".into(), inside));
+        let args: &[&str] = match self.os {
+            Os::Windows => {
+                vars.push(("MSYSTEM".into(), "UCRT64".into()));
+                &["--login", "-i"]
+            }
+            Os::Linux | Os::Mac => {
+                // An app started from the Finder has no locale, and bash then reads bytes.
+                if ["LC_ALL", "LC_CTYPE", "LANG"]
+                    .iter()
+                    .all(|v| var(v).is_none_or(|value| value.is_empty()))
+                {
+                    vars.push(("LC_CTYPE".into(), "UTF-8".into()));
+                }
+                &["-l"]
+            }
+        };
+        ShellCommand {
+            program: self.bash.clone(),
+            args: args.iter().map(OsString::from).collect(),
+            env: vars,
+            cwd: None,
+        }
+    }
+}
+
+/// `MSYS` with real symbolic links asked for, or `None` when the user already chose a kind.
+#[cfg(any(windows, test))]
+fn msys_with_links(user: Option<&OsStr>) -> Option<OsString> {
+    const LINKS: &str = "winsymlinks:nativestrict";
+    let Some(user) = user.filter(|u| !u.is_empty()) else {
+        return Some(LINKS.into());
+    };
+    if user.to_string_lossy().contains("winsymlinks") {
+        return None;
+    }
+    let mut all = user.to_owned();
+    all.push(" ");
+    all.push(LINKS);
+    Some(all)
+}
+
+/// Windows lets this account make symbolic links (Developer Mode, or an administrator).
+#[cfg(windows)]
+fn can_symlink() -> bool {
+    TempDir::with_prefix("templebash-").is_ok_and(|dir| {
+        std::os::windows::fs::symlink_file(dir.path().join("to"), dir.path().join("link")).is_ok()
+    })
+}
+
+/// The bundled bash, or what the system has when templebash ships without it.
+pub(crate) fn system_default() -> ShellCommand {
+    let Some(bundle) = Bundle::installed() else {
+        return fallback();
+    };
+    #[cfg_attr(not(windows), expect(unused_mut))]
+    let mut command = bundle.command(|name| env::var_os(name));
+    // Without the right to make links `ln -s` would fail; as it is, it copies (rules/shell.md).
+    #[cfg(windows)]
+    if can_symlink()
+        && let Some(msys) = msys_with_links(env::var_os("MSYS").as_deref())
+    {
+        command.env.push(("MSYS".into(), msys));
+    }
+    command
+}
+
 /// The user's shell: `$SHELL`, as a login shell on macOS like other terminals there.
 #[cfg(unix)]
-pub(crate) fn system_default() -> ShellCommand {
-    let program = std::env::var_os("SHELL")
+fn fallback() -> ShellCommand {
+    let program = env::var_os("SHELL")
         .map(PathBuf::from)
         .filter(|p| p.is_file())
         .unwrap_or_else(|| {
@@ -194,7 +353,7 @@ fn git_bash() -> Option<PathBuf> {
         ("LOCALAPPDATA", r"Programs\Git\bin\bash.exe"),
     ]
     .into_iter()
-    .filter_map(|(root, rest)| Some(PathBuf::from(std::env::var_os(root)?).join(rest)))
+    .filter_map(|(root, rest)| Some(PathBuf::from(env::var_os(root)?).join(rest)))
     .find(|p| p.is_file())
 }
 
@@ -205,16 +364,16 @@ pub(crate) fn is_command_prompt() -> bool {
 
 #[cfg(windows)]
 pub(crate) fn is_command_prompt() -> bool {
-    git_bash().is_none()
+    Bundle::installed().is_none() && git_bash().is_none()
 }
 
 /// Git for Windows' bash if it is installed, else the command prompt.
 #[cfg(windows)]
-pub(crate) fn system_default() -> ShellCommand {
+fn fallback() -> ShellCommand {
     let (program, args) = match git_bash() {
         Some(bash) => (bash, vec!["--login".into(), "-i".into()]),
         None => (
-            std::env::var_os("ComSpec").map_or_else(|| "cmd.exe".into(), PathBuf::from),
+            env::var_os("ComSpec").map_or_else(|| "cmd.exe".into(), PathBuf::from),
             Vec::new(),
         ),
     };
@@ -225,3 +384,121 @@ pub(crate) fn system_default() -> ShellCommand {
         cwd: None,
     }
 }
+
+/// A shell on this machine that the user can make the default (BR-shell-07).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledShell {
+    pub name: String,
+    pub choice: ShellChoice,
+}
+
+/// The shells to offer: templebash's own first, then those installed on this machine, then on
+/// Windows one profile for each WSL distribution (BR-shell-06). Runs a program on Windows, so call
+/// it off the UI thread.
+pub fn installed_shells() -> Vec<InstalledShell> {
+    let programs = programs();
+    shell_list(programs, &wsl_distributions())
+}
+
+fn shell_list(programs: Vec<(String, PathBuf)>, wsl: &[String]) -> Vec<InstalledShell> {
+    let default = InstalledShell {
+        name: "Default".into(),
+        choice: ShellChoice::Default,
+    };
+    let programs = programs.into_iter().map(|(name, path)| InstalledShell {
+        name,
+        choice: ShellChoice::Program(path),
+    });
+    let wsl = wsl.iter().map(|d| InstalledShell {
+        name: format!("{d} (WSL)"),
+        choice: ShellChoice::Wsl(d.clone()),
+    });
+    std::iter::once(default)
+        .chain(programs)
+        .chain(wsl)
+        .collect()
+}
+
+/// The shells that `/etc/shells` names and that exist.
+#[cfg(unix)]
+fn programs() -> Vec<(String, PathBuf)> {
+    fs::read_to_string("/etc/shells")
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with('/') && Path::new(line).is_file())
+        .map(|line| (line.to_owned(), line.into()))
+        .collect()
+}
+
+#[cfg(windows)]
+fn programs() -> Vec<(String, PathBuf)> {
+    let under = |root: &str, rest: &str| Some(PathBuf::from(env::var_os(root)?).join(rest));
+    [
+        ("Git Bash", git_bash()),
+        ("Command Prompt", env::var_os("ComSpec").map(PathBuf::from)),
+        (
+            "Windows PowerShell",
+            under(
+                "SystemRoot",
+                r"System32\WindowsPowerShell\v1.0\powershell.exe",
+            ),
+        ),
+        (
+            "PowerShell",
+            under("ProgramFiles", r"PowerShell\7\pwsh.exe"),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(name, path)| Some((name.to_owned(), path.filter(|p| p.is_file())?)))
+    .collect()
+}
+
+#[cfg(not(windows))]
+fn wsl_distributions() -> Vec<String> {
+    Vec::new()
+}
+
+/// The registry, not `wsl.exe`: Windows has a `wsl.exe` also where WSL is not installed.
+#[cfg(windows)]
+fn wsl_distributions() -> Vec<String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let installed = env::var_os("SystemRoot")
+        .is_some_and(|root| Path::new(&root).join(r"System32\wsl.exe").is_file());
+    if !installed {
+        return Vec::new();
+    }
+    std::process::Command::new("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss",
+            "/s",
+            "/v",
+            "DistributionName",
+        ])
+        .stdin(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map(|out| registered_distributions(&String::from_utf8_lossy(&out.stdout)))
+        .unwrap_or_default()
+}
+
+/// The names in the output of `reg query`, without Docker's own distributions.
+#[cfg(any(windows, test))]
+fn registered_distributions(query: &str) -> Vec<String> {
+    query
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("DistributionName")?
+                .trim()
+                .strip_prefix("REG_SZ")
+        })
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty() && !name.starts_with("docker-desktop"))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;
