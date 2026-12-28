@@ -654,7 +654,7 @@ impl Terminal {
 mod tests {
     use std::sync::mpsc::{self, Receiver};
 
-    use tb_core::action::default_shortcuts;
+    use tb_core::action::{Action, default_shortcuts};
 
     use super::*;
 
@@ -704,8 +704,11 @@ mod tests {
             self.effects.extend(effects);
         }
 
-        fn alt(&mut self, c: char) {
-            self.press(Key::Char(c), Modifiers::ALT, None);
+        /// Presses the chord the default set binds to `action`, which differs between systems.
+        fn act(&mut self, action: Action) {
+            let shortcut = default_shortcuts().into_iter().find(|s| s.action == action);
+            let chord = shortcut.expect("a default chord").chord;
+            self.press(chord.key, chord.mods, None);
         }
 
         fn run(&mut self, line: &str) {
@@ -760,21 +763,21 @@ mod tests {
         let mut window = Window::open();
         window.run("echo alpha");
         window.shows("alpha");
-        window.alt('t');
+        window.act(Action::NewTab);
         window.run("echo bravo");
         window.shows("bravo");
-        window.alt('t');
+        window.act(Action::NewTab);
         window.run("echo charlie");
         window.shows("charlie");
 
-        window.alt('2');
-        window.alt('x');
+        window.act(Action::SelectTab(2));
+        window.act(Action::CloseView);
         // The left neighbour is in front now.
         window.run("echo delta");
         window.shows("delta");
         assert!(window.view_text().contains("alpha"), "{}", window.screen());
 
-        window.alt('2');
+        window.act(Action::SelectTab(2));
         window.shows("charlie");
         assert!(!window.view_text().contains("delta"), "{}", window.screen());
     }
@@ -783,7 +786,7 @@ mod tests {
     #[test]
     fn the_window_closes_with_its_last_shell() {
         let mut window = Window::open();
-        window.alt('t');
+        window.act(Action::NewTab);
         window.run("exit");
         window.wait("closed tab", |w| w.terminal.tabs.len() == 1);
         assert!(window.effects.is_empty(), "{:?}", window.effects);
@@ -805,7 +808,7 @@ mod tests {
             w.terminal.tabs.active().is_some_and(Session::busy)
         });
 
-        window.alt('x');
+        window.act(Action::CloseView);
         assert!(window.screen().contains("still running in this tab"));
         window.press(Key::Char('n'), Modifiers::empty(), Some("n"));
         let asked = window.terminal.request_close();
