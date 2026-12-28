@@ -4,6 +4,8 @@
 #![allow(unused_variables)]
 
 mod input;
+mod integration;
+mod marks;
 
 use std::ffi::OsString;
 use std::io;

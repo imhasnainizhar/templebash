@@ -2697,6 +2697,7 @@ dependencies = [
  "alacritty_terminal",
  "portable-pty",
  "tb-core",
+ "tempfile",
  "thiserror 2.0.27",
 ]
 
