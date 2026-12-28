@@ -193,7 +193,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/tb-arm64
           key: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bundle-mac-arm64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-
+          restore-keys: bundle-mac-arm64-
       - name: Build from pinned tarballs (arm64)
         run: spikes/bundle/build-macos.sh arm64 "$RUNNER_TEMP/tb-arm64"
       - name: Save build cache (arm64)
@@ -220,7 +220,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/tb-x86_64
           key: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bundle-mac-x86_64-${{ hashFiles('spikes/bundle/pins.txt', 'spikes/bundle/build-macos.sh') }}-
+          restore-keys: bundle-mac-x86_64-
       - name: Build from pinned tarballs (x86_64)
         continue-on-error: true
         id: intel

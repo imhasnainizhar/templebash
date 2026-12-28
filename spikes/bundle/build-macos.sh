@@ -45,7 +45,7 @@ build findutils  findutils-4.11.0.tar.xz $NLS --without-selinux
 build sed        sed-4.10.tar.xz       $NLS --without-selinux --disable-acl
 build grep       grep-3.12.tar.xz      $NLS --disable-perl-regexp
 build gawk       gawk-5.4.2.tar.xz     $NLS --without-readline --without-mpfr --disable-extensions
-build tar        tar-1.35.tar.xz       $NLS --without-selinux --without-posix-acls --without-xattrs
+build tar        tar-1.35.tar.xz       $NLS --without-selinux --without-posix-acls --without-xattrs LIBS=-liconv
 build gzip       gzip-1.15.tar.xz      
 build diffutils  diffutils-3.12.tar.xz $NLS
 build less       less-710.tar.gz --with-regex=posix
