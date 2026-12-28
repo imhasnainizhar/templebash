@@ -1,0 +1,28 @@
+[package]
+name = "tb-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+tb-core.workspace = true
+tb-store.workspace = true
+tb-term.workspace = true
+tb-panes.workspace = true
+tb-render.workspace = true
+tb-settings.workspace = true
+tb-plugins.workspace = true
+egui.workspace = true
+egui-wgpu.workspace = true
+egui-winit.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "templebash"
+path = "src/main.rs"
