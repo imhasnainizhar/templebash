@@ -102,7 +102,8 @@ fn tab_fills_in_the_highlighted_command() {
     type_text(&mut window, "/et");
     assert!(!footer(&window).contains("tab"), "{}", footer(&window));
     window.press(Key::Tab, Modifiers::empty(), None);
-    window.shows("/etc/");
+    // Bash adds no slash where `/etc` is a link, as on macOS.
+    window.shows("/etc");
     window.press(Key::Char('u'), Modifiers::CTRL, Some("\u{15}"));
     window.run("");
     at_prompt(&mut window);
