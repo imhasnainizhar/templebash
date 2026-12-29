@@ -7,12 +7,12 @@ use serde_json::Value;
 
 use tb_core::action::Shortcut;
 use tb_core::art::TextArt;
+use tb_core::builtin;
 use tb_core::color::ColorRole;
 use tb_core::settings::{Settings, ShellChoice};
 use tb_core::template::{LineStyle, Template};
 use tb_core::theme::{CursorShape, Theme};
 
-use crate::edit::FALLBACK_TEMPLATE;
 use crate::file::ORIGINALS;
 
 #[derive(Default)]
@@ -73,7 +73,7 @@ impl Kept {
         }
         let own = file.get_mut("own_themes").and_then(Value::as_array_mut);
         for theme in own.into_iter().flatten() {
-            if theme["template"] == FALLBACK_TEMPLATE
+            if theme["template"] == builtin::DEFAULT_TEMPLATE
                 && let Some((_, theirs)) = self
                     .theme_templates
                     .iter()

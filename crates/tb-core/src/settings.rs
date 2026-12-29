@@ -118,8 +118,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: SETTINGS_VERSION,
-            theme: ThemeId::new("midnight"),
-            template: TemplateId::new("center-top"),
+            theme: ThemeId::new(builtin::DEFAULT_THEME),
+            template: TemplateId::new(builtin::DEFAULT_TEMPLATE),
             font_size: 14,
             cursor: CursorSettings::default(),
             start_screen: true,

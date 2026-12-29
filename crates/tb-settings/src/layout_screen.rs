@@ -28,7 +28,7 @@ pub fn is_builtin(template: &Template) -> bool {
 pub fn current(settings: &Settings) -> &Template {
     settings
         .find_template(&settings.template)
-        .unwrap_or(&builtin::templates()[2])
+        .unwrap_or_else(|| builtin::default_template())
 }
 
 /// What the fields say in Settings: made up, so that no detail of this computer is shown.

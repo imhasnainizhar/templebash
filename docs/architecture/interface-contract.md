@@ -51,7 +51,7 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 | `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected; `library()` is the pieces built into the program; `MIN_PICTURE_WIDTH`, `MAX_PICTURE_WIDTH`, `MAX_PICTURE_NAME` |
 | `settings` | `Settings` (serde, missing keys take defaults), `CursorSettings`, `WindowSettings`, `PaneStyle`, `ShellChoice`; limits `MIN_FONT_SIZE`, `MAX_FONT_SIZE`, `MIN_CURSOR_SPEED`, `MAX_CURSOR_SPEED`, `MAX_BLUR` |
 | `change` | `Change`, `ThemeEdit`, `TemplateEdit`, `ColorSlot` |
-| `builtin` | `themes()`, `templates()` |
+| `builtin` | `themes()`, `templates()`; `DEFAULT_THEME`, `DEFAULT_TEMPLATE`, `default_theme()`, `default_template()` (new settings, and what stands in for one that is gone) |
 | `layout` | `arrange(&Template, columns) -> Vec<Placed>`, `area(&Layout, columns, cell_width) -> Area`, `place(&Template, columns, cell_width, size) -> Vec<Placed>` |
 | `start` | `compose(&Screen) -> Canvas`: the start screen as cells with colour roles |
 

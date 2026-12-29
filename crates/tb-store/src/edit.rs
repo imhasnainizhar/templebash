@@ -20,9 +20,6 @@ use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
 use crate::{Applied, StoreError};
 
 const MAX_TEMPLATE_NAME: usize = 28;
-/// The built-ins that stand in for something that is gone.
-const FALLBACK_THEME: &str = "midnight";
-pub(crate) const FALLBACK_TEMPLATE: &str = "center-top";
 const FALLBACK_ART: &str = "midnight-moon";
 const OWN: &str = "your theme";
 
@@ -164,14 +161,14 @@ fn repair(s: &mut Settings) {
         taken.insert(id.clone());
         s.own_themes[i].id.0 = id;
         if s.find_template(&s.own_themes[i].template).is_none() {
-            s.own_themes[i].template = TemplateId::new(FALLBACK_TEMPLATE);
+            s.own_themes[i].template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
         }
     }
     if s.find_theme(&s.theme).is_none() {
-        s.theme = ThemeId::new(FALLBACK_THEME);
+        s.theme = ThemeId::new(builtin::DEFAULT_THEME);
     }
     if s.find_template(&s.template).is_none() {
-        s.template = TemplateId::new(FALLBACK_TEMPLATE);
+        s.template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
     }
     clamp_values(s);
 }
@@ -285,7 +282,7 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             new.id = new_theme_id(s, &given.id.0);
             new.name = theme_name(s, &given.name);
             if s.find_template(&new.template).is_none() {
-                new.template = TemplateId::new(FALLBACK_TEMPLATE);
+                new.template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
             }
             applied.new_theme = Some(new.id.clone());
             originals.insert(new.id.clone(), new.clone());
@@ -323,7 +320,7 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             s.own_themes.retain(|t| &t.id != id);
             originals.remove(id);
             if &s.theme == id {
-                select_theme(s, &ThemeId::new(FALLBACK_THEME))?;
+                select_theme(s, &ThemeId::new(builtin::DEFAULT_THEME))?;
             }
         }
         Change::SelectTemplate(id) => {
@@ -563,12 +560,12 @@ fn delete_template(
         s.template = of_theme
             .filter(|t| is_builtin_template(t))
             .cloned()
-            .unwrap_or_else(|| TemplateId::new(FALLBACK_TEMPLATE));
+            .unwrap_or_else(|| TemplateId::new(builtin::DEFAULT_TEMPLATE));
     }
     s.own_templates.retain(|t| &t.id != id);
     for theme in s.own_themes.iter_mut().chain(originals.values_mut()) {
         if &theme.template == id {
-            theme.template = TemplateId::new(FALLBACK_TEMPLATE);
+            theme.template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
         }
     }
     Ok(())

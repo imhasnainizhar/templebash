@@ -60,11 +60,10 @@ pub struct Window {
 }
 
 pub fn style(settings: &Settings, reduced_motion: bool) -> RenderStyle {
-    let fallback = || &tb_core::builtin::themes()[1];
     RenderStyle {
         theme: settings
             .find_theme(&settings.theme)
-            .unwrap_or_else(fallback)
+            .unwrap_or_else(|| tb_core::builtin::default_theme())
             .clone(),
         font_size: settings.font_size,
         cursor: settings.cursor,

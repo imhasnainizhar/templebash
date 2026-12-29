@@ -210,7 +210,7 @@ impl Terminal {
             drag: None,
             style: PaneStyle::default(),
             preedit: String::new(),
-            theme: tb_core::builtin::themes()[1].id.clone(),
+            theme: tb_core::builtin::default_theme().id.clone(),
             start_theme: None,
             start_values: HashMap::new(),
             slash: None,

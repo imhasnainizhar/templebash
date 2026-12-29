@@ -22,7 +22,7 @@ const ANSI: [&str; 8] = [
 pub fn current(settings: &Settings) -> &Theme {
     settings
         .find_theme(&settings.theme)
-        .unwrap_or(&builtin::themes()[1])
+        .unwrap_or_else(|| builtin::default_theme())
 }
 
 fn is_own(settings: &Settings, theme: &Theme) -> bool {
