@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts the files in <dir> on a draft pre-release for $TAG. A rerun uploads them
 # to the same draft again; a published release is never touched.
-#   TAG=v0.1.0 release.sh <dir>     needs GH_TOKEN and GH_REPO
+#   TAG=v0.4.0 release.sh <dir>     needs GH_TOKEN and GH_REPO
 set -euo pipefail
 : "${TAG:?}" "${GH_REPO:?}"
 dir=$1
