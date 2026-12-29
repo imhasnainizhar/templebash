@@ -27,19 +27,13 @@ pin() { # file-name: "url", then its sha256
     echo "Binaries: Git for Windows 2.56.1.windows.2, portable release"
     echo "  $(pin PortableGit-2.56.1.2-64-bit.7z.exe)"
     echo
-    echo "Upstream sources of the GNU programs and less. MSYS2 patches them; the patched"
-    echo "sources are not recorded here yet."
-    for t in bash-5.3.tar.gz findutils-4.11.0.tar.xz sed-4.10.tar.xz grep-3.12.tar.xz \
-        gawk-5.4.2.tar.xz tar-1.35.tar.xz gzip-1.15.tar.xz diffutils-3.12.tar.xz less-710.tar.gz; do
-        echo
-        echo "  $(pin "$t")"
-    done
-    echo
     echo "msys-2.0.dll, the licence text as of this commit:"
     echo "  $(pin CYGWIN_LICENSE)"
     echo
-    echo "Every package in the release, with its version. Source URL and checksum are not"
-    echo "recorded yet for coreutils, git, msys2-runtime and the other packages: needs review."
+    echo "Packages of this bundle with no source recorded here (needs review):"
+    # grep's exit code is 1 when every package has a record.
+    tr -d '\r' <"$out/etc/package-versions.txt" |
+        grep -vxFf <(grep -v '^[ #]' "$here/sources-windows.txt") || true
     echo
-    cat "$out/etc/package-versions.txt"
+    cat "$here/sources-windows.txt"
 } >"$out/SOURCES"

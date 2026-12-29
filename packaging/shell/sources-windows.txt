@@ -1,0 +1,1034 @@
+# Source of every package in the Windows bundle, by the name and version that its
+# etc/package-versions.txt gives. notices-windows.sh puts this into SOURCES.
+# Taken on 2026-12-29 from the MSYS2 and Git for Windows package recipes, read as text at the
+# commit that has the bundled version. A recipe's folder also holds the patches and any source
+# that its script adds. The addresses were not fetched: each checksum is the recipe's own.
+# The checksum of a git source is of makepkg's export of it; the commit is from `git ls-remote`.
+# Regenerate when the release in pins.txt changes.
+
+apr 1.7.6-3
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/apr/PKGBUILD
+  source https://archive.apache.org/dist/apr/apr-1.7.6.tar.bz2
+    sha256 49030d92d2575da735791b496dc322f3ce5cff9494779ba8cc28c7f46c5deb32
+
+apr-util 1.6.6-1
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/apr-util/PKGBUILD
+  source https://archive.apache.org/dist/apr/apr-util-1.6.6.tar.bz2
+    sha256 aa77dd25f036731b7246abbfbebe6cc813b42799b62c874bc82bd4e1f90f2918
+
+gawk 5.4.2-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/5c3d11a65d7b14405952a0c33fdb3c67b2897b6d/gawk/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/gawk/gawk-5.4.2.tar.gz
+    sha256 79c46f5de14401663c63c8df4fc45c3bda76f6329d73b213523a7c71f32f7243
+
+bash 5.3.020-1
+  licence GPL
+  recipe https://raw.githubusercontent.com/git-for-windows/MSYS2-packages/bf835bf926c10fa2e0274804ee9382238f499f17/bash/PKGBUILD
+  source https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
+    sha256 0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
+
+brotli 1.2.1-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/304811951a9bba66c9c82777e4af2627dd461c90/brotli/PKGBUILD
+  source https://github.com/google/brotli/archive/v1.2.1.tar.gz
+    sha256 98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f
+
+bzip2 1.0.8-4
+  licence bzip2-1.0.6
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/24db315ff3601c2b69f3e348a48a3eff2e7380c3/bzip2/PKGBUILD
+  source https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
+    sha256 ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
+
+ca-certificates 20261123-1
+  licence MPL-2.0 AND GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/a7f2f5a491be9834a0f8cc9885db02a3590d15d8/ca-certificates/PKGBUILD
+  source http://ftp.debian.org/debian/pool/main/c/ca-certificates/ca-certificates_20261123.tar.xz
+    sha256 ca7c16b757f342d34248874edf40e15a85d6dcf221b7e2ef2fe026e4fa4c6a51
+
+coreutils 9.0-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/896bd98f0180ef037bc2cd330b9c3f14da0e8265/coreutils/PKGBUILD
+  source https://ftp.gnu.org/gnu/coreutils/coreutils-9.0.tar.xz
+    sha256 ce30acdf4a41bc5bb30dd955e9eaa75fa216b4e3deb08889ed32433c7b3b97ce
+  source https://sourceware.org/pub/cygwin/x86_64/release/coreutils/coreutils-9.0-1-src.tar.xz
+    sha256 1ee03cb2fdeaf31270fb3563b3cf73af1be96ff3f40102324f6cd2f8a6091919
+
+diffutils 3.12-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/7e57ad0c1c6771315ad695a46f8b69f5b826a70b/diffutils/PKGBUILD
+  source https://ftp.gnu.org/gnu/diffutils/diffutils-3.12.tar.xz
+    sha256 7c8b7f9fc8609141fdea9cece85249d308624391ff61dedaf528fcb337727dfd
+
+dos2unix 7.5.7-1
+  licence BSD-2-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/30e2b097dad01e78de94cd9a065131bd7cf9661d/dos2unix/PKGBUILD
+  source https://waterlander.net/dos2unix/files/dos2unix-7.5.7.tar.gz
+    sha256 669ee27120ae71589f638fe3a167d6ea54f8633f5ab1b282551bd7a7c9510dfa
+
+expat 2.11.0-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/expat/PKGBUILD
+  source https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz
+    sha256 61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa
+
+file 5.48-2
+  licence BSD-2-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/ec03d13546e00591cb8a1a9628ca1eedb5442898/file/PKGBUILD
+  source https://astron.com/pub/file/file-5.48.tar.gz
+    sha256 ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283
+
+findutils 4.11.0-2
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/27bb23fc70445967a7042bda311ce89b76d18daf/findutils/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/findutils/findutils-4.11.0.tar.xz
+    sha256 bfd19cb06cc71f3352d567e90284d8cdac02ac89774bbeadf0b533b0c11432fd
+
+gcc-libs 16.2.0-1
+  licence GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/715c9151d131a798880b7d2d51144cc796861459/gcc/PKGBUILD
+  source https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+    sha256 e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e
+
+gmp 6.3.0-2
+  licence LGPL-3.0-or-later OR GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/gmp/PKGBUILD
+  source https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    sha256 a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
+
+gnupg 2.4.9-3
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/8041afa2d90b30d50bc022194617c8455217db60/gnupg/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.4.9.tar.bz2
+    sha256 dd17ab2e9a04fd79d39d853f599cbc852062ddb9ab52a4ddeb4176fd8b302964
+
+grep 1~3.12-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/04ebad07bee79f5f94a5c2b502c35892dd13c60a/grep/PKGBUILD
+  source https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz
+    sha256 2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9
+
+gzip 1.15-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/8012c34917b318cf9b0d31d880ac442af69fefee/gzip/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/gzip/gzip-1.15.tar.xz
+    sha256 9aa0cc780dec156b8282844833b342ab7cb08c25d2cd9a1869cdd0df31deff48
+
+heimdal-libs 7.8.0-9
+  licence LicenseRef-Heimdal
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/5a33a6078508d0db74981a6e6a1a2e50a9ff5901/heimdal/PKGBUILD
+  source https://github.com/heimdal/heimdal/releases/download/heimdal-7.8.0/heimdal-7.8.0.tar.gz
+    sha256 fd87a207846fa650fd377219adc4b8a8193e55904d8a752c2c3715b4155d8d38
+
+iconv 1.19.1-1
+  licence GPL-3.0-only AND LGPL-2.1-only
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libiconv/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.19.1.tar.gz
+    sha256 9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab
+
+less 710-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/0c430f48c730746b895d0913b66a144ee2a53ab0/less/PKGBUILD
+  source https://github.com/gwsw/less/archive/refs/tags/v710.tar.gz
+    sha256 bc5ca2e99bf8bc6145054e8a487e716bc45275126980e46d3da638329d5e3072
+
+libassuan 3.0.2-1
+  licence LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libassuan/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/libassuan/libassuan-2.5.7.tar.bz2
+    sha256 0103081ffc27838a2e50479153ca105e873d3d65d8a9593282e9c94c7e6afb76
+  source https://gnupg.org/ftp/gcrypt/libassuan/libassuan-3.0.2.tar.bz2
+    sha256 d2931cdad266e633510f9970e1a2f346055e351bb19f9b78912475b8074c36f6
+
+libbz2 1.0.8-4
+  licence bzip2-1.0.6
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/24db315ff3601c2b69f3e348a48a3eff2e7380c3/bzip2/PKGBUILD
+  source https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
+    sha256 ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
+
+libcbor 0.15.0-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/libcbor/PKGBUILD
+  source https://github.com/PJK/libcbor/archive/v0.15.0/libcbor-0.15.0.tar.gz
+    sha256 c94145d3c22e67cff9a3325dc036b4545a49a42231553995be4947d52cf2ef57
+
+libcurl 8.23.0-2
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/curl/PKGBUILD
+  source https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.xz
+    sha256 8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5
+
+libdb 6.2.32-6
+  licence AGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/db/PKGBUILD
+  source http://download.oracle.com/berkeley-db/db-6.2.32.tar.gz
+    sha256 a9c5e2b004a5777aa03510cfe5cd766a4a3b777713406b02809c17c8e0e7a8fb
+
+libedit 20240808_3.1-1
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libedit/PKGBUILD
+  source https://www.thrysoee.dk/editline/libedit-20240808-3.1.tar.gz
+    sha256 5f0573349d77c4a48967191cdd6634dd7aa5f6398c6a57fe037cc02696d6099f
+
+libexpat 2.11.0-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/expat/PKGBUILD
+  source https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz
+    sha256 61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa
+
+libffi 3.8.2-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/5313af0ba609acb1bc4a361997bef0d4f6936684/libffi/PKGBUILD
+  source https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    sha256 a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92
+
+libfido2 1.17.0-3
+  licence BSD-2-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/libfido2/PKGBUILD
+  source https://developers.yubico.com/libfido2/Releases/libfido2-1.17.0.tar.gz
+    sha256 c1012c8871d71b65872fd5ff1a9d6b0838a55683a03e85ba97479ce57129c736
+
+libgcrypt 1.12.4-1
+  licence LGPL-2.1-or-later AND GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libgcrypt/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.12.4.tar.bz2
+    sha256 d77f68f48879510e79a2f65977ccc68981781ea0923e5bdffac2a193ea3d660e
+
+libgnutls 3.8.14-1
+  licence GPL-3.0-or-later, LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/gnutls/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz
+    sha256 7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a
+
+libgpg-error 1.61-1
+  licence LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libgpg-error/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.61.tar.bz2
+    sha256 7a85413f2bc354f4f8aa832b718af122e48965e9e0eb9012ee659c13c6385c93
+
+libhogweed 4.0-1
+  licence GPL-2.0-or-later OR LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/nettle/PKGBUILD
+  source https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz
+    sha256 3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094
+
+libiconv 1.19.1-1
+  licence GPL-3.0-only AND LGPL-2.1-only
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libiconv/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.19.1.tar.gz
+    sha256 9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab
+
+libidn2 2.3.8-1
+  licence GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libidn2/PKGBUILD
+  source https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz
+    sha256 f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a
+
+libintl 0.22.5-1
+  licence GPL-3.0-or-later AND LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/gettext/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/gettext/gettext-0.22.5.tar.gz
+    sha256 ec1705b1e969b83a9f073144ec806151db88127f5e40fe5a94cb6c8fa48996a0
+
+libksba 1.9.1-1
+  licence LGPL-3.0-or-later OR GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libksba/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/libksba/libksba-1.9.1.tar.bz2
+    sha256 9afdd398b4a076735e1e7fd29c7f6e7670b6c382aee2d3a55aa937b283f43e5b
+
+liblz4 1.11.1-1
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/lz4/PKGBUILD
+  source https://github.com/lz4/lz4/archive/v1.11.1.tar.gz
+    sha256 683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7
+
+liblzma 5.8.4-1
+  licence GPL-2.0-or-later AND LGPL-2.1-or-later AND LicenseRef-xz-Public-Domain
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/a72f0e86d6da3e02a78159730909a8ec06bf40f4/xz/PKGBUILD
+  source https://github.com/tukaani-project/xz/archive/refs/tags/v5.8.4.tar.gz
+    sha256 b6b34c52e672e810d339db14e0c10b5b6f5f67a30d8d05cdac5d8cb4d82f78d5
+
+libnettle 4.0-1
+  licence GPL-2.0-or-later OR LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/nettle/PKGBUILD
+  source https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz
+    sha256 3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094
+
+libnghttp2 1.71.0-2
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/nghttp2/PKGBUILD
+  source https://github.com/nghttp2/nghttp2/releases/download/v1.71.0/nghttp2-1.71.0.tar.xz
+    sha256 c0f55121d88650e4b9227aec28cebaf664d2417ca60fe70be0f8d38829f52116
+
+libnpth 1.8-1
+  licence LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/npth/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/npth/npth-1.8.tar.bz2
+    sha256 8bd24b4f23a3065d6e5b26e98aba9ce783ea4fd781069c1b35d149694e90ca3e
+
+libopenssl 4.1.0-1
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/825eb02a56761351edcba62d5e9f94ea1dc2c14f/openssl/PKGBUILD
+  source https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz
+    sha256 50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd
+
+libp11-kit 0.26.6-1
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/p11-kit/PKGBUILD
+  source https://github.com/p11-glue/p11-kit/releases/download/0.26.6/p11-kit-0.26.6.tar.xz
+    sha256 5fda95dc89964af32dbd8e01b139c166717cf96c4fee3d601bcd60bdb23d23c6
+
+libpcre2_8 10.49-1
+  licence BSD-3-Clause WITH PCRE2-exception
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/pcre2/PKGBUILD
+  source https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2
+    sha256 53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384
+
+libpsl 0.23.2-2
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/ec03d13546e00591cb8a1a9628ca1eedb5442898/libpsl/PKGBUILD
+  source https://github.com/rockdaboot/libpsl/releases/download/0.23.2/libpsl-0.23.2.tar.gz
+    sha512 2b5cde1e7b1beb7ae4af0af39525e14124bccca9c0f3cc82fd9ed71a8f5973ae84d2c51a1fd2ebcf07655bf01af33a018493d874827ff49819c011340939d589
+
+libreadline 8.3.006-2
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/readline/PKGBUILD
+  source https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz
+    sha256 fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc
+
+libsasl 2.1.28-7
+  licence LicenseRef-cyrus-sasl
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/cyrus-sasl/PKGBUILD
+  source https://github.com/cyrusimap/cyrus-sasl/releases/download/cyrus-sasl-2.1.28/cyrus-sasl-2.1.28.tar.gz
+    sha256 7ccfc6abd01ed67c1a0924b353e526f1b766b21f42d4562ee635a8ebfc5bb38c
+  source https://github.com/cyrusimap/cyrus-sasl/commit/c3ccead6ee3773f624708ca22be41292cd5ce557.patch
+    sha256 d15cf4009ecb9930749494bbe23a140a72add3a9d7d923df9af9012c6bccc194
+  source https://github.com/cyrusimap/cyrus-sasl/commit/79bce416883cab6dc45151575f2a66dc181c67e4.patch
+    sha256 31cc772fead1e5741db10b911a4d6202714388c35ed20e1e5c0d61364b584275
+  source https://github.com/cyrusimap/cyrus-sasl/commit/5e4395aaf4d91aba66649c9915e38d343d000ef7.patch
+    sha256 2018809e3f19b4abd3aba8eeb9048d14935015486890a1c44009679471324bbe
+  source https://github.com/cyrusimap/cyrus-sasl/commit/899522d8d8b72ce2d22a767784dd939bb7771671.patch
+    sha256 349000752ca37276232fc908b55a401e92d8cf53af2a3148b6c59062a6e131a7
+
+libserf 1.3.10-4
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/serf/PKGBUILD
+  source https://archive.apache.org/dist/serf/serf-1.3.10.tar.bz2
+    sha256 be81ef08baa2516ecda76a77adf7def7bc3227eeb578b9a33b45f7b41dc064e6
+
+libsqlite 3.54.1-1
+  licence LicenseRef-Sqlite
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/sqlite/PKGBUILD
+  source https://www.sqlite.org/2026/sqlite-src-3540100.zip
+    sha256 387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b
+  source https://www.sqlite.org/2026/sqlite-doc-3540100.zip
+    sha256 e9f634ac28a4c7b48f5c389e4b08c039654ec1487512092b330ccfcfdc0816e0
+
+libssh2 1.11.1-2
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libssh2/PKGBUILD
+  source https://libssh2.org/download/libssh2-1.11.1.tar.gz
+    sha256 d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7
+  source https://github.com/libssh2/libssh2/commit/ffd0c982a572094debe37d12faea6ddf3b0eb31c.patch
+    sha256 664e1b67607ceafb045bf5a738592dbab1b0c92e546a9486dca97aa7f01ba931
+
+libtasn1 4.21.0-1
+  licence GFDL-1.3-or-later AND GPL-3.0-or-later AND LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/libtasn1/PKGBUILD
+  source https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz
+    sha256 1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87
+
+libunistring 1.5-1
+  licence LGPL-3.0-or-later OR GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/libunistring/PKGBUILD
+  source https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.xz
+    sha256 fe89007a8a414ae4790b816b86859e877d3ab135db3c37f06541ff7e85ac344b
+
+libutil-linux 2.42.4-1
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/util-linux/PKGBUILD
+  source https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz
+    sha256 fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec
+
+libxcrypt 4.5.2-1
+  licence LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/5b84e2f8c4ea1783e03d6a43b32b94c2692291a6/libxcrypt/PKGBUILD
+  source https://github.com/besser82/libxcrypt//releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz
+    sha256 71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071
+
+libzstd 1.6.0-1
+  licence BSD-3-Clause OR GPL-2.0-only
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/zstd/PKGBUILD
+  source https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz
+    sha256 2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8
+
+mingw-w64-ucrt-x86_64-antiword 0.37-3
+  licence GPL3+
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/de5eb1580a830c8b0afd199b605ec00e17ab5c49/mingw-w64-antiword/PKGBUILD
+  source http://www.winfield.demon.nl/linux/antiword-0.37.tar.gz
+    sha256 8e2c000fcbc6d641b0e6ff95e13c846da3ff31097801e86702124a206888f5ac
+
+mingw-w64-ucrt-x86_64-brotli 1.2.1-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/749ef66e081c2c10979f865bb2b60e2b9f612bb3/mingw-w64-brotli/PKGBUILD
+  source https://github.com/google/brotli/archive/v1.2.1/brotli-1.2.1.tar.gz
+    sha256 98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f
+
+mingw-w64-ucrt-x86_64-bzip2 1.0.8-4
+  licence custom
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/4660b7d07063b222cfe8f7c20d465e6948f1ba41/mingw-w64-bzip2/PKGBUILD
+  source https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
+    sha256 ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
+
+mingw-w64-ucrt-x86_64-c-ares 1.34.9-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/15919623d4af6e7573f94a7d1699e1d2e2275f11/mingw-w64-c-ares/PKGBUILD
+  source https://github.com/c-ares/c-ares/releases/download/v1.34.9/c-ares-1.34.9.tar.gz
+    sha256 9364b70a12eb59a06830fb488d9357f90100dff0d98b23ea3593a183d43e6f2f
+
+mingw-w64-ucrt-x86_64-ca-certificates 20261123-1
+  licence MPL, GPL
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/da8c255bbf272ecc2da44b815f73d060bb3d0670/mingw-w64-ca-certificates/PKGBUILD
+  source https://ftp.debian.org/debian/pool/main/c/ca-certificates/ca-certificates_20261123.tar.xz
+    sha256 ca7c16b757f342d34248874edf40e15a85d6dcf221b7e2ef2fe026e4fa4c6a51
+
+mingw-w64-ucrt-x86_64-cc-libs 16.2.0-7
+  licence GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/5045396da8042fef8606079d1c2340f20e66785b/mingw-w64-gcc/PKGBUILD
+  source https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+    sha256 e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e
+
+mingw-w64-ucrt-x86_64-connect 1.106-1
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/efdfa8ac1ea497d575a071100a3607806e77a25c/mingw-w64-connect/PKGBUILD
+  source https://github.com/gotoh/ssh-connect/archive/1.106/connect-1.106.tar.gz
+    sha256 4f07eec36e6da2c4641a9ea9a2fd0617d6fc6aff5b65b6433f8a6447bea8a002
+
+mingw-w64-ucrt-x86_64-curl-winssl 8.23.0-3
+  licence MIT
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/2601a8b9b4c4718d346cd1715a61e124bafb55b5/mingw-w64-curl/PKGBUILD
+  source https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.bz2
+    sha256 95b22eb32bf6d1fa6e3e9463bdb61cece3efc56d86576a9b3cbd428246a6d854
+
+mingw-w64-ucrt-x86_64-curl-openssl-alternate 8.23.0-3
+  licence MIT
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/2601a8b9b4c4718d346cd1715a61e124bafb55b5/mingw-w64-curl/PKGBUILD
+  source https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.bz2
+    sha256 95b22eb32bf6d1fa6e3e9463bdb61cece3efc56d86576a9b3cbd428246a6d854
+
+mingw-w64-ucrt-x86_64-docx2txt-rs 0.2.0-3
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/4e3af219a2b06075afec36f5f6d9d01947534137/mingw-w64-docx2txt-rs/PKGBUILD
+  source https://github.com/dscho/docx2txt-rs/archive/v0.2.0/docx2txt-rs-0.2.0.tar.gz
+    sha256 25321fa9a937590017419eab8e285076b9530af588bb4c580bcee59285c3f41e
+
+mingw-w64-ucrt-x86_64-expat 2.11.0-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/9b3f4500dc44dc7ce7de5a2d496a94f71c88be1f/mingw-w64-expat/PKGBUILD
+  source https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz
+    sha256 61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa
+
+mingw-w64-ucrt-x86_64-gettext-runtime 1.0-1
+  licence GPL-3.0-or-later AND LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/efb77424dfbeaaa22d96621274765d7ab5a3344f/mingw-w64-gettext/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/gettext/gettext-1.0.tar.lz
+    sha256 d6342cbe1411a2fe7d139bfed80c2d63b1babc92acfedc72501cc105184f61ee
+
+mingw-w64-ucrt-x86_64-git 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-credential-manager 3.1.0-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/git-for-windows/build-extra/0ff001dc1c5adf60394dda87241a4a49f3c182da/mingw-w64-git-credential-manager/PKGBUILD
+  source https://github.com/git-ecosystem/git-credential-manager/archive/v3.1.0.zip
+    sha256 f41d824a0da952a971d5e622f3a0957f0f0d370291f22ab349fccf50647a794d
+  source https://github.com/git-ecosystem/git-credential-manager/releases/download/v3.1.0/gcm-win-x64-3.1.0.zip
+    sha256 32876b9676a58c4d790918df7ea61078e972c1d031565ff923f0714384640e4b
+
+mingw-w64-ucrt-x86_64-git-credential-wincred 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-doc-html 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-extra 1.1.729.489bfc71c-1
+  licence GPL
+  source https://github.com/git-for-windows/build-extra/tree/489bfc71cda1d7c6e82f79709f951692ef636cc7/git-extra
+  recipe https://raw.githubusercontent.com/git-for-windows/build-extra/489bfc71cda1d7c6e82f79709f951692ef636cc7/git-extra/PKGBUILD
+
+mingw-w64-ucrt-x86_64-git-for-windows-addons 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-gui 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-lfs 3.8.1-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/9fdf38a33231dfeae551ad36acb281bc44d4b401/mingw-w64-git-lfs/PKGBUILD
+  source https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-v3.8.1.tar.gz
+    sha256 1939307bef808580f7c8954ede7072889d7e76721f5d6fdc4ab110bf907330ab
+  source https://github.com/git-lfs/git-lfs/commit/de6a135d731b9e98ca9da043f346794ea6bc4ecb.patch
+    sha256 e095c7cbbc5a7409988b569903738bbea9b30127f40afb711b45a6dd60cab44e
+
+mingw-w64-ucrt-x86_64-git-perl 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-send-email 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-git-subtree 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-gitk 2.56.1.2-1
+  licence GPL2
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/365818034d99e459f47d26db7dab985850214e08/mingw-w64-git/PKGBUILD
+  source git+https://github.com/git-for-windows/git.git#tag=v2.56.1.windows.2
+    commit 730154c22e58a84361cf27e1c3a7fdfaee756f69
+    sha256 eb7a9f40f837d9c16a5b453c17da2e9e8dadaa7e41c2247088771a1de3f3b9ef
+
+mingw-w64-ucrt-x86_64-gmp 6.3.0-2
+  licence LGPL3, GPL
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/c9e5b84b9bd7ac93517ffc177522606b9762c1e5/mingw-w64-gmp/PKGBUILD
+  source https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+    sha256 a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
+
+mingw-w64-ucrt-x86_64-gnutls 3.8.14-1
+  licence GPL-3.0-or-later, LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/140ddc385169c5e947b6d3527fd5a0d11b79fe7b/mingw-w64-gnutls/PKGBUILD
+  source https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz
+    sha256 7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a
+
+mingw-w64-ucrt-x86_64-libffi 3.8.2-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/c14202e6721a0c1f7e4344b94f59c8dd2045098b/mingw-w64-libffi/PKGBUILD
+  source https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
+    sha256 a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92
+
+mingw-w64-ucrt-x86_64-libgcc 16.2.0-7
+  licence GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/5045396da8042fef8606079d1c2340f20e66785b/mingw-w64-gcc/PKGBUILD
+  source https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+    sha256 e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e
+
+mingw-w64-ucrt-x86_64-libiconv 1.19.1-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/96afc8ce282c9ea7d5ac987b8139a0514e46d406/mingw-w64-libiconv/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.19.1.tar.gz
+    sha256 9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab
+
+mingw-w64-ucrt-x86_64-libidn2 2.3.8-5
+  licence GPL-2.0-or-later, LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/3bcbe0a668b7c3545fa7e56c23f08cade88aa048/mingw-w64-libidn2/PKGBUILD
+  source https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz
+    sha256 f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a
+
+mingw-w64-ucrt-x86_64-libpsl 0.21.5-3
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/c9e5b84b9bd7ac93517ffc177522606b9762c1e5/mingw-w64-libpsl/PKGBUILD
+  source https://github.com/rockdaboot/libpsl/releases/download/0.21.5/libpsl-0.21.5.tar.gz
+    sha256 1dcc9ceae8b128f3c0b3f654decd0e1e891afc6ff81098f227ef260449dae208
+
+mingw-w64-ucrt-x86_64-libssh2-wincng 1.11.1-4
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/3bcbe0a668b7c3545fa7e56c23f08cade88aa048/mingw-w64-libssh2/PKGBUILD
+  source https://libssh2.org/download/libssh2-1.11.1.tar.gz
+    sha256 d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7
+
+mingw-w64-ucrt-x86_64-libstdc++ 16.2.0-7
+  licence GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/5045396da8042fef8606079d1c2340f20e66785b/mingw-w64-gcc/PKGBUILD
+  source https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+    sha256 e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e
+
+mingw-w64-ucrt-x86_64-libtasn1 4.21.0-2
+  licence GPL-3.0-or-later AND LGPL-2.1-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/572ddef709d255088804acd94f841ca1ff4ed46f/mingw-w64-libtasn1/PKGBUILD
+  source https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz
+    sha256 1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87
+
+mingw-w64-ucrt-x86_64-libunistring 1.5-1
+  licence LGPL-3.0-or-later OR GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/3bcbe0a668b7c3545fa7e56c23f08cade88aa048/mingw-w64-libunistring/PKGBUILD
+  source https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.gz
+    sha256 5b0ecd46cbf225375f20ab4056197e66a7ac590e2684c069af407ae3383c9d81
+
+mingw-w64-ucrt-x86_64-libwinpthread 14.0.0.r757.g7dceb7d77-1
+  licence MIT AND BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/13640260509743fb588385d834da1f1721ccd851/mingw-w64-winpthreads/PKGBUILD
+  source git+https://git.code.sf.net/p/mingw-w64/mingw-w64#commit=7dceb7d776de714a76e7b45d66cb916a8aa8b85f
+    sha256 1fa6e5641ef257e88d088171ead7c86bdd45b37a37ef1c832054a9c0bcf2a3d9
+
+mingw-w64-ucrt-x86_64-libzip 1.12.1-1
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/b284af290e90510ef0b7cfe00a832aef3e3f3aa9/mingw-w64-libzip/PKGBUILD
+  source https://libzip.org/download/libzip-1.12.1.tar.xz
+    sha512 acc848242e8c0fc85c7e7984f633d898443156024cb67ee4facb657c80dd397b01326e5c32bc3955eba7ffcecdc39bebabfd27ea2d38e80603dae15581cf00e1
+
+mingw-w64-ucrt-x86_64-nettle 4.0-1
+  licence GPL-2.0-or-later, LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/f9a382b03b6731622714e1c3d5cdaa1bc516e92a/mingw-w64-nettle/PKGBUILD
+  source https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz
+    sha256 3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094
+
+mingw-w64-ucrt-x86_64-nghttp2 1.71.0-1
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/3bcbe0a668b7c3545fa7e56c23f08cade88aa048/mingw-w64-nghttp2/PKGBUILD
+  source https://github.com/nghttp2/nghttp2/releases/download/v1.71.0/nghttp2-1.71.0.tar.xz
+    sha256 c0f55121d88650e4b9227aec28cebaf664d2417ca60fe70be0f8d38829f52116
+
+mingw-w64-ucrt-x86_64-odt2txt 0.5-4
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/5bb5903cd99da0ae772121d287dd224c10e45258/mingw-w64-odt2txt/PKGBUILD
+  source https://github.com/dstosberg/odt2txt/archive/v0.5/odt2txt-0.5.tar.gz
+    sha256 23a889109ca9087a719c638758f14cc3b867a5dcf30a6c90bf6a0985073556dd
+
+mingw-w64-ucrt-x86_64-openssl 4.1.0-1
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/d31c8313e4546f53a57c2f04902a8b88120fd945/mingw-w64-openssl/PKGBUILD
+  source https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz
+    sha256 50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd
+
+mingw-w64-ucrt-x86_64-p11-kit 0.26.6-1
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/572ddef709d255088804acd94f841ca1ff4ed46f/mingw-w64-p11-kit/PKGBUILD
+  source https://github.com/p11-glue/p11-kit/releases/download/0.26.6/p11-kit-0.26.6.tar.xz
+    sha256 5fda95dc89964af32dbd8e01b139c166717cf96c4fee3d601bcd60bdb23d23c6
+
+mingw-w64-ucrt-x86_64-pcre2 10.49-2
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/720712424b2813a299c473b5c90852ebace027da/mingw-w64-pcre2/PKGBUILD
+  source https://github.com/PhilipHazel/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2
+    sha256 53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384
+
+mingw-w64-ucrt-x86_64-tcl 8.6.18-1
+  licence custom
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/9b3f4500dc44dc7ce7de5a2d496a94f71c88be1f/mingw-w64-tcl/PKGBUILD
+  source https://downloads.sourceforge.net/sourceforge/tcl/tcl8.6.18-src.tar.gz
+    sha256 14f9af32b1767ff718477a8f974ad03c34341097e6b43f4ce54644ee974e268e
+
+mingw-w64-ucrt-x86_64-tk 8.6.18-1
+  licence custom
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/9b3f4500dc44dc7ce7de5a2d496a94f71c88be1f/mingw-w64-tk/PKGBUILD
+  source https://downloads.sourceforge.net/sourceforge/tcl/tk8.6.18-src.tar.gz
+    sha256 95cd528a80f5e4bdb557af9b14a7197d6860793a3894e25e7c9fad2ed05d4c3c
+
+mingw-w64-ucrt-x86_64-tzdata 2026f-1
+  licence custom: public domain
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/561318824c156a9a67057a59ad3782eee511dd35/mingw-w64-tzdata/PKGBUILD
+  source https://www.iana.org/time-zones/repository/releases/tzdata2026f.tar.gz
+    sha256 01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d
+  source https://www.iana.org/time-zones/repository/releases/tzcode2026f.tar.gz
+    sha256 5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6
+
+mingw-w64-ucrt-x86_64-wineditline 2.208-1
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/9b3f4500dc44dc7ce7de5a2d496a94f71c88be1f/mingw-w64-wineditline/PKGBUILD
+  source https://github.com/ptosco/wineditline/archive/wineditline-2.208.tar.gz
+    sha256 2df14abed2fadebf6e20bc0853b8b9b01f736ea3a5402420e0192029c6a23d80
+
+mingw-w64-ucrt-x86_64-xz 5.8.4-1
+  licence 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/bcf3f933e6c743a5d58b563d0e7da81b32ae35ae/mingw-w64-xz/PKGBUILD
+  source https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.xz
+    sha256 4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b
+
+mingw-w64-ucrt-x86_64-zlib 1.4-2
+  licence Zlib
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/1ceac2d5c6f683b78bc4814081fea2002191d2f9/mingw-w64-zlib/PKGBUILD
+  source https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz
+    sha256 4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c
+
+mingw-w64-ucrt-x86_64-zstd 1.6.0-1
+  licence BSD-3-Clause OR GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MINGW-packages/5f8a6789fa61f2e431eebb671f55809b80d0a5ce/mingw-w64-zstd/PKGBUILD
+  source https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz
+    sha256 2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8
+
+mintty 1~3.8.3-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/949ca04c89cde0a34ed7b1f5c85fda5c7cd7033d/mintty/PKGBUILD
+  source https://github.com/mintty/mintty/archive/3.8.3.tar.gz
+    sha256 01e31d569dc11c428bc663447ee4cd3dd7bd39406f7f1cdba3d66f1039b3b38a
+
+mpfr 4.2.2-1
+  licence LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/mpfr/PKGBUILD
+  source https://www.mpfr.org/mpfr-current/mpfr-4.2.2.tar.xz
+    sha256 b67ba0383ef7e8a8563734e2e889ef5ec3c3b898a01d00fa0a6869ad81c6ce01
+
+msys2-runtime 3.6.12-1
+  licence GPL
+  recipe https://raw.githubusercontent.com/git-for-windows/MSYS2-packages/e7c89b0b987af44e77d9d28734e98b842be461b0/msys2-runtime/PKGBUILD
+  source git+https://github.com/cygwin/cygwin#tag=cygwin-3.6.12
+    commit ed54dcfd953ac0798802d3ef9deec5ff11edb47b
+    sha256 adb4d73a9457928bc9366799f04d0766207d0fb268b00de6f27ab86065d8b5a4
+
+nano 9.3-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f062ea6a5156bff086309b63ba1e555d63d53a40/nano/PKGBUILD
+  source https://www.nano-editor.org/dist/v9/nano-9.3.tar.xz
+    sha256 a9affc52c9596ee0682bcdd4ceb3c0b235eb221d83d733dfd9b0dff45897cb0d
+
+ncurses 6.6-2
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/ncurses/PKGBUILD
+  source https://invisible-island.net/archives/ncurses/ncurses-6.6.tar.gz
+    sha256 355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11
+
+nettle 4.0-1
+  licence GPL-2.0-or-later OR LGPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/nettle/PKGBUILD
+  source https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz
+    sha256 3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094
+
+openssh 10.6p2-2
+  licence LicenseRef-OpenSSH
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/ebebdb0c0a6a436c72ecaf2711c29ac8f62855d9/openssh/PKGBUILD
+  source https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz
+    sha256 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+
+openssl 4.1.0-1
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/825eb02a56761351edcba62d5e9f94ea1dc2c14f/openssl/PKGBUILD
+  source https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz
+    sha256 50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd
+
+p11-kit 0.26.6-1
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/f90a2ecd5b7a4e34bd65ea53da630dd785bac73e/p11-kit/PKGBUILD
+  source https://github.com/p11-glue/p11-kit/releases/download/0.26.6/p11-kit-0.26.6.tar.xz
+    sha256 5fda95dc89964af32dbd8e01b139c166717cf96c4fee3d601bcd60bdb23d23c6
+
+patch 2.8.1-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/82e66c70da1d857974fcf61d87073ac4baa14fb1/patch/PKGBUILD
+  source https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz
+    sha256 3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17
+
+perl 5.44.0-1
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2c66fd01ae2b26c3140e5dfd94eddad8c88e05b2/perl/PKGBUILD
+  source https://www.cpan.org/src/5.0/perl-5.44.0.tar.xz
+    sha256 505cf43912e9480495c344c70260452e32aa2a73c546a026b3f100053b23ce91
+
+perl-authen-sasl 2.2100-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-authen-sasl/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/E/EH/EHUELS/Authen-SASL-2.2100.tar.gz
+    sha256 4f0f100aeed34b52977a94b7df973e7f0b8f92d167b09f2b249bab81e8590e57
+
+perl-clone 0.51-2
+  licence GPL-1.0-or-later, Artistic-1.0-Perl
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2c66fd01ae2b26c3140e5dfd94eddad8c88e05b2/perl-clone/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/A/AT/ATOOMIC/Clone-0.51.tar.gz
+    sha256 f17f66fec97dacca67ac9585701d2d079cfc80539fe6e8160c201c4e55f67507
+
+perl-convert-binhex 1.125-3
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-convert-binhex/PKGBUILD
+  source https://www.cpan.org/authors/id/S/ST/STEPHEN/Convert-BinHex-1.125.tar.gz
+    sha256 513591b4be46bd7eb91e83197721b4a045a9753a3dd2f11de82c9d3013226397
+
+perl-encode-locale 1.05-3
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-encode-locale/PKGBUILD
+  source https://www.cpan.org/authors/id/G/GA/GAAS/Encode-Locale-1.05.tar.gz
+    sha256 176fa02771f542a4efb1dbc2a4c928e8f4391bf4078473bd6040d8f11adb0ec1
+
+perl-error 0.17031-1
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d2d7805acb6446c6cf9955c3e0335ebded0f30ba/perl-error/PKGBUILD
+  source https://www.cpan.org/authors/id/S/SH/SHLOMIF/Error-0.17031.tar.gz
+    sha256 0a85374cf9cbde5a5075f16e62246e5d36abde63ec08c5c5694f128f4546852f
+
+perl-file-listing 6.16-2
+  licence Artistic-1.0-Perl, GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-file-listing/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/P/PL/PLICEASE/File-Listing-6.16.tar.gz
+    sha256 189b3a13fc0a1ba412b9d9ec5901e9e5e444cc746b9f0156d4399370d33655c6
+
+perl-html-parser 3.87-2
+  licence Artistic-1.0-Perl, GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2c66fd01ae2b26c3140e5dfd94eddad8c88e05b2/perl-html-parser/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/O/OA/OALDERS/HTML-Parser-3.87.tar.gz
+    sha256 04342b30b3b1675041b28cfecb693a3d3a0c051587cc40b746a7f9a72a7e3b8a
+
+perl-html-tagset 3.24-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-html-tagset/PKGBUILD
+  source https://www.cpan.org/authors/id/P/PE/PETDANCE/HTML-Tagset-3.24.tar.gz
+    sha256 eb89e145a608ed1f8f141a57472ee5f69e67592a432dcd2e8b1dbb445f2b230b
+
+perl-http-cookiejar 0.014-2
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-http-cookiejar/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/D/DA/DAGOLDEN/HTTP-CookieJar-0.014.tar.gz
+    sha256 7094ea5c91f536d263b85e83ab4e9a963e11c4408ce08ecae553fa9c0cc47e73
+
+perl-http-cookies 6.12-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-http-cookies/PKGBUILD
+  source https://www.cpan.org/authors/id/O/OA/OALDERS/HTTP-Cookies-6.12.tar.gz
+    sha256 4e460c4bae76285bfc726f641349402fc9038fcd9ca0f33346bec036d73876b8
+
+perl-http-daemon 6.17-2
+  licence Artistic-1.0-Perl, GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-http-daemon/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/O/OA/OALDERS/HTTP-Daemon-6.17.tar.gz
+    sha256 16281580c40e23108d028434698b5d7d53637bf904c9df822481e253cbec920c
+
+perl-http-date 6.08-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-http-date/PKGBUILD
+  source https://search.cpan.org/CPAN/authors/id/O/OA/OALDERS/HTTP-Date-6.08.tar.gz
+    sha256 b57d80ca6d821c6949ca48b27467d45aba7a9c77346562306facca781a003e44
+
+perl-http-message 7.04-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-http-message/PKGBUILD
+  source https://search.cpan.org/CPAN/authors/id/O/OA/OALDERS/HTTP-Message-7.04.tar.gz
+    sha256 699f3350dbb7bd8fdc9f3b013b0c91b7c059783708443e39bc395fa33352f006
+
+perl-http-negotiate 6.01-4
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-http-negotiate/PKGBUILD
+  source https://www.cpan.org/authors/id/G/GA/GAAS/HTTP-Negotiate-6.01.tar.gz
+    sha256 1c729c1ea63100e878405cda7d66f9adfd3ed4f1d6cacaca0ee9152df728e016
+
+perl-io-html 1.004-3
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-io-html/PKGBUILD
+  source https://www.cpan.org/authors/id/C/CJ/CJM/IO-HTML-1.004.tar.gz
+    sha256 c87b2df59463bbf2c39596773dfb5c03bde0f7e1051af339f963f58c1cbd8bf5
+
+perl-io-socket-ssl 2.099-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-io-socket-ssl/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/S/SU/SULLR/IO-Socket-SSL-2.099.tar.gz
+    sha256 a0be800ff4852b1567ee5500e772417ad7a360abff80c01b5b875c15d44be832
+
+perl-io-stringy 2.113-4
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-io-stringy/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/C/CA/CAPOEIRAB/IO-Stringy-2.113.tar.gz
+    sha256 51220fcaf9f66a639b69d251d7b0757bf4202f4f9debd45bdd341a6aca62fe4e
+
+perl-json 4.11-2
+  licence GPL-1.0-or-later, Artistic-1.0-Perl
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-json/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/I/IS/ISHIGAKI/JSON-4.11.tar.gz
+    sha256 713bdbe724dbb915ed50265ffe47e079a511980cb2427aa19076788bb64c3182
+
+perl-libwww 6.83-3
+  licence Artistic-1.0-Perl, GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-libwww/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/O/OA/OALDERS/libwww-perl-6.83.tar.gz
+    sha256 e75f0fa9d3c6f0daf5a5a72fa9f8b1c9c0d23e3a84a8522ccb4f835232b95505
+
+perl-lwp-mediatypes 6.05-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-lwp-mediatypes/PKGBUILD
+  source https://www.cpan.org/authors/id/O/OA/OALDERS/LWP-MediaTypes-6.05.tar.gz
+    sha256 abb2dcfbf069317fe65b098e3b2ad58c5eb33e9a839b9190cce6d371f8966cc1
+
+perl-mailtools 2.22-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-mailtools/PKGBUILD
+  source https://www.cpan.org/authors/id/M/MA/MARKOV/MailTools-2.22.tar.gz
+    sha256 3bf68bb212298fa699a52749dddff35583a74f36a92ca89c843b854f29d87c77
+
+perl-mime-tools 5.518-2
+  licence Artistic-1.0-Perl, GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-mime-tools/PKGBUILD
+  source https://www.cpan.org/authors/id/D/DS/DSKOLL/MIME-tools-5.518.tar.gz
+    sha256 4c1dd6316c13df6f897bd33ec82b13e2228cb80a420a264d320aead21acd123e
+
+perl-net-http 6.24-2
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-net-http/PKGBUILD
+  source https://www.cpan.org/authors/id/O/OA/OALDERS/Net-HTTP-6.24.tar.gz
+    sha256 290ed9a97b05c7935b048e6d2a356035871fca98ad72c01c5961726adf85c83c
+
+perl-net-smtp-ssl 1.04-3
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-net-smtp-ssl/PKGBUILD
+  source https://www.cpan.org/authors/id/R/RJ/RJBS/Net-SMTP-SSL-1.04.tar.gz
+    sha256 7b29c45add19d3d5084b751f7ba89a8e40479a446ce21cfd9cc741e558332a00
+
+perl-net-ssleay 1.96-5
+  licence Artistic-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2c66fd01ae2b26c3140e5dfd94eddad8c88e05b2/perl-net-ssleay/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/C/CH/CHRISN/Net-SSLeay-1.96.tar.gz
+    sha256 ab213691685fb2a576c669cbc8d9266f8165a31563ad15b7c4030b94adfc0753
+  source https://github.com/radiator-software/p5-net-ssleay/pull/553.patch
+    sha256 972a45d7ac2bf66843435659fff50f84c7281514bacbf3ca6595c77301fb4c8e
+
+perl-termreadkey 2.38-10
+  licence LicenseRef-TermReadKey
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2c66fd01ae2b26c3140e5dfd94eddad8c88e05b2/perl-termreadkey/PKGBUILD
+  source https://www.cpan.org/authors/id/J/JS/JSTOWE/TermReadKey-2.38.tar.gz
+    sha256 5a645878dc570ac33661581fbb090ff24ebce17d43ea53fd22e105a856a47290
+
+perl-timedate 2.35-2
+  licence Artistic-1.0-Perl
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-timedate/PKGBUILD
+  source https://www.cpan.org/authors/id/A/AT/ATOOMIC/TimeDate-2.35.tar.gz
+    sha256 baddd0306ae2e86e9ec28d3de5439e514643e80b3735e43bd0fbb426d73304de
+
+perl-try-tiny 0.32-2
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-try-tiny/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/E/ET/ETHER/Try-Tiny-0.32.tar.gz
+    sha256 ef2d6cab0bad18e3ab1c4e6125cc5f695c7e459899f512451c8fa3ef83fa7fc0
+
+perl-uri 5.40-1
+  licence Artistic-1.0-Perl OR GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/09f200b7633c1e2d162247ecd10da45783d2244d/perl-uri/PKGBUILD
+  source https://cpan.metacpan.org/authors/id/O/OA/OALDERS/URI-5.40.tar.gz
+    sha256 ef5d2ef099a1a24a6e83ffe543de73337805d3d39c00b84fa205d725ad1a1b63
+
+perl-www-robotrules 6.03-2
+  licence Artistic-1.0-Perl, GPL-1.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/1176279132f2d720d551627d43fc91fbc3978e22/perl-www-robotrules/PKGBUILD
+  source https://www.cpan.org/authors/id/O/OA/OALDERS/WWW-RobotRules-6.03.tar.gz
+    sha256 8522b532935a11bfa688c2e113bac66729df4851be50c2c26d4b06f45fade472
+
+pinentry 1.3.3-1
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/ce77422de85276d0e7f1e2612f30bf1119499a2b/pinentry/PKGBUILD
+  source https://gnupg.org/ftp/gcrypt/pinentry/pinentry-1.3.3.tar.bz2
+    sha256 c2970f16d6afb66ecddfca767d743936c86239bff936eed7fd7597a678414b63
+
+sed 4.10-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/e1b04f265aef69091b7ed70c3e27e28942a4a077/sed/PKGBUILD
+  source https://ftp.gnu.org/pub/gnu/sed/sed-4.10.tar.xz
+    sha256 b8e72182b2ec96a3574e2998c47b7aaa64cc20ce000d8e9ac313cc07cecf28c7
+
+ssh-pageant 1.4.r15.gc804ba4-1
+  licence GPL-3.0 (from the recipe of an earlier build)
+  source git+https://github.com/cuviper/ssh-pageant#commit=c804ba43bfd63bc058b7ab86a96953572511e263
+  recipe not found for this version; the version names this commit
+
+subversion 1.14.5-5
+  licence Apache-2.0
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2c66fd01ae2b26c3140e5dfd94eddad8c88e05b2/subversion/PKGBUILD
+  source https://archive.apache.org/dist/subversion/subversion-1.14.5.tar.bz2
+    sha256 e78a29e7766b8b7b354497d08f71a55641abc53675ce1875584781aae35644a1
+
+tar 1.35-3
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/21bfc351a0c20d4f7dd2c564456d99ed69395a18/tar/PKGBUILD
+  source https://ftpmirror.gnu.org/gnu/tar/tar-1.35.tar.xz
+    sha256 4d62ff37342ec7aed748535323930c7cf94acf71c3591882b26a7ea50f3edc16
+  source https://git.savannah.gnu.org/cgit/tar.git/patch/?id=8632df398b2f548465ebe68b8f494c0d6f8d913d
+    sha256 95a8cec49a3a2909cabf4ef6f5daaebb45befa4a4ccb4367028a257bc5c6506a
+  source https://git.savannah.gnu.org/cgit/tar.git/patch/?id=71530f72d21d9af00b5688948111666f62f5ec4b
+    sha256 994ba0c59db44e993081ac3e35741025814b25b3b3b92c2a32d931780f4b605d
+
+tig 2.6.1-1
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/8a4f6c20cfdf83e7c0cae66f9823837700e437c3/tig/PKGBUILD
+  source https://github.com/jonas/tig/releases/download/tig-2.6.1/tig-2.6.1.tar.gz
+    sha256 5adeabdcd93aa0423d618da8b878b53482bef6e0e9e1fe224acc0f18031fe91e
+
+vim 9.2.1409-1
+  licence Vim
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/810e6311ca39bbe9ccb06a570c4c4a7d60c2fd2f/vim/PKGBUILD
+  source https://github.com/vim/vim/archive/v9.2.1409/vim-9.2.1409.tar.gz
+    sha256 2136c1f4e68ba66e91a63269787a03bc486312657d02dbb398e323e41c7294b3
+
+which 2.25-1
+  licence GPL-3.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/21bfc351a0c20d4f7dd2c564456d99ed69395a18/which/PKGBUILD
+  source https://ftp.gnu.org/gnu/which/which-2.25.tar.gz
+    sha256 1cb83e4f702e60b8211ab5ec4c2afbab1b1dec80209456a7d2faf7584ed225ea
+
+winpty 0.4.3-3
+  licence MIT
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/winpty/PKGBUILD
+  source https://github.com/rprichard/winpty/archive/0.4.3.tar.gz
+    sha256 093037c39f9c899d79b74d5e15ff74fb59a98c492c5ed621e97e1090c3442865
+  source https://github.com/Alexpux/path_convert/raw/2aa1874a513e919fcf3e10d65fce4bb7336ef219/src/path_conv.cpp
+    sha256 7181d260592dc193f235965f202a5509b113d8b478efae3f06176b8625b683cc
+  source https://github.com/Alexpux/path_convert/raw/2aa1874a513e919fcf3e10d65fce4bb7336ef219/src/path_conv.h
+    sha256 c84e4edc5a1e387dc1ea06445db76a7bfe43e816f0c32558ce8d8562378d5782
+
+zlib 1.4-1
+  licence Zlib
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/zlib/PKGBUILD
+  source https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz
+    sha256 4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c
+
+filesystem 2026.10.18-3
+  licence BSD-3-Clause
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d4f5bfeb7d3730965f2aa045afa83d8b08fa4989/filesystem/PKGBUILD
+  source: the files beside the recipe
+
+dash 0.5.13.6-1
+  licence BSD-3-Clause AND GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/592498368327fb5788829affe80e6af9995aad8e/dash/PKGBUILD
+  source http://gondor.apana.org.au/~herbert/dash/files/dash-0.5.13.6.tar.gz
+    sha256 26aac476f476cef391c600cb064417d82a5465d8fc7c4fd56158c276e86538c1
+
+rebase 4.6.6-1
+  licence LicenseRef-Cygwin-rebase
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/2518b71de2a10919eecfab724421e932f89b2ff1/rebase/PKGBUILD
+  source git://sourceware.org/git/cygwin-apps/rebase.git#tag=rebase-4-6-6
+    sha256 ecad139ddc0c77e5d8e647543dbbaa9559f46b8e19a7fd2c59020ccea6ce9379
+
+util-linux 2.42.4-1
+  licence GPL-2.0-or-later
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/d9aa7707e11a46625d6b224901a092207112fb9f/util-linux/PKGBUILD
+  source https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz
+    sha256 fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec
+
+unzip 6.0-7
+  licence LicenseRef-Info-ZIP
+  recipe https://raw.githubusercontent.com/msys2/MSYS2-packages/b4559ece40f190bcb8d5d942b8a1849095a3f69d/unzip/PKGBUILD
+  source https://downloads.sourceforge.net/infozip/unzip60.tar.gz
+    sha256 036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37
+  source git+https://src.fedoraproject.org/rpms/unzip.git#commit=5787660118b7f462b8ff39151b773bf64fec6400
+    sha256 7eed63a37f5dde5d0cb755f4ecc3775abda1187da2557231bfee65623a488362
+  source https://gitlab.archlinux.org/archlinux/packaging/packages/unzip/-/raw/6.0-23/unzip-6.0_CVE-2021-4217.patch
+    sha256 cb88ba5a2c9bdffd5867206a48841f638e2a7970e88cc009b90202bdca988b8b
+
+mingw-w64-ucrt-x86_64-xpdf-tools 4.06-1
+  licence GPL-2.0-only OR GPL-3.0-only
+  recipe https://raw.githubusercontent.com/git-for-windows/MINGW-packages/762d8468f5384d8b7015a12f66eb3ff4197fa05c/mingw-w64-xpdf/PKGBUILD
+  source https://dl.xpdfreader.com/xpdf-4.06.tar.gz
+    sha256 1c38f527c46caee0f712386d42a885b96a31ed9ce11904e872559859894d137e
