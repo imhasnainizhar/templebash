@@ -102,6 +102,9 @@ pub(crate) struct State {
     revision: u64,
     converted_revision: u64,
     size: Option<ArtSize>,
+    /// The library is narrowed to one theme, and to what is typed in Find.
+    theme: Option<ArtTheme>,
+    find: String,
 }
 
 impl SettingsUi {
@@ -165,6 +168,15 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             if kit::button(ui, "Add images").clicked() {
                 out.push(Request::ImportImage);
             }
+            let picker = page.environment.file_picker;
+            let label = if picker {
+                "Choose files…"
+            } else {
+                "No file picker here: type the path"
+            };
+            if kit::button_if(ui, picker, label).clicked() {
+                out.push(Request::ChooseImages);
+            }
         });
         kit::hint(
             ui,
@@ -216,6 +228,21 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                 }
             }
         });
+        kit::row(ui, "Theme", |ui| {
+            let themes = GROUPS.iter().map(|&(theme, label)| (Some(theme), label));
+            for (theme, label) in [(None, "All themes")].into_iter().chain(themes) {
+                if kit::choice(ui, page.art.theme == theme, label).clicked() {
+                    page.art.theme = theme;
+                }
+            }
+        });
+        kit::row(ui, "Find", |ui| {
+            let width = ui.available_width().clamp(80.0, 220.0);
+            let name = "Find a picture";
+            if let Some(find) = page.typing.field(ui, name, &page.art.find, width) {
+                page.art.find = find;
+            }
+        });
         let theme_art = &themes::current(settings).art;
         let theme_art = find(settings, theme_art);
         if let Some(art) = theme_art {
@@ -228,15 +255,23 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                 });
             });
         }
+        let mut none = true;
         for (group, label) in GROUPS {
-            let size = page.art.size;
+            let (size, theme) = (page.art.size, page.art.theme);
+            let find = page.art.find.trim().to_lowercase();
             let pieces: Vec<&TextArt> = art::library()
                 .iter()
                 .filter(|a| a.theme == group && size.is_none_or(|s| a.size == s))
+                .filter(|a| theme.is_none_or(|t| a.theme == t))
+                .filter(|a| {
+                    let texts = [&a.name, &a.note];
+                    texts.iter().any(|t| t.to_lowercase().contains(&find))
+                })
                 .collect();
             if pieces.is_empty() {
                 continue;
             }
+            none = false;
             ui.add_space(6.0);
             ui.label(egui::RichText::new(label).color(kit::TEXT).strong());
             grid(ui, &pieces, |ui, art| {
@@ -247,6 +282,9 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                     }
                 });
             });
+        }
+        if none {
+            kit::hint(ui, "No picture in the library matches.");
         }
     });
 }

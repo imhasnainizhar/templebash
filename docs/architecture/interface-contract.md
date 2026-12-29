@@ -160,14 +160,14 @@ SettingsUi::default(): open(Section), close(), is_open(), show(&mut egui::Ui, &S
   key(&KeyEvent, &Settings) -> Option<Vec<Request>>   // Esc, undo, redo, a new chord; None: forward to egui
   theme_path() -> &str                          // typed for import and export
   say(message, warning: bool)                   // one line at the bottom
-Environment { blur, reduced_motion, reserved: Vec<(KeyChord, &str)>,
+Environment { file_picker, blur, reduced_motion, reserved: Vec<(KeyChord, &str)>,
               transparency_limit: Option<fn(&ThemeColors) -> u8> }   // tb-app passes the renderer's
 ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), show(&mut egui::Ui) -> Option<Action>
   offer(Offer), key(&KeyEvent) -> Option<Action>, contains(egui::Pos2), take_theme() -> Option<ThemeId>
 ```
 
 `Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`,
-`RunSetup`, `InstallClaude`, `OpenInstallPage`. `tb-app` carries them out. `tb_settings::egui` re-exports egui.
+`ChooseImages` (the system's file dialog; `tb-app` uses `rfd`, without GTK), `RunSetup`, `InstallClaude`, `OpenInstallPage`. `tb-app` carries them out. `tb_settings::egui` re-exports egui.
 
 First-run setup is shown by the same `SettingsUi`: `open_setup(Found { claude, git })`, where
 `claude` is `Claude::{Installed, Offer(command), Page(address)}`. While it is up `is_open` is true,

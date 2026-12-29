@@ -103,6 +103,7 @@ impl SettingsWindow {
     pub fn new(settings: Arc<Settings>, blur: bool, reduced_motion: bool) -> Self {
         let mut ui = SettingsUi::default();
         ui.set_environment(Environment {
+            file_picker: art_import::picker_available(),
             blur,
             reduced_motion,
             reserved: reserved(),
@@ -276,6 +277,12 @@ impl SettingsWindow {
             .context
             .tessellate(output.shapes, output.pixels_per_point);
         gui.textures.append(output.textures_delta);
+        // Done here: the dialog belongs to this window.
+        let asked = requests.len();
+        requests.retain(|r| !matches!(r, Request::ChooseImages));
+        if requests.len() != asked {
+            self.art.choose(window);
+        }
         // Closed with its own button: draw once more without it.
         let wait = if ui.is_open() {
             let viewport = output.viewport_output.get(&egui::ViewportId::ROOT);
@@ -448,6 +455,8 @@ pub fn carry_out(
             Request::Plugins(_) => Ok(None),
             // Setup's own, done before this.
             Request::RunSetup | Request::InstallClaude | Request::OpenInstallPage => Ok(None),
+            // Done by the window, which has the dialog's parent.
+            Request::ChooseImages => Ok(None),
         };
         match done {
             Ok(Some(message)) => ui.say(message, false),

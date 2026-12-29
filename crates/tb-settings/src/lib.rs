@@ -82,6 +82,8 @@ pub enum Request {
     ExportTheme(ThemeId),
     /// Ask for an image to turn into text art.
     ImportImage,
+    /// Open the system's file dialog for images.
+    ChooseImages,
     Plugins(PluginRequest),
     /// Show first-run setup.
     RunSetup,
@@ -94,6 +96,8 @@ pub enum Request {
 /// What the system and the program around Settings allow.
 #[derive(Debug, Clone, Default)]
 pub struct Environment {
+    /// The system has a file dialog.
+    pub file_picker: bool,
     /// The window can blur what is behind it (BH-term-15).
     pub blur: bool,
     /// The system asks for less motion (BH-term-08).
