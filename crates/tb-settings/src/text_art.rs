@@ -213,10 +213,12 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         let theme_art = find(settings, theme_art);
         if let Some(art) = theme_art {
             let in_use = used == Some(&ArtSource::Theme);
-            card(ui, "Follow the theme", in_use, art, colors, |ui| {
-                if kit::button(ui, "Use on start screen").clicked() {
-                    use_on_start(page, template, ArtSource::Theme, art, out);
-                }
+            grid(ui, &[art], |ui, art| {
+                card(ui, "Follow the theme", in_use, art, colors, |ui| {
+                    if kit::button(ui, "Use on start screen").clicked() {
+                        use_on_start(page, template, ArtSource::Theme, art, out);
+                    }
+                });
             });
         }
         for (group, label) in GROUPS {
@@ -504,20 +506,19 @@ fn grid(ui: &mut Ui, pieces: &[&TextArt], mut one: impl FnMut(&mut Ui, &TextArt)
     let two = ui.available_width() >= 540.0;
     let narrow = |a: &TextArt| two && a.columns <= 40;
     let mut rest = pieces;
-    while let Some((first, after)) = rest.split_first() {
-        match after.first() {
-            Some(second) if narrow(first) && narrow(second) => {
-                ui.columns(2, |columns| {
-                    one(&mut columns[0], first);
+    while let Some((first, mut after)) = rest.split_first() {
+        if narrow(first) {
+            ui.columns(2, |columns| {
+                one(&mut columns[0], first);
+                if let Some((second, others)) = after.split_first().filter(|(s, _)| narrow(s)) {
                     one(&mut columns[1], second);
-                });
-                rest = &after[1..];
-            }
-            _ => {
-                one(ui, first);
-                rest = after;
-            }
+                    after = others;
+                }
+            });
+        } else {
+            one(ui, first);
         }
+        rest = after;
     }
 }
 
@@ -578,35 +579,19 @@ fn draw(ui: &mut Ui, art: &TextArt, colors: &ThemeColors) {
     let font = FontId::monospace(wide / 0.6);
     for (row, (line, roles)) in art.lines.iter().zip(&art.roles).enumerate() {
         let y = rect.top() + 6.0 + row as f32 * tall;
-        // Runs of one colour are placed on the grid, so that rounding does not add up.
-        let mut run = String::new();
-        let mut start = 0;
-        let mut ink = Color32::TRANSPARENT;
-        let flush = |run: &mut String, start: usize, ink: Color32| {
-            if !run.is_empty() {
-                let at = pos2(left + start as f32 * wide, y + tall / 2.0);
-                let text = std::mem::take(run);
-                painter.text(at, egui::Align2::LEFT_CENTER, text, font.clone(), ink);
-            }
-        };
         for (col, (ch, code)) in line.chars().zip(roles.chars()).enumerate() {
+            let at = pos2(left + col as f32 * wide, y);
             let role = ColorRole::from_art_code(code).unwrap_or(ColorRole::Text);
-            let next = color(colors.role(role));
+            let ink = color(colors.role(role));
             // The font has no braille: its dots are painted.
-            let braille = ('\u{2800}'..='\u{28ff}').contains(&ch);
-            if braille || ch == ' ' || next != ink {
-                flush(&mut run, start, ink);
-            }
-            if braille {
-                dots(&painter, pos2(left + col as f32 * wide, y), wide, ch, next);
+            if ('\u{2800}'..='\u{28ff}').contains(&ch) {
+                dots(&painter, at, wide, ch, ink);
             } else if ch != ' ' {
-                if run.is_empty() {
-                    (start, ink) = (col, next);
-                }
-                run.push(ch);
+                // One at a time: the font would join `==` or `++` into one sign.
+                let middle = at + vec2(wide / 2.0, tall / 2.0);
+                painter.text(middle, egui::Align2::CENTER_CENTER, ch, font.clone(), ink);
             }
         }
-        flush(&mut run, start, ink);
     }
 }
 
