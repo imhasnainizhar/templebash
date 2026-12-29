@@ -11,7 +11,7 @@ use tb_core::geom::GridSize;
 use tb_core::layout;
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, Cell, Screen, WIDE_REST, char_width};
-use tb_core::template::{Field, Fill, LineValue, PieceKind, Template};
+use tb_core::template::{DESIGN_COLUMNS, Field, Fill, LineValue, Piece, PieceKind, Template};
 use tb_core::theme::ThemeColors;
 
 use super::{Session, Terminal};
@@ -131,15 +131,21 @@ fn composer(
     }
 }
 
-/// `template` without its art, the boxes moved up into its place: for a view too low for both
-/// (BR-start-09).
+/// `template` without its art, the boxes moved up into its place and across the whole width: for a
+/// view too low for both (BR-start-09).
 fn without_art(template: &Template) -> Template {
     let mut bare = template.clone();
+    let art = |p: &Piece| p.visible && matches!(p.kind, PieceKind::Art { .. });
+    let had_art = bare.pieces.iter().any(art);
     bare.pieces
         .retain(|p| p.visible && !matches!(p.kind, PieceKind::Art { .. }));
     let top = bare.pieces.iter().map(|p| p.y).min().unwrap_or(0);
     for piece in &mut bare.pieces {
         piece.y -= top;
+        // As `layout::place` does when it is the one that leaves the art out.
+        if had_art {
+            (piece.x, piece.width) = (0, DESIGN_COLUMNS);
+        }
     }
     bare
 }
@@ -269,7 +275,7 @@ fn ansi(canvas: &Canvas, colors: &ThemeColors) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
     use std::sync::atomic::AtomicU64;
     use std::sync::mpsc::{self, Receiver};
@@ -545,6 +551,20 @@ mod tests {
         );
         assert_eq!(low.matches('┌').count(), low.matches('└').count(), "{low}");
         assert_eq!(at(6), "");
+    }
+
+    // Bug: with the art left out of a low view, the boxes keep to its right and the left side is
+    // empty.
+    #[test]
+    fn boxes_without_their_art_start_at_the_left() {
+        let settings = Settings {
+            template: TemplateId::new("sym-boxes"),
+            ..Settings::default()
+        };
+        let size = GridSize::new(60, 18);
+        let out = composer(&settings, size, Path::new("/bin/sh"), &mut HashMap::new())(size);
+        let out = String::from_utf8(out).unwrap();
+        assert!(out.starts_with("\x1b[1G"), "{out:?}");
     }
 
     // Bug: what setup chose shows only in the next window.

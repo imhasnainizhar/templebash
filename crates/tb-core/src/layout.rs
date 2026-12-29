@@ -120,6 +120,7 @@ pub fn place(
             |v: u16| (f32::from(v) * f32::from(wide) / f32::from(DESIGN_COLUMNS)).round() as u16;
         // Art first, so that the boxes give way to it.
         pieces.sort_by_key(|p| (!is_art(p), p.y));
+        let has_art = pieces.iter().any(|p| is_art(p));
         for piece in pieces {
             let mut col = scale(piece.x);
             let mut row = piece.y;
@@ -143,6 +144,10 @@ pub fn place(
             } else {
                 col = col.min(wide.saturating_sub(NARROWEST_BOX));
                 let mut width = scale(piece.width).max(NARROWEST_BOX).min(wide - col);
+                // With all the art left out, the boxes take its side too.
+                if has_art && !placed.iter().any(|(p, _)| is_art(p)) {
+                    (col, width) = (0, wide);
+                }
                 let rows = design_rows(piece);
                 for &(art, rect) in placed.iter().filter(|(p, _)| is_art(p)) {
                     let beside = CellRect {
