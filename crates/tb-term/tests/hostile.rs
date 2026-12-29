@@ -108,3 +108,17 @@ fn a_folder_with_control_characters_or_a_huge_name_is_not_kept() {
         assert_eq!(folder_after(&[url]), Some("/usr".into()), "{url}");
     }
 }
+
+// Bug: a title of many megabytes reaches the window system, which refuses it with a panic.
+#[test]
+fn a_title_is_cut_at_one_kibibyte() {
+    let mut run =
+        Run::script(r"printf '\033]0;'; printf 'é%.0s' {1..2000}; printf '\007ready\n'; sleep 30");
+    run.wait_for("ready");
+    let title = run.view.title().unwrap();
+    assert_eq!(title, "é".repeat(512));
+    assert!(
+        run.events
+            .contains(&ViewEvent::Title(Some(title.to_owned())))
+    );
+}

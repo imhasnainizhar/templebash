@@ -43,6 +43,8 @@ const POLL_BUDGET: Duration = Duration::from_millis(8);
 const EXIT_PATIENCE: Duration = Duration::from_secs(1);
 /// The most rows one scroll event sends to a program.
 const MAX_SCROLL_REPORTS: u32 = 64;
+/// The longest title that is kept, in bytes.
+const TITLE_MAX: usize = 1024;
 
 /// The program a view runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -333,7 +335,8 @@ impl View {
                         self.pty.reply(reply(color));
                     }
                 }
-                Event::Title(title) => {
+                Event::Title(mut title) => {
+                    title.truncate(title.floor_char_boundary(TITLE_MAX));
                     self.title = Some(title);
                     self.pending.title = Some(self.title.clone());
                 }
