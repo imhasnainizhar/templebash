@@ -59,3 +59,4 @@ the project uses them), constraint (scope, limits).
 | U-50 | "add our new good fancy theme on top of the readme in black color" | working | active: a large picture of the app in the black Midnight theme at the very top of the README | README.md |
 | U-51 | "i m saying description in build of app" | working | active, refines U-49: the description inside the built app and its packages (menu entry, package, installer), not only the GitHub page | packaging |
 | U-52 | "Keep this icon" | working | active: the green block temple with the yellow cursor stays the app icon for 0.4.1 | packaging/icon |
+| U-53 | "Merge both with moon" | working | active: merge scico/app-icon and scico/readme-top (moon picture) into main once their checks pass | README.md, packaging |
