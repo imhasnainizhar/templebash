@@ -8,6 +8,7 @@ mod layout_box;
 mod layout_canvas;
 mod layout_screen;
 mod shortcuts;
+mod templates;
 mod themes;
 mod window;
 
@@ -38,8 +39,9 @@ pub enum Section {
 type Show = fn(&mut Ui, &mut SettingsUi, &Settings, &mut Vec<Request>);
 
 /// The sections there are, in the order of the list. A new one is a line here.
-const SECTIONS: [(Section, &str, Show); 5] = [
+const SECTIONS: [(Section, &str, Show); 6] = [
     (Section::Layout, "Layout", layout::show),
+    (Section::Templates, "Templates", templates::show),
     (Section::Themes, "Themes", themes::show),
     (Section::Cursor, "Cursor", cursor::show),
     (Section::Window, "Window", window::show),
@@ -89,6 +91,7 @@ pub struct SettingsUi {
     environment: Environment,
     typing: kit::Typing,
     layout: layout::State,
+    templates: templates::State,
     /// The shortcut that waits for its new keys.
     capture: Option<Action>,
     /// What happened last, and whether it is a warning.
@@ -117,6 +120,7 @@ impl SettingsUi {
         self.fresh = true;
         self.typing = kit::Typing::default();
         self.layout = layout::State::default();
+        self.templates = templates::State::default();
         self.capture = None;
         self.message = None;
         self.moved = Vec2::ZERO;
