@@ -178,6 +178,8 @@ impl App {
                     let ids: Vec<WindowId> = self.windows.keys().copied().collect();
                     for id in ids {
                         if let Some(window) = self.windows.get_mut(&id) {
+                            // A question about a running program must be seen.
+                            window.settings.ui.close();
                             let effects = window.terminal.request_close();
                             self.carry_out(event_loop, id, effects);
                         }

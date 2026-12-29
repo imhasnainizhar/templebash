@@ -131,6 +131,10 @@ impl SettingsWindow {
             }
             return Goes::ToTerminal;
         }
+        // Quit is the window's, open Settings or not.
+        if keys::command(event, &[], false) == Some(keys::Command::Quit) {
+            return Goes::ToTerminal;
+        }
         if let Some(requests) = self.ui.key(event, &self.settings) {
             self.requests.extend(requests);
             return Goes::Nowhere;
@@ -166,11 +170,16 @@ impl SettingsWindow {
                 is_synthetic: false,
                 ..
             } if key.state == ElementState::Pressed => {
-                let goes = keys::key_event(key, mods).map(|key| self.key(&key));
-                if was_open && goes != Some(Goes::Nowhere) {
-                    self.forward(window, event);
+                match keys::key_event(key, mods).map(|key| self.key(&key)) {
+                    Some(Goes::ToTerminal) => false,
+                    Some(Goes::Nowhere) => true,
+                    Some(Goes::ToSettings) | None => {
+                        if was_open {
+                            self.forward(window, event);
+                        }
+                        was_open
+                    }
                 }
-                was_open || goes == Some(Goes::Nowhere)
             }
             // The window closes, and a question about a running program must be seen.
             WindowEvent::CloseRequested => {
