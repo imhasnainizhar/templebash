@@ -100,7 +100,22 @@ fn start(command: &mut Command) -> std::io::Result<(Child, [Pipe; 2])> {
 /// that reads it, for as long as it lives; a file holds nothing up.
 #[cfg(windows)]
 fn start(command: &mut Command) -> std::io::Result<(Child, [Saved; 2])> {
-    let new = || tempfile::NamedTempFile::new().map(Saved);
+    use std::os::windows::fs::OpenOptionsExt;
+    // Random names in the user's own temporary folder. Windows also removes such a file when its
+    // handles close, so it goes even when this program ends in the middle of a call.
+    const DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    let new = || {
+        tempfile::Builder::new()
+            .make(|path| {
+                std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create_new(true)
+                    .custom_flags(DELETE_ON_CLOSE)
+                    .open(path)
+            })
+            .map(Saved)
+    };
     let (stdout, stderr) = (new()?, new()?);
     command
         .stdout(stdout.0.reopen()?)
