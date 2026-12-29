@@ -58,3 +58,4 @@ the project uses them), constraint (scope, limits).
 | U-49 | "icon now showing when installed the release. update description like: A bash like terminal with customizable themes. like something." | working | active: read as "icon NOT showing" after installing 0.4.0; fix the icon on every system, and use that sentence as the description everywhere | app icon and packaging |
 | U-50 | "add our new good fancy theme on top of the readme in black color" | working | active: a large picture of the app in the black Midnight theme at the very top of the README | README.md |
 | U-51 | "i m saying description in build of app" | working | active, refines U-49: the description inside the built app and its packages (menu entry, package, installer), not only the GitHub page | packaging |
+| U-52 | "Keep this icon" | working | active: the green block temple with the yellow cursor stays the app icon for 0.4.1 | packaging/icon |
