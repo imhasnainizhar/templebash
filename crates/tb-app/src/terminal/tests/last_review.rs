@@ -1,0 +1,51 @@
+//! Tests of the findings of the last review before the release, with real shells.
+
+#![cfg(unix)]
+
+use super::*;
+use tb_core::geom::CellPos;
+use tb_core::input::{CellSide, MouseButton, MouseEvent, MouseKind};
+
+fn click(window: &mut Window, button: MouseButton, col: usize) {
+    let effects = window.terminal.mouse(MouseEvent {
+        kind: MouseKind::Press(button),
+        pos: CellPos::new(u16::try_from(col).unwrap(), 0),
+        side: CellSide::Left,
+        mods: Modifiers::empty(),
+        clicks: 1,
+    });
+    window.effects.extend(effects);
+}
+
+// Bug: the click that ends a tab's name field is resolved on the bar without the field, so the tabs
+// to its right have moved: a click on a name closes that tab, or opens the menu of another one.
+#[test]
+fn a_click_while_a_tab_is_renamed_hits_what_was_on_screen() {
+    let mut window = Window::open();
+    window.act(Action::NewTab);
+    window.act(Action::NewTab);
+    let tabs: Vec<_> = window.terminal.tabs.panes.tabs();
+    for (&tab, name) in tabs.iter().zip(["~", "build", "logs"]) {
+        window.terminal.tabs.names.insert(tab, name.into());
+    }
+
+    for button in [MouseButton::Left, MouseButton::Right] {
+        window.terminal.select(0);
+        window.terminal.start_rename(tabs[0]);
+        for c in "abcde".chars() {
+            let typed = c.to_string();
+            window.press(Key::Char(c), Modifiers::empty(), Some(&typed));
+        }
+        let bar = window.screen();
+        let bar = bar.lines().find(|l| l.contains("logs")).expect("the bar");
+        let logs = bar.chars().collect::<Vec<_>>();
+        let logs = logs.windows(4).position(|w| w == ['l', 'o', 'g', 's']);
+        click(&mut window, button, logs.expect("the third tab") + 1);
+
+        assert_eq!(window.terminal.tabs.len(), 3, "{}", window.screen());
+        match button {
+            MouseButton::Right => assert_eq!(window.terminal.menu_tab, Some(tabs[2])),
+            _ => assert_eq!(window.terminal.tabs.panes.active_tab(), tabs[2]),
+        }
+    }
+}

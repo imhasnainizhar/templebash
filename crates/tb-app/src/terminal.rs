@@ -477,6 +477,10 @@ impl Terminal {
             return Vec::new();
         }
         self.swallow = false;
+        // The bar as the user sees it: a name field pushes the tabs to its right along.
+        let free = self.grab.is_none() && self.drag.is_none();
+        let in_bar = self.top() == 1 && event.pos.row == 0 && free;
+        let slots = if in_bar { self.slots() } else { Vec::new() };
         // Only Enter keeps a name that is being typed.
         if pressed.is_some() && self.renaming.take().is_some() {
             self.dirty = true;
@@ -492,9 +496,6 @@ impl Terminal {
             return self.open_commands();
         }
 
-        let free = self.grab.is_none() && self.drag.is_none();
-        let in_bar = self.top() == 1 && event.pos.row == 0 && free;
-        let slots = if in_bar { self.slots() } else { Vec::new() };
         let hit = chrome::bar_hit(&slots, event.pos.col);
         let hover = match hit {
             _ if !in_bar => Hover::Away,
@@ -509,9 +510,9 @@ impl Terminal {
                 (Some(MouseButton::Left), BarHit::CloseTab(i))
                 | (Some(MouseButton::Middle), BarHit::Tab(i)) => return self.close_tab(i),
                 (Some(MouseButton::Left), BarHit::NewTab) => self.new_tab(),
-                (Some(MouseButton::Right), _) => self.open_menu(event.pos),
+                (Some(MouseButton::Right), _) => self.open_menu_on(event.pos, hit),
                 (Some(MouseButton::Left), BarHit::Nothing) if event.clicks == 2 => {
-                    self.open_menu(event.pos);
+                    self.open_menu_on(event.pos, hit);
                 }
                 _ => {}
             }
@@ -586,6 +587,7 @@ fn area(window: GridSize, top_bar: bool) -> GridSize {
 
 #[cfg(test)]
 mod tests {
+    mod last_review;
     mod menus;
     mod review;
     mod slash;

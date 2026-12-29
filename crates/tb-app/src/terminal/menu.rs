@@ -41,9 +41,15 @@ impl Terminal {
 
     /// Opens the menu at a cell of the window: a tab's own on its name in the top bar.
     pub fn open_menu(&mut self, at: CellPos) {
-        let hit = (self.top() == 1 && at.row == 0).then(|| chrome::bar_hit(&self.slots(), at.col));
+        let in_bar = self.top() == 1 && at.row == 0;
+        let hit = in_bar.then(|| chrome::bar_hit(&self.slots(), at.col));
+        self.open_menu_on(at, hit.unwrap_or(BarHit::Nothing));
+    }
+
+    /// The same, for a place already looked up in the top bar.
+    pub(super) fn open_menu_on(&mut self, at: CellPos, hit: BarHit) {
         let tab = match hit {
-            Some(BarHit::Tab(i) | BarHit::CloseTab(i)) => self.tabs.panes.tabs().get(i).copied(),
+            BarHit::Tab(i) | BarHit::CloseTab(i) => self.tabs.panes.tabs().get(i).copied(),
             _ => None,
         };
         self.open_menu_for(at, tab);
