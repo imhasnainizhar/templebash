@@ -24,8 +24,9 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Point, Side};
+use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::term::cell::Cell;
 use alacritty_terminal::term::{ClipboardType, Config, Osc52, Term, TermMode, viewport_to_point};
 use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
 use tb_core::geom::{CellPos, GridSize};
@@ -33,7 +34,7 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::ViewId;
 use tb_core::input::{CellSide, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 
-use crate::marks::{Mark, Phase, Prompt, Scanner};
+use crate::marks::{Mark, OscLimit, Phase, Prompt, Scanner};
 use crate::opening::Opening;
 use crate::pty::Pty;
 
@@ -45,6 +46,8 @@ const EXIT_PATIENCE: Duration = Duration::from_secs(1);
 const MAX_SCROLL_REPORTS: u32 = 64;
 /// The longest title that is kept, in bytes.
 const TITLE_MAX: usize = 1024;
+/// The most combining marks that one cell keeps.
+const MARKS_MAX: usize = 16;
 
 /// The program a view runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -185,6 +188,7 @@ pub struct View {
     /// For `feed_output`, so that it cannot land inside a sequence from the program.
     local_parser: Processor,
     scanner: Scanner,
+    osc_limit: OscLimit,
     prompt: Prompt,
     pending: Pending,
     title: Option<String>,
@@ -225,6 +229,7 @@ impl View {
             parser: Processor::new(),
             local_parser: Processor::new(),
             scanner: Scanner::default(),
+            osc_limit: OscLimit::default(),
             prompt: Prompt::default(),
             pending: Pending::default(),
             title: None,
@@ -262,6 +267,7 @@ impl View {
         let timeout = self.parser.sync_timeout().sync_timeout();
         if timeout.is_some_and(|at| at <= Instant::now()) {
             self.parser.stop_sync(&mut self.term);
+            self.trim_marks();
             self.handle_events();
             drew = true;
         }
@@ -296,8 +302,30 @@ impl View {
         events
     }
 
-    /// Draws output of the program and notes the marks in it.
+    /// Draws output of the program, within the limits on what the grid keeps.
     fn advance(&mut self, mut bytes: &[u8]) {
+        // Combining marks are never ASCII.
+        let marks = !bytes.is_ascii();
+        loop {
+            let (end, cut) = self.osc_limit.take(bytes);
+            let (now, rest) = bytes.split_at(end);
+            self.draw(now);
+            if !cut {
+                break;
+            }
+            // CAN ends the sequence and the parsers obey what they have of it; the `!` spoils the
+            // base64 of a clipboard copy, so that half a text is not copied.
+            self.draw(b"!\x18");
+            bytes = rest;
+        }
+        if marks {
+            self.trim_marks();
+        }
+        self.handle_events();
+    }
+
+    /// Draws `bytes` and notes the marks in them.
+    fn draw(&mut self, mut bytes: &[u8]) {
         while !bytes.is_empty() {
             let (read, mark) = self.scanner.next(bytes);
             let read = if read == 0 { bytes.len() } else { read };
@@ -322,7 +350,30 @@ impl View {
                 None => {}
             }
         }
-        self.handle_events();
+    }
+
+    /// Cuts the combining marks on the screen down to `MARKS_MAX`: the grid has no limit of its own.
+    fn trim_marks(&mut self) {
+        let grid = self.term.grid_mut();
+        for line in 0..grid.screen_lines() as i32 {
+            for col in 0..grid.columns() {
+                let cell = &mut grid[Line(line)][Column(col)];
+                let Some(marks) = cell.zerowidth().filter(|m| m.len() > MARKS_MAX) else {
+                    continue;
+                };
+                let mut trimmed = Cell::default();
+                for &mark in &marks[..MARKS_MAX] {
+                    trimmed.push_zerowidth(mark);
+                }
+                trimmed.c = cell.c;
+                trimmed.fg = cell.fg;
+                trimmed.bg = cell.bg;
+                trimmed.flags = cell.flags;
+                trimmed.set_underline_color(cell.underline_color());
+                trimmed.set_hyperlink(cell.hyperlink());
+                *cell = trimmed;
+            }
+        }
     }
 
     fn handle_events(&mut self) {

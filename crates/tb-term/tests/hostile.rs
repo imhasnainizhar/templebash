@@ -7,8 +7,9 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tb_core::geom::GridSize;
+use tb_core::geom::{CellPos, GridSize};
 use tb_core::id::ViewId;
+use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_term::{ShellCommand, View, ViewEvent, ViewOptions};
 
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -121,4 +122,50 @@ fn a_title_is_cut_at_one_kibibyte() {
         run.events
             .contains(&ViewEvent::Title(Some(title.to_owned())))
     );
+}
+
+// Bug: a title sequence that never ends takes all the memory, and the screen stays empty.
+#[test]
+fn an_endless_title_is_given_up() {
+    let mut run = Run::script(
+        r"printf '\033]0;'; head -c 20000 /dev/zero | tr '\0' a; printf '\nafter\n'; sleep 30",
+    );
+    run.wait_for("after");
+    assert!(run.view.title().is_some_and(|t| t.len() <= 1024));
+}
+
+// Bugs: any other endless sequence takes all the memory; one that was cut short is still obeyed,
+// and puts half a text on the clipboard.
+#[test]
+fn an_endless_clipboard_sequence_is_given_up_without_copying() {
+    let mut run = Run::script(
+        r"printf '\033]52;c;'; head -c 5000000 /dev/zero | tr '\0' A; printf '\nafter\n'; sleep 30",
+    );
+    run.wait_for("after");
+    let copied = |e: &ViewEvent| matches!(e, ViewEvent::CopyToClipboard(_));
+    assert!(!run.events.iter().any(copied));
+}
+
+// Bug: one cell with millions of combining marks freezes the window and takes the memory.
+#[test]
+fn a_cell_keeps_only_a_few_combining_marks() {
+    let mut run =
+        Run::script(r"printf 'x'; printf '\xcc\x81%.0s' {1..5000}; printf ' ready\n'; sleep 30");
+    run.wait_for("ready");
+    let grid = run.view.snapshot();
+    let marks = grid.cells()[0].combining.as_deref().unwrap();
+    assert_eq!(marks.chars().count(), 16);
+
+    // The history does not keep them either.
+    let mut click = MouseEvent {
+        kind: MouseKind::Press(MouseButton::Left),
+        pos: CellPos::new(0, 0),
+        side: CellSide::Left,
+        mods: Modifiers::empty(),
+        clicks: 2,
+    };
+    run.view.send_mouse(&click).unwrap();
+    click.kind = MouseKind::Release(MouseButton::Left);
+    run.view.send_mouse(&click).unwrap();
+    assert_eq!(run.view.selection_text().unwrap().chars().count(), 17);
 }

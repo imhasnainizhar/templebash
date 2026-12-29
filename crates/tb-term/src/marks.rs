@@ -143,6 +143,71 @@ fn drive_path(path: &str) -> Option<&str> {
     }
 }
 
+/// The longest OSC sequence that the parsers are given. A clipboard copy is the longest real one.
+const OSC_MAX: usize = 4 << 20;
+/// For titles, which the grid's title stack keeps thousands of, and links, which every cell keeps.
+const OSC_SHORT_MAX: usize = 8 << 10;
+
+/// Follows the OSC sequences in the output. Both parsers keep such a sequence whole, so one that
+/// goes on for ever must be cut.
+#[derive(Default)]
+pub(crate) enum OscLimit {
+    #[default]
+    Outside,
+    Escape,
+    Inside {
+        len: usize,
+        head: [u8; 2],
+    },
+}
+
+impl OscLimit {
+    /// Returns how many of `bytes` the parsers may have, and whether to then cut the sequence.
+    pub(crate) fn take(&mut self, bytes: &[u8]) -> (usize, bool) {
+        let mut at = 0;
+        while at < bytes.len() {
+            match self {
+                Self::Outside => match bytes[at..].iter().position(|&b| b == 0x1b) {
+                    Some(escape) => {
+                        at += escape;
+                        *self = Self::Escape;
+                    }
+                    None => break,
+                },
+                Self::Escape => match bytes[at] {
+                    b']' => {
+                        *self = Self::Inside {
+                            len: 0,
+                            head: [0; 2],
+                        }
+                    }
+                    0x18 | 0x1a | 0x20..=0x7e => *self = Self::Outside,
+                    _ => {}
+                },
+                Self::Inside { len, head } => match bytes[at] {
+                    0x07 | 0x18 | 0x1a => *self = Self::Outside,
+                    0x1b => *self = Self::Escape,
+                    // The parsers drop the other control characters.
+                    0x00..=0x1f => {}
+                    byte => {
+                        if let Some(first) = head.get_mut(*len) {
+                            *first = byte;
+                        }
+                        *len += 1;
+                        let short = matches!(head, [b'0' | b'2' | b'8', b';']);
+                        if *len > if short { OSC_SHORT_MAX } else { OSC_MAX } {
+                            *self = Self::Outside;
+                            return (at, true);
+                        }
+                    }
+                },
+            }
+            at += 1;
+        }
+        (bytes.len(), false)
+    }
+}
+
 /// Where the shell is in its prompt cycle.
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum Phase {
