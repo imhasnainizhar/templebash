@@ -1,15 +1,18 @@
 //! Runs a tool's command: no shell, a time limit, and a way to cancel.
 
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::{Limits, PluginError, Tool};
 
 const POLL: Duration = Duration::from_millis(20);
+/// How long the pipes may stay open once the tool has ended, before what holds them is stopped.
+const LEFTOVER: Duration = Duration::from_secs(1);
 /// The error text kept from a failing tool.
 const ERROR_CHARS: usize = 2000;
 
@@ -63,12 +66,20 @@ pub(crate) fn run(
         }
         thread::sleep(POLL);
     };
-    // A process the tool left behind can hold the pipes open.
-    let wait = |pipe: Receiver<String>| {
-        pipe.recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .map_err(|_| PluginError::TimedOut(limits.timeout))
-    };
-    let (out, err) = (wait(stdout)?, wait(stderr)?);
+    // A process the tool left behind can hold the pipes open. The tool has said how it went, so
+    // that process is stopped and what arrived is read.
+    let over = Instant::now() + LEFTOVER;
+    while !(stdout.closed() && stderr.closed()) {
+        if limits.cancel.is_cancelled() {
+            return stop(&mut child, PluginError::Cancelled);
+        }
+        if Instant::now() >= over {
+            kill_tree(&mut child);
+            break;
+        }
+        thread::sleep(POLL);
+    }
+    let (out, err) = (stdout.text(), stderr.text());
     if status.success() {
         return Ok(out);
     }
@@ -81,17 +92,47 @@ pub(crate) fn run(
     ))
 }
 
-fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> Receiver<String> {
-    let (send, receive) = channel();
+/// What a pipe has given so far. Its thread hangs up `end` when the pipe closes.
+struct Pipe {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    end: Receiver<()>,
+}
+
+impl Pipe {
+    fn closed(&self) -> bool {
+        self.end.try_recv() == Err(TryRecvError::Disconnected)
+    }
+
+    fn text(&self) -> String {
+        let bytes = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+}
+
+fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> Pipe {
+    let (open, end) = channel();
+    let bytes = Arc::new(Mutex::new(Vec::new()));
+    let theirs = Arc::clone(&bytes);
     thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            // What was read before an error is still worth showing.
-            let _ = pipe.read_to_end(&mut bytes);
+        let _open = open;
+        let Some(mut pipe) = pipe else {
+            return;
+        };
+        let mut chunk = [0; 4096];
+        loop {
+            match pipe.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => theirs
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                // What was read before an error is still worth showing.
+                Err(_) => break,
+            }
         }
-        let _ = send.send(String::from_utf8_lossy(&bytes).into_owned());
     });
-    receive
+    Pipe { bytes, end }
 }
 
 /// Stops the tool and everything it started: the npm and Windows launchers run the real
