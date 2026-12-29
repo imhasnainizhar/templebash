@@ -57,3 +57,4 @@ the project uses them), constraint (scope, limits).
 | U-48 | "merge all pr if remaining and needed to be merged" | working | active: merge open pull requests that belong in the product; leave experiments and unfinished work open | pull requests |
 | U-49 | "icon now showing when installed the release. update description like: A bash like terminal with customizable themes. like something." | working | active: read as "icon NOT showing" after installing 0.4.0; fix the icon on every system, and use that sentence as the description everywhere | app icon and packaging |
 | U-50 | "add our new good fancy theme on top of the readme in black color" | working | active: a large picture of the app in the black Midnight theme at the very top of the README | README.md |
+| U-51 | "i m saying description in build of app" | working | active, refines U-49: the description inside the built app and its packages (menu entry, package, installer), not only the GitHub page | packaging |
