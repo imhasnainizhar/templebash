@@ -51,6 +51,7 @@ enum Pick {
     Run(Command),
     Themes,
     Theme(ThemeId),
+    Setup,
 }
 
 struct Entry {
@@ -171,6 +172,7 @@ impl Slash {
             Some(Action::OpenSettings),
             Command::Settings,
         ));
+        all.push(entry("setup", "Run setup again", None, Pick::Setup));
         // `/plugins` goes here once the plugin manager exists.
 
         all.retain(|e| e.name.contains(&query));
@@ -323,6 +325,7 @@ impl Terminal {
             Pick::Run(Command::Copy) => slash.copy.map(Effect::Copy).into_iter().collect(),
             Pick::Run(command) => self.command(command),
             Pick::Theme(id) => vec![Effect::Theme(id)],
+            Pick::Setup => vec![Effect::Setup],
             Pick::Themes => Vec::new(),
         }
     }

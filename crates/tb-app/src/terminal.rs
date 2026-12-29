@@ -28,6 +28,7 @@ use tb_term::{ShellCommand, View, ViewEvent};
 
 use crate::chrome::{self, BarHit, Hover};
 use crate::keys::{self, Command, Scroll, Zoom};
+use crate::setup::Report;
 
 const SCROLLBACK: usize = 10_000;
 /// A shell that fails this soon, before anything was typed, stays on screen with what it said.
@@ -60,6 +61,8 @@ pub enum Effect {
     /// Select this theme.
     Theme(ThemeId),
     OpenSettings,
+    /// Run first-run setup again.
+    Setup,
     /// Close every window.
     Quit,
 }
@@ -81,6 +84,8 @@ struct Session {
     typed: bool,
     /// Set when the shell failed at once and the tab is kept to show why.
     ended: Option<u32>,
+    /// The tab runs one program and not a shell: it stays when that ends, and then says this.
+    report: Option<Report>,
 }
 
 impl Session {
@@ -93,7 +98,9 @@ impl Session {
     }
 
     fn busy(&self) -> bool {
-        self.view().is_some_and(View::is_busy)
+        // A program that is not a shell is busy for as long as it runs.
+        let runs = |v: &View| v.is_busy() || self.report.is_some() && v.exit_status().is_none();
+        self.view().is_some_and(runs)
     }
 }
 
@@ -503,7 +510,7 @@ impl Terminal {
                         continue;
                     };
                     let at_once = !session.typed && session.born.elapsed() < FAILED_AT_ONCE;
-                    if status.code != 0 && at_once {
+                    if session.report.is_some() || status.code != 0 && at_once {
                         session.ended = Some(status.code);
                         self.dirty = true;
                     } else {

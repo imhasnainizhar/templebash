@@ -8,9 +8,10 @@ use std::time::Instant;
 use tb_core::geom::GridSize;
 use tb_core::id::ViewId;
 use tb_panes::SplitDirection;
-use tb_term::{View, ViewOptions};
+use tb_term::{ShellCommand, View, ViewOptions};
 
 use super::{SCROLLBACK, Session, Tabs, Terminal, area};
+use crate::setup::Report;
 
 impl Terminal {
     /// Gives every shell, in every tab, the size of its view.
@@ -54,6 +55,25 @@ impl Terminal {
     pub(super) fn start(&mut self, id: ViewId, folder: Option<PathBuf>) {
         let mut command = self.spawner.command.clone();
         command.cwd = folder.or(command.cwd);
+        self.run(id, command);
+    }
+
+    /// A new tab that runs `command` instead of a shell, under the line `intro`. It stays when the
+    /// program ends and then says `report`.
+    pub fn run_in_new_tab(&mut self, command: ShellCommand, intro: &str, report: Report) {
+        let id = self.next_id();
+        self.tabs.panes.new_tab(id);
+        self.tabs.panes.resize(area(self.size, self.tabs.len() > 1));
+        self.run(id, command);
+        if let Some(session) = self.tabs.sessions.get_mut(&id) {
+            session.report = Some(report);
+            if let Some(view) = session.view_mut() {
+                view.feed_output(intro.as_bytes());
+            }
+        }
+    }
+
+    fn run(&mut self, id: ViewId, command: ShellCommand) {
         let program = command
             .program
             .file_stem()
@@ -75,6 +95,7 @@ impl Terminal {
             born: Instant::now(),
             typed: false,
             ended: None,
+            report: None,
         };
         self.tabs.sessions.insert(id, session);
         self.switched();

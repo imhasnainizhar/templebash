@@ -260,6 +260,13 @@ impl Window {
         self.request_redraw();
     }
 
+    /// Opens first-run setup, which stands where Settings does.
+    pub fn open_setup(&mut self) {
+        self.settings.ui.open_setup(crate::setup::found());
+        self.cover();
+        self.request_redraw();
+    }
+
     /// Settings covers the terminal: nothing of the menu stays behind it.
     fn cover(&mut self) {
         self.terminal.close_menu();

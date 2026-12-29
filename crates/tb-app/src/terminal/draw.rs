@@ -113,8 +113,9 @@ impl Terminal {
         }
         let folder = session.view().and_then(View::cwd);
         let folder = folder.map_or_else(String::new, |f| self.folder_name(f));
-        let ended = session.ended.map(|code| {
-            format!("The shell ended at once with exit code {code}. Press Enter to close.")
+        let ended = session.ended.map(|code| match session.report {
+            Some(report) => report.line(code).to_owned(),
+            None => format!("The shell ended at once with exit code {code}. Press Enter to close."),
         });
         let notice = ended.as_deref().or(self.notice.as_deref());
         let status = chrome::status_bar(self.size.cols, &folder, notice);

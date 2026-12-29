@@ -10,6 +10,7 @@ mod menu_window;
 mod platform;
 mod report;
 mod settings_window;
+mod setup;
 mod terminal;
 mod window;
 
