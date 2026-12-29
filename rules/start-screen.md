@@ -1,4 +1,4 @@
-Rev: 1 | Updated: 2026-12-28
+Rev: 2 | Updated: 2026-12-29
 
 # Start screen, text art, themes (U-03, U-13, U-15, U-17, U-19 to U-22, U-28)
 
@@ -14,3 +14,4 @@ Rev: 1 | Updated: 2026-12-28
 - BR-start-10 The default start screen of each theme is minimal.
 - BH-start-11 Built-in themes: Daylight, Midnight, Organic, Mars, Forest, each with its own default template and art. Midnight is neutral black, with no blue tint.
 - NF-start-12 In built-in themes, text colours have a contrast of at least 4.5:1 on the background.
+- BH-start-13 When the view gets narrower or wider before the user has run anything, for example by a split, the start screen is laid out again for the new size. After that it is ordinary output. ASSUMED 2026-12-29
