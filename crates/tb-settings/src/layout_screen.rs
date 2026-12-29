@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Vec2, pos2, vec2};
 use tb_core::art::{self, TextArt};
 use tb_core::builtin;
-use tb_core::geom::GridSize;
+use tb_core::geom::{CELL_ADVANCE, GridSize};
 use tb_core::id::{ArtId, PieceId};
 use tb_core::layout::{self, Area, Placed};
 use tb_core::settings::Settings;
@@ -19,9 +19,6 @@ use tb_core::theme::Theme;
 
 use crate::kit::color;
 use crate::themes;
-
-/// The width of a cell of the terminal font for each point of its size, as `tb-app` takes it.
-const CELL_PER_SIZE: f32 = 0.6;
 
 pub fn is_builtin(template: &Template) -> bool {
     builtin::templates().iter().any(|t| t.id == template.id)
@@ -63,7 +60,7 @@ fn sample_values() -> HashMap<Field, String> {
 }
 
 fn cell_width(settings: &Settings) -> f32 {
-    f32::from(settings.font_size) * CELL_PER_SIZE
+    f32::from(settings.font_size) * CELL_ADVANCE
 }
 
 pub fn area(template: &Template, settings: &Settings, columns: u16) -> Area {
@@ -215,7 +212,7 @@ pub fn settle(
 
 /// The height of a row of the terminal font whose cells are `width` wide, and the font.
 pub fn font(painter: &Painter, width: f32) -> (FontId, f32) {
-    let font = FontId::monospace(width / CELL_PER_SIZE);
+    let font = FontId::monospace(width / CELL_ADVANCE);
     let height = painter.fonts_mut(|f| f.row_height(&font));
     (font, height)
 }

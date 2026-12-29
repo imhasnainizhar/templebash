@@ -8,6 +8,7 @@ use egui::{FontId, Frame, Margin, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec
 use tb_core::art::{self, ArtSize, ArtTheme, Technique, TextArt};
 use tb_core::change::{Change, TemplateEdit};
 use tb_core::color::ColorRole;
+use tb_core::geom::CELL_ADVANCE;
 use tb_core::id::{ArtId, PieceId};
 use tb_core::settings::Settings;
 use tb_core::template::{ArtColor, ArtSource, Charset, DESIGN_COLUMNS, Piece, PieceKind, Template};
@@ -607,8 +608,7 @@ fn draw(ui: &mut Ui, art: &TextArt, colors: &ThemeColors) {
     let painter = ui.painter_at(rect.intersect(ui.clip_rect()));
     painter.rect_filled(rect, 0.0, color(colors.background));
     let left = rect.left() + ((room - f32::from(art.columns) * wide) / 2.0).max(0.0);
-    // The bundled font's characters are 0.6 of its size wide.
-    let font = FontId::monospace(wide / 0.6);
+    let font = FontId::monospace(wide / CELL_ADVANCE);
     for (row, (line, roles)) in art.lines.iter().zip(&art.roles).enumerate() {
         let y = rect.top() + 6.0 + row as f32 * tall;
         for (col, (ch, code)) in line.chars().zip(roles.chars()).enumerate() {

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use tb_core::color::{ColorRole, Rgb};
-use tb_core::geom::GridSize;
+use tb_core::geom::{CELL_ADVANCE, GridSize};
 use tb_core::layout;
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, Cell, Screen, WIDE_REST, char_width};
@@ -15,9 +15,6 @@ use tb_core::template::{DESIGN_COLUMNS, Field, Fill, LineValue, Piece, PieceKind
 use tb_core::theme::ThemeColors;
 
 use super::{Session, Terminal};
-
-/// The width of a JetBrains Mono cell for each point of font size.
-const CELL_PER_SIZE: f32 = 0.6;
 
 impl Terminal {
     /// Prints the start screen in the view in front. Call it right after [`Terminal::new`]: the
@@ -99,7 +96,7 @@ fn composer(
         (template.clone(), theme.clone(), values)
     });
     let own_art = settings.own_art.clone();
-    let cell_width = f32::from(settings.font_size) * CELL_PER_SIZE;
+    let cell_width = f32::from(settings.font_size) * CELL_ADVANCE;
     move |size| {
         let Some((template, theme, values)) = &mut shown else {
             return Vec::new();

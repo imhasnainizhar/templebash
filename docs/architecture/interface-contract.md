@@ -40,7 +40,7 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 | Module | Types |
 |---|---|
 | `id` | `ThemeId`, `TemplateId`, `PieceId`, `ArtId` (text), `ViewId(u64)` |
-| `geom` | `GridSize {cols, rows}`, `CellPos {col, row}`, `CellRect`, `PixelSize` |
+| `geom` | `GridSize {cols, rows}`, `CellPos {col, row}`, `CellRect`, `PixelSize`, `CELL_ADVANCE` (width of a cell of the bundled font, in em) |
 | `color` | `Rgb` (`#rrggbb`, `contrast_ratio`), `ColorRole`, `ParseColorError` |
 | `grid` | `GridSnapshot`, `Cell`, `CellColor`, `Attrs`, `Underline`, `CellWidth`, `CursorState`, `Selection` |
 | `clock` | `trait Clock { fn now(&self) -> Duration }`, `SystemClock`, `ManualClock::advance` |
