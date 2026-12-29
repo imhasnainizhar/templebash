@@ -10,6 +10,11 @@ publish.workspace = true
 tb-core.workspace = true
 image.workspace = true
 resvg.workspace = true
+thiserror.workspace = true
+
+
+[dev-dependencies]
+image.workspace = true
 
 [lints]
 workspace = true

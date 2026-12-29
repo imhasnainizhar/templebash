@@ -2792,6 +2792,7 @@ dependencies = [
  "image",
  "resvg",
  "tb-core",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
