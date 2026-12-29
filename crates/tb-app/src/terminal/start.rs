@@ -72,17 +72,37 @@ fn composer(
             return Vec::new();
         };
         values.insert(Field::TerminalSize, size_text(size));
-        let canvas = start::compose(&Screen {
-            template,
-            columns: size.cols,
-            rows: size.rows,
-            cell_width,
-            theme_art: &theme.art,
-            own_art: &own_art,
-            values,
-        });
+        let compose = |template: &Template| {
+            start::compose(&Screen {
+                template,
+                columns: size.cols,
+                rows: size.rows,
+                cell_width,
+                theme_art: &theme.art,
+                own_art: &own_art,
+                values,
+            })
+        };
+        let mut canvas = compose(template);
+        // With the blank line and the prompt under it, it would scroll away at the top.
+        if canvas.rows().len() + 2 > usize::from(size.rows) {
+            canvas = compose(&without_art(template));
+        }
         ansi(&canvas, &theme.colors).into_bytes()
     }
+}
+
+/// `template` without its art, the boxes moved up into its place: for a view too low for both
+/// (BR-start-09).
+fn without_art(template: &Template) -> Template {
+    let mut bare = template.clone();
+    bare.pieces
+        .retain(|p| p.visible && !matches!(p.kind, PieceKind::Art { .. }));
+    let top = bare.pieces.iter().map(|p| p.y).min().unwrap_or(0);
+    for piece in &mut bare.pieces {
+        piece.y -= top;
+    }
+    bare
 }
 
 /// What the fields of `template` say. A value that the system does not give in time is left out.

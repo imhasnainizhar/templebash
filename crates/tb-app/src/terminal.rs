@@ -582,6 +582,7 @@ mod tests {
     mod review;
     mod slash;
     mod splits;
+    mod start_screen;
     mod tabs;
 
     use std::sync::mpsc::{self, Receiver};
