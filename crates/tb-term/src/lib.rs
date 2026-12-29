@@ -423,6 +423,12 @@ impl View {
         )
     }
 
+    /// True once a [`Self::poll_events`] has drawn something to see from the program. What
+    /// [`Self::feed_output`] drew does not count.
+    pub fn has_program_output(&self) -> bool {
+        self.scanner.printed()
+    }
+
     /// The visible screen, with cursor and selection.
     pub fn snapshot(&self) -> GridSnapshot {
         snapshot::take(&self.term)

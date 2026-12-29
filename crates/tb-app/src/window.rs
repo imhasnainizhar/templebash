@@ -493,6 +493,8 @@ impl Window {
         if chosen.is_some() {
             self.window.set_cursor(CursorIcon::Text);
         }
+        // Read with the panes: no poll comes between them.
+        let from_shell = self.terminal.shell_has_output();
         let panes = self.terminal.panes(self.focused);
         let layers: Vec<Layer<'_>> = panes
             .iter()
@@ -530,6 +532,9 @@ impl Window {
         self.redraw_at = match self.renderer.render(&frame, overlay) {
             Ok(status) => {
                 report::started();
+                if from_shell && status.presented {
+                    report::shell_shown();
+                }
                 let blink = status.redraw_after.map(|after| Instant::now() + after);
                 [blink, menu_again].into_iter().flatten().min()
             }

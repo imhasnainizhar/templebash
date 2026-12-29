@@ -11,6 +11,16 @@ fn started(cols: u16, rows: u16, settings: &Settings) -> Window {
     window
 }
 
+// Bug: the start screen, which templebash draws itself, counts as the shell's first output, and
+// the start is timed to a frame with no prompt.
+#[test]
+fn only_the_shell_makes_the_first_output() {
+    let mut window = started(80, 24, &Settings::default());
+    assert!(window.view_text().contains("templebash"));
+    assert!(!window.terminal.shell_has_output());
+    window.wait("shell output", |w| w.terminal.shell_has_output());
+}
+
 // Bug: in a small window the art has no smaller version, and its top has scrolled away when the
 // window opens (BR-start-09).
 #[test]

@@ -61,6 +61,8 @@ pub struct CellMetrics {
 pub struct FrameStatus {
     /// Draw again after this long, for blink and animation. `None` when nothing moves.
     pub redraw_after: Option<Duration>,
+    /// The frame reached the window.
+    pub presented: bool,
 }
 
 /// A drawn frame: `width * height * 4` bytes of RGBA, row by row.
@@ -247,6 +249,7 @@ impl Renderer {
         let again = |after| {
             Ok(FrameStatus {
                 redraw_after: Some(after),
+                presented: false,
             })
         };
         if self.gpu.lost() {
@@ -293,6 +296,7 @@ impl Renderer {
             window::Next::Skip => {
                 return Ok(FrameStatus {
                     redraw_after: Some(status.redraw_after.map_or(SKIPPED, |d| d.max(SKIPPED))),
+                    presented: false,
                 });
             }
             // The caller draws again when the window is uncovered.
@@ -323,7 +327,10 @@ impl Renderer {
         self.gpu.queue.submit([encoder.finish()]);
         self.gpu.queue.present(texture);
         self.gpu.check()?;
-        Ok(status)
+        Ok(FrameStatus {
+            presented: true,
+            ..status
+        })
     }
 
     /// Draws to an image of the current size, at the clock's time.
@@ -363,6 +370,7 @@ impl Renderer {
         painter.frame(frame);
         let status = FrameStatus {
             redraw_after: painter.next,
+            presented: false,
         };
         (painter.scene, status)
     }

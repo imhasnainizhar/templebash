@@ -2,7 +2,7 @@
 //! to a log file beside the settings.
 
 use std::env;
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::panic;
 use std::path::PathBuf;
@@ -16,6 +16,19 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 
 pub fn started() {
     STARTED.store(true, Ordering::Relaxed);
+}
+
+/// Called for each presented frame that shows the shell's output. The first one creates the empty
+/// file that `TEMPLEBASH_READY_FILE` names, so that the start can be timed. A file that is there
+/// already is left alone, and a failure says nothing.
+pub fn shell_shown() {
+    static SHOWN: AtomicBool = AtomicBool::new(false);
+    if SHOWN.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    if let Some(path) = env::var_os("TEMPLEBASH_READY_FILE") {
+        let _ = OpenOptions::new().write(true).create_new(true).open(path);
+    }
 }
 
 /// The last failure only, so the file does not grow. `None` without a home folder.

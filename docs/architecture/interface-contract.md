@@ -78,6 +78,7 @@ view.send_mouse(&MouseEvent) -> Result<MouseOutcome, TermError>   // SentToProgr
 view.paste_needs_confirmation(&str) -> bool
 view.paste(&str) -> Result<(), TermError>
 view.feed_output(&[u8])                          // start screen; the shell does not see it
+view.has_program_output()                        // the program has printed something to see
 view.resize(GridSize), scroll(i32), scroll_to_bottom(), selection_text(), clear_selection()
 view.at_empty_prompt(), is_busy(), title(), cwd(), exit_status(), id()
 ShellCommand::system_default()
@@ -106,6 +107,7 @@ Renderer::for_window(target: impl Into<wgpu::SurfaceTarget<'static>>, size: Pixe
 Renderer::offscreen(size, scale_factor, style, clock)        // both -> Result<Renderer, RenderError>
 r.set_style(RenderStyle), resize(PixelSize, f64), cell_metrics(), grid_size()
 r.render(&Frame, overlay: Option<&mut dyn FnMut(Overlay)>) -> Result<FrameStatus, RenderError>
+                                             // FrameStatus { redraw_after, presented }
 r.render_to_image(&Frame) -> Result<Image, RenderError>      // Image { size, rgba }
 r.device_generation() -> u64                                 // goes up when a lost device is replaced
 transparency_limit(&ThemeColors) -> u8   // most transparency, in percent, "keep text readable" allows
@@ -166,6 +168,10 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
 - Theme file, as the preview writes it: `{"templebash-theme": 1, "name", "template", "art",
   "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
   selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.
+
+When `TEMPLEBASH_READY_FILE` is set, `tb-app` creates that file, empty, after the first presented
+frame that shows output from the shell (not the start screen). It never overwrites a file and says
+nothing when it cannot create one. `packaging/speed.py` times the start with it.
 
 Without a home folder `tb-app` has no settings file: it takes `Store::unsaved`, so it starts on the
 defaults and changes last for the session, and it writes no log. `path()` of such a store is empty.

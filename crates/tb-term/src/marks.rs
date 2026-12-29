@@ -32,26 +32,39 @@ pub(crate) struct Scanner {
 }
 
 #[derive(Default)]
-struct Found(Option<Mark>);
+struct Found {
+    mark: Option<Mark>,
+    /// Something other than blanks and control sequences has been printed.
+    printed: bool,
+}
 
 impl Scanner {
     /// Reads up to the end of the next mark. Returns how many bytes it read, so that the caller can
     /// bring the grid to the same point before it looks at the mark.
     pub(crate) fn next(&mut self, bytes: &[u8]) -> (usize, Option<Mark>) {
         let read = self.parser.advance_until_terminated(&mut self.found, bytes);
-        (read, self.found.0.take())
+        (read, self.found.mark.take())
+    }
+
+    /// The program has printed something to see.
+    pub(crate) fn printed(&self) -> bool {
+        self.found.printed
     }
 }
 
 impl vte::Perform for Found {
+    fn print(&mut self, c: char) {
+        self.printed |= c != ' ';
+    }
+
     fn csi_dispatch(&mut self, params: &vte::Params, inter: &[u8], ignore: bool, action: char) {
         if action == 'h' && inter == b"?" && !ignore && params.iter().any(|p| p == [2004]) {
-            self.0 = Some(Mark::BracketedPaste);
+            self.mark = Some(Mark::BracketedPaste);
         }
     }
 
     fn osc_dispatch(&mut self, params: &[&[u8]], _bell_terminated: bool) {
-        self.0 = match params {
+        self.mark = match params {
             [b"133", kind, ..] => match kind.first() {
                 Some(b'A') => Some(Mark::Prompt),
                 Some(b'B') => Some(Mark::Input),
@@ -66,7 +79,7 @@ impl vte::Perform for Found {
     }
 
     fn terminated(&self) -> bool {
-        self.0.is_some()
+        self.mark.is_some()
     }
 }
 

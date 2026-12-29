@@ -72,6 +72,12 @@ impl Terminal {
         clean(&session.program)
     }
 
+    /// The view in front shows something its shell printed, not only what templebash drew.
+    pub fn shell_has_output(&self) -> bool {
+        let view = self.tabs.active().and_then(Session::view);
+        view.is_some_and(View::has_program_output)
+    }
+
     /// The active tab's name, for the window.
     pub fn title(&self) -> String {
         self.tab_title(self.tabs.panes.active_tab())
