@@ -155,12 +155,13 @@ impl Screen<'_> {
             .find(|a| &a.id == id)
     }
 
-    /// `id`, or the first of its smaller versions that is `width` columns or less.
+    /// `id`, or the first of its smaller versions that is `width` columns or less and leaves the
+    /// prompt and the line before it on the screen (BR-start-03, BR-start-09).
     fn fitting(&self, id: &ArtId, width: u16) -> Option<&TextArt> {
         let mut art = self.art(id)?;
         // A bounded walk, so that two pieces that name each other cannot loop.
         for _ in 0..8 {
-            if art.columns <= width {
+            if art.columns <= width && art.rows.saturating_add(2) <= self.rows {
                 return Some(art);
             }
             art = self.art(art.fallback.as_ref()?)?;
@@ -169,8 +170,8 @@ impl Screen<'_> {
     }
 }
 
-/// The start screen. It is never wider than the window, and no piece is cut: art that does not fit
-/// is replaced by its smaller version, or left out.
+/// The start screen. It is never wider than the window, and no piece is cut: art that is wider or
+/// taller than the view is replaced by its smaller version, or left out.
 pub fn compose(screen: &Screen<'_>) -> Canvas {
     let mut smaller = HashMap::new();
     loop {
