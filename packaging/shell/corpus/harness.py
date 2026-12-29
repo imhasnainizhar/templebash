@@ -155,11 +155,22 @@ def norm_path(p):
 
 
 def resolve_tools(shell, path_value, scratch):
-    """Ask the candidate shell itself where each tool lives."""
+    """Ask the candidate shell itself where each tool lives.
+
+    On Windows the shell answers with its own POSIX names, in which /usr/bin is
+    whatever its installation mounts there. Its cygpath turns them into Windows
+    paths, so that --allow can name the real folders. An unconverted name stays
+    as it is and matches no allowed folder.
+    """
     script = scratch / "resolve.sh"
+    windows = (
+        '  if [ -n "$p" ]; then d=$(/usr/bin/cygpath -m -l "${p%/*}") && p=$d/${p##*/}; fi\n'
+        if os.name == "nt" else ""
+    )
     script.write_text(
         "for t in " + " ".join(UNIVERSE) + "; do\n"
         '  p=$(type -P "$t" 2>/dev/null) || p=""\n'
+        + windows +
         '  printf "%s\\t%s\\n" "$t" "$p"\n'
         "done\n",
         newline="\n",
@@ -217,9 +228,10 @@ def cmd_run(a):
     outside_os = {t: shutil.which(t) for t in OS_PROBE}
 
     resolved = resolve_tools(shell, path_value, scratch)
-    bad = [(t, p) for t, p in resolved.items() if p and not any(norm_path(p).startswith(x) for x in allow)]
+    bad = [(t, p) for t, p in resolved.items() if p and not any(norm_path(p).startswith(x + "/") for x in allow)]
     if bad:
-        raise HarnessError(f"tools resolved outside the candidate: {bad}")
+        raise HarnessError(f"tools resolved outside the candidate {allow}: {bad}")
+    print("tools resolved in:", sorted({p.rsplit("/", 1)[0] for p in resolved.values() if p}))
     missing_tools = sorted(t for t, p in resolved.items() if not p)
 
     versions = {}

@@ -14,8 +14,10 @@ if [[ $OSTYPE == msys* ]]; then
     # As the app sets it where the account may make links; a runner's may.
     export MSYS=winsymlinks:nativestrict
     bash=$(cygpath -w "$sh/usr/bin/bash.exe")
-    bin=$(cygpath -w "$sh/usr/bin") git=$(cygpath -w "$sh/ucrt64/bin")
-    tools=(--path "$bin" --path "$git" --allow "$bin" --allow "$git" --allow /usr/bin --allow /ucrt64/bin)
+    # Long names, as the harness asks the bundle's cygpath for. Only these two
+    # folders are allowed: Git Bash would turn `/usr/bin` here into its own.
+    bin=$(cygpath -w -l "$sh/usr/bin") git=$(cygpath -w -l "$sh/ucrt64/bin")
+    tools=(--path "$bin" --path "$git" --allow "$bin" --allow "$git")
     # The score and the six differences of the proof (rules/shell.md, "Known differences").
     known=fs-chmod-octal,fs-chmod-symbolic,fs-symlink,sh-exit-126-127,env-clean,text-unicode-roundtrip
     min=104
