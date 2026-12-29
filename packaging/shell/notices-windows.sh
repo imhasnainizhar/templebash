@@ -16,6 +16,12 @@ tar -xz -C "$out/licenses/less" --strip-components=1 less-710/LICENSE <"$dl/less
 mkdir -p "$out/licenses/msys2-runtime" "$out/licenses/git"
 cp "$dl"/{CYGWIN_LICENSE,COPYING,COPYING.LIB} "$out/licenses/msys2-runtime/"
 cp "$out/LICENSE.txt" "$out/licenses/git/"
+cp -R "$here/licenses-windows/." "$out/licenses/"
+mkdir -p "$out/licenses/common"
+cp "$dl/COPYING" "$out/licenses/common/GPL-3.0.txt"
+cp "$dl/COPYING.LIB" "$out/licenses/common/LGPL-3.0.txt"
+cp "$out/ucrt64/share/licenses/xz/COPYING.GPLv2" "$out/licenses/common/GPL-2.0.txt"
+cp "$out/ucrt64/share/licenses/xz/COPYING.LGPLv2.1" "$out/licenses/common/LGPL-2.1.txt"
 
 pin() { # file-name: "url", then its sha256
     awk -v name="$1" '!/^#/ { n = split($2, p, "/"); if (p[n] == name) print $2 "\n  sha256 " $1 }' "$here/pins.txt"
@@ -30,10 +36,9 @@ pin() { # file-name: "url", then its sha256
     echo "msys-2.0.dll, the licence text as of this commit:"
     echo "  $(pin CYGWIN_LICENSE)"
     echo
-    echo "Packages of this bundle with no source recorded here (needs review):"
     # grep's exit code is 1 when every package has a record.
-    tr -d '\r' <"$out/etc/package-versions.txt" |
-        grep -vxFf <(grep -v '^[ #]' "$here/sources-windows.txt") || true
-    echo
+    missing=$(tr -d '\r' <"$out/etc/package-versions.txt" |
+        grep -vxFf <(grep -v '^[ #]' "$here/sources-windows.txt") || true)
+    [[ -z $missing ]] || printf 'No source is recorded for these packages (needs review):\n%s\n\n' "$missing"
     cat "$here/sources-windows.txt"
 } >"$out/SOURCES"
