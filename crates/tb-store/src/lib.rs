@@ -7,6 +7,7 @@
 
 mod edit;
 mod file;
+mod newer;
 mod theme_file;
 
 use std::collections::VecDeque;
@@ -21,6 +22,7 @@ use tb_core::id::{TemplateId, ThemeId};
 use tb_core::settings::Settings;
 
 use crate::edit::State;
+use crate::newer::Kept;
 
 pub use crate::theme_file::{export_theme, import_theme};
 
@@ -72,6 +74,7 @@ pub struct Store {
     path: PathBuf,
     clock: Arc<dyn Clock>,
     state: State,
+    kept: Kept,
     undo: VecDeque<State>,
     redo: Vec<State>,
     /// The key and time of the newest undo step, while more may join it.
@@ -91,6 +94,7 @@ impl Store {
             path,
             clock,
             state: loaded.state,
+            kept: loaded.kept,
             undo: VecDeque::new(),
             redo: Vec::new(),
             last: None,
@@ -185,7 +189,7 @@ impl Store {
             let refused = io::Error::new(io::ErrorKind::PermissionDenied, why);
             return Err(StoreError::Write(refused));
         }
-        file::save(&self.path, state).map_err(StoreError::Write)
+        file::save(&self.path, state, &self.kept).map_err(StoreError::Write)
     }
 }
 

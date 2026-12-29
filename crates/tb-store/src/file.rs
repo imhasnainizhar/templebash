@@ -18,9 +18,10 @@ use tb_core::theme::Theme;
 
 use crate::LoadProblem;
 use crate::edit::State;
+use crate::newer::Kept;
 
 /// The key, beside those of `Settings`, that keeps what "reset theme" goes back to.
-const ORIGINALS: &str = "theme_originals";
+pub(crate) const ORIGINALS: &str = "theme_originals";
 
 #[derive(Serialize)]
 struct FileOut<'a> {
@@ -31,6 +32,8 @@ struct FileOut<'a> {
 
 pub(crate) struct Loaded {
     pub state: State,
+    /// What a newer version wrote that is written back unread.
+    pub kept: Kept,
     pub problem: Option<LoadProblem>,
     /// Why the file must not be written. It holds something that would be lost.
     pub keep_off: Option<&'static str>,
@@ -39,6 +42,7 @@ pub(crate) struct Loaded {
 pub(crate) fn load(path: &Path) -> Loaded {
     let defaults = |problem, keep_off| Loaded {
         state: State::default(),
+        kept: Kept::default(),
         problem,
         keep_off,
     };
@@ -53,8 +57,9 @@ pub(crate) fn load(path: &Path) -> Loaded {
         }
     };
     match parse(&bytes) {
-        Ok(state) => Loaded {
+        Ok((state, kept)) => Loaded {
             state,
+            kept,
             problem: None,
             keep_off: None,
         },
@@ -81,11 +86,11 @@ enum Refused {
     Damaged(String),
 }
 
-fn parse(bytes: &[u8]) -> Result<State, Refused> {
+fn parse(bytes: &[u8]) -> Result<(State, Kept), Refused> {
     let damaged = |e: serde_json::Error| Refused::Damaged(e.to_string());
     // Some editors start a file with a byte order mark.
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let value: Value = serde_json::from_slice(bytes).map_err(damaged)?;
+    let mut value: Value = serde_json::from_slice(bytes).map_err(damaged)?;
     if !value.is_object() {
         return Err(Refused::Damaged("it does not hold settings".into()));
     }
@@ -95,12 +100,13 @@ fn parse(bytes: &[u8]) -> Result<State, Refused> {
         let version = u32::try_from(version).unwrap_or(u32::MAX);
         return Err(Refused::Newer(version));
     }
+    let kept = Kept::take(&mut value);
     let settings = Settings::deserialize(&value).map_err(damaged)?;
     let originals = match value.get(ORIGINALS) {
         Some(list) => Vec::<Theme>::deserialize(list).map_err(damaged)?,
         None => Vec::new(),
     };
-    Ok(State::loaded(settings, originals))
+    Ok((State::loaded(settings, originals), kept))
 }
 
 /// Moves a damaged file to a name that nothing else has, and returns that name.
@@ -147,13 +153,19 @@ fn keep_aside(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
 }
 
 /// Replaces the file in one step. On an error the old file is as it was.
-pub(crate) fn save(path: &Path, state: &State) -> io::Result<()> {
+pub(crate) fn save(path: &Path, state: &State, kept: &Kept) -> io::Result<()> {
     let settings = &*state.settings;
     let file = FileOut {
         settings,
         theme_originals: state.originals.values().collect(),
     };
-    let mut bytes = serde_json::to_vec_pretty(&file)?;
+    let mut bytes = if kept.is_empty() {
+        serde_json::to_vec_pretty(&file)?
+    } else {
+        let mut file = serde_json::to_value(&file)?;
+        kept.put_back(&mut file);
+        serde_json::to_vec_pretty(&file)?
+    };
     bytes.push(b'\n');
 
     // Write through a symlink, so that a linked settings file stays linked.
