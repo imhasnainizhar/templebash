@@ -1,4 +1,4 @@
-Rev: 3 | Updated: 2026-12-29
+Rev: 4 | Updated: 2026-12-29
 
 # Interface contract
 
@@ -128,6 +128,7 @@ transparency_limit(&ThemeColors) -> u8   // most transparency, in percent, "keep
 
 ```rust
 Store::open(path: PathBuf, clock: Arc<dyn Clock>) -> (Store, Option<LoadProblem>)
+Store::unsaved(clock: Arc<dyn Clock>) -> Store     // no file: changes last as long as the store
 store.snapshot() -> Arc<Settings>,  path()
 store.apply(Change) -> Result<Applied { new_theme, new_template }, StoreError>
 store.undo() / redo() -> Result<bool, StoreError>,  can_undo(), can_redo()
@@ -165,8 +166,8 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
   "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
   selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.
 
-Without a home folder `tb-app` has no settings file: it runs on the defaults, refuses every change and
-writes no log.
+Without a home folder `tb-app` has no settings file: it takes `Store::unsaved`, so it starts on the
+defaults and changes last for the session, and it writes no log. `path()` of such a store is empty.
 
 ## tb-panes (slice 5; tabs in slice 4)
 

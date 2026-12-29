@@ -73,7 +73,8 @@ pub struct Applied {
 
 /// The only owner of the settings.
 pub struct Store {
-    path: PathBuf,
+    /// `None` for a store with no file.
+    path: Option<PathBuf>,
     clock: Arc<dyn Clock>,
     state: State,
     /// What this store last read from the file or wrote to it. `state` differs
@@ -108,7 +109,7 @@ impl Store {
     pub fn open(path: PathBuf, clock: Arc<dyn Clock>) -> (Self, Option<LoadProblem>) {
         let loaded = file::load(&path);
         let store = Self {
-            path,
+            path: Some(path),
             clock,
             synced: loaded.state.clone(),
             state: loaded.state,
@@ -122,8 +123,26 @@ impl Store {
         (store, loaded.problem)
     }
 
+    /// A store with no file, for when there is no place for one: it starts with the defaults and
+    /// keeps every change for as long as it lives. Nothing is read or written.
+    pub fn unsaved(clock: Arc<dyn Clock>) -> Self {
+        Self {
+            path: None,
+            clock,
+            state: State::default(),
+            synced: State::default(),
+            seen: None,
+            kept: Kept::default(),
+            undo: VecDeque::new(),
+            redo: Vec::new(),
+            last: None,
+            keep_off: None,
+        }
+    }
+
+    /// The settings file; empty for a store with none.
     pub fn path(&self) -> &Path {
-        &self.path
+        self.path.as_deref().unwrap_or(Path::new(""))
     }
 
     /// The current settings. A later change makes a new value and leaves this one.
@@ -131,7 +150,7 @@ impl Store {
         Arc::clone(&self.state.settings)
     }
 
-    /// Makes one change and saves it. When another process wrote the file
+    /// Makes one change and saves it, where there is a file. When another process wrote the file
     /// since this store did, the change is made to what it wrote.
     ///
     /// An error means nothing was changed, with one exception: a file that
@@ -237,21 +256,19 @@ impl Store {
     }
 
     fn lock(&self) -> Option<lock::Lock> {
-        match self.keep_off {
-            Some(_) => None,
-            None => lock::hold(&self.path),
-        }
+        let path = self.path.as_deref().filter(|_| self.keep_off.is_none())?;
+        lock::hold(path)
     }
 
     /// Takes in what another process wrote to the file, keeping what this
     /// store could not save. Returns why the file must not be written now,
     /// when it must not. Call with the lock held.
     fn take_in(&mut self) -> Result<Option<&'static str>, StoreError> {
-        if self.keep_off.is_some() {
-            // Nothing is read or written; `save` says why.
+        // Nothing is read or written; `save` says why.
+        let Some(path) = self.path.as_deref().filter(|_| self.keep_off.is_none()) else {
             return Ok(None);
-        }
-        let Some(bytes) = file::read(&self.path).map_err(StoreError::Write)? else {
+        };
+        let Some(bytes) = file::read(path).map_err(StoreError::Write)? else {
             return Ok(None);
         };
         if self.seen.as_ref() == Some(&bytes) {
@@ -280,8 +297,10 @@ impl Store {
         if let Some(why) = self.keep_off {
             return Err(refused(why));
         }
-        let bytes = file::save(&self.path, state, &self.kept).map_err(StoreError::Write)?;
-        self.seen = Some(bytes);
+        if let Some(path) = &self.path {
+            let bytes = file::save(path, state, &self.kept).map_err(StoreError::Write)?;
+            self.seen = Some(bytes);
+        }
         self.synced = state.clone();
         Ok(())
     }

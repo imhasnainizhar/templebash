@@ -322,9 +322,7 @@ pub fn run() -> ExitCode {
             let (store, problem) = Store::open(file, clock);
             (store, problem.map(|p| p.to_string()))
         }
-        // No system allows a NUL in a path, so this store neither reads nor writes: it holds the
-        // defaults and refuses every change.
-        None => (Store::open("\0".into(), clock).0, Some(NO_HOME.to_owned())),
+        None => (Store::unsaved(clock), Some(NO_HOME.to_owned())),
     };
     let proxy = event_loop.create_proxy();
     let ask = proxy.clone();
