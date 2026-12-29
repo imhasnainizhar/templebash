@@ -1,0 +1,15 @@
+Third-party software in templebash
+
+The Rust crates built into templebash and the licences they come under.
+{{#each licenses}}
+
+================================================================================
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+  {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

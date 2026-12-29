@@ -1,0 +1,40 @@
+# Scico rules ledger
+
+Every rule, preference, constraint and decision the user stated, verbatim, in the order they said it.
+Append-only: a changed rule gets a new row, and the old row's status becomes `superseded by U-xx`.
+Kinds: business (filed where the project keeps its business rules), working (how we work; coding rules go to .claude/rules/ or .agent/rules/ when
+the project uses them), constraint (scope, limits).
+
+| id | said (verbatim) | kind | status | lives in |
+|---|---|---|---|---|
+| U-01 | "i want a full terminal with linux working commands for linux, windows and macos. commands will be exact like linux." | business | active | docs/ledger.md until rules are written |
+| U-02 | "all features and settings like animated cursor and slash and cursor features and theme settings." | business | active | docs/ledger.md until rules are written |
+| U-03 | "on settings, give a gui tab where user can add image, select template and layout for starting decorations and select different texts and different text box layouts. choose between responsive, max width and stack image and text on column centered or left aligned on small terminal window." | business | active | docs/ledger.md until rules are written |
+| U-04 | "i want to use rust as main tech stack." | constraint | active | docs/ledger.md until architecture is written |
+| U-05 | "i want to add a plugin library. like a user can manage all their plugins with / plugin command on computer of codex and claude and on desktop apps or cli or on accounts?" | business | active, scope being settled | docs/ledger.md until rules are written |
+| U-06 | "and can we pre install claude and git with this." | business | active, method being settled | docs/ledger.md until rules are written |
+| U-07 | "defaults are ok." (the 5 defaults: bundled shell and commands on Windows and macOS plus optional WSL profile; `/` opens a command menu that yields to real paths; start screen on each new tab, scrolls away, can be turned off; v1 leaves out AI features, accounts, cloud sync, terminal plugins, SSH manager; open source under the repo license, unsigned installers first) | business | active, plugins changed by U-05, start screen placement superseded by U-17, bundled shell and commands set by U-24 | docs/ledger.md until rules are written |
+| U-08 | "no account and cloud sync. this terminals is offline." | constraint | active | docs/ledger.md until rules are written |
+| U-09 | "give commands as / plugins codex or / plugins claude. these lists both commands of both side." | business | active, refines U-05 | docs/ledger.md until rules are written |
+| U-10 | "claude installed by default and codex only when codex is installed by user." | business | active, Claude part changed by U-12 | docs/ledger.md until rules are written |
+| U-11 | "user can signin with claude account into terminal only for this plugin management on account and local on one place." | business | active, narrow exception to U-08 | docs/ledger.md until rules are written |
+| U-12 | "give option to user to install claude on setup with checkbox" | business | active, refines U-10 | docs/ledger.md until rules are written |
+| U-13 | "we will also give themes for terminal like, daylight, midnight, organic, mars, forest with corresponding default set template and image. svg image and many images supported" | business | active, extends U-02 and U-03, default image style set by U-20 | docs/ledger.md until rules are written |
+| U-14 | "keep multiple commits and keep pr small and multiple" | working | active | docs/ledger.md |
+| U-15 | "yes give options for more styles like this as i have uploaded of text, such as bordered layout boxes with non bg and symbols drawn images. with bg transparency option." (screenshot: symbol-drawn logo left; Hardware, Software, Session boxes with titled thin borders and no fill; blurred see-through background) | business | active, extends U-03; "yes" approves the preview look | docs/ledger.md until rules are written |
+| U-16 | "and multiple terminal windows in one window opening with divider border in between and adjustable windows by dragging window and multiple border styles with double border supported. this is like working in different terminals and views in one terminal view." | business | active | docs/ledger.md until rules are written |
+| U-17 | "only main view opening shows the starter content." | business | active, supersedes "each new tab" in U-07 | docs/ledger.md until rules are written |
+| U-18 | "keep setting ui minimal dark with grid box like ui" | business | active, refines U-03, drawn as a normal GUI per U-26 | docs/ledger.md until rules are written |
+| U-19 | "keep default templates a little minimal." | business | active, refines U-03 and U-13 | docs/ledger.md until rules are written |
+| U-20 | "i want text drawm images, not these solid images by default." | business | active, refines U-13 and U-15 | docs/ledger.md until rules are written |
+| U-21 | "remove them from settings also" (the solid images) | business | active, extends U-20; image files in U-13 are now input that gets drawn as text | docs/ledger.md until rules are written |
+| U-22 | "midnight means dark colors not blue mix." | business | active, refines U-13 | docs/ledger.md until rules are written |
+| U-23 | "i want this type of styles for terminal. not real app like gui. it should give terminal feel." (screenshot: btop, a full-screen text interface: near-black, thin dim borders with titles and hotkeys in the border line, dotted graphs, dense aligned text, small green/red/yellow accents) | business | active for the terminal itself, settings excepted by U-26 | docs/ledger.md until rules are written |
+| U-24 | "yes, go with real bash and gnu tools" (Windows and macOS; Linux uses what is installed; WSL profile stays optional) | constraint | active, sets the bundle in U-07 | docs/ledger.md until architecture is written |
+| U-25 | "i want top and bottom bar minimal" | business | active, refines U-23 | docs/ledger.md until rules are written |
+| U-26 | "i want settings. whole layout, templates and themes editable in normal looking gui settings when user open settings." | business | active, supersedes U-23 for settings only; U-18 and U-21 still hold there | docs/ledger.md until rules are written |
+| U-27 | "double click or right click should work to open a menu for settings or new window like things" | business | active | docs/ledger.md until rules are written |
+| U-28 | "enhance text based graphics library for user to select between. with more extended graohic which has more stuff to show and take more area" | business | active, extends U-13 and U-20; U-19 still holds for the defaults | docs/ledger.md until rules are written |
+| U-29 | "Approve the design" (preview v7: terminal look, minimal bars, GUI settings, right-click menu, 42-piece text art library) | business | active; approves the design, not the start of the real build | docs/design-system/preview/ |
+| U-30 | "Go, build it" (the 14 steps in docs/architecture/overview.md, a small pull request for each step; the user merges) | working | active, approves the plan and the real build | docs/architecture/overview.md |
+| U-31 | "use sonnet for coding" | working | active, every coding agent runs on Sonnet, complex work included | docs/ledger.md |

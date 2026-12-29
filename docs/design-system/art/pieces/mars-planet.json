@@ -1,0 +1,41 @@
+{
+ "id": "mars-planet",
+ "name": "The red planet",
+ "theme": "mars",
+ "size": "small",
+ "technique": "ascii-shading",
+ "techniques": ["ascii-shading"],
+ "bg": "dark",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "  +         ...              .    ",
+  "       .=*%%%%%#*=:.      :+==-  .",
+  "     .-======+*##*+=:     .-=-:   ",
+  "    .==========*#**+=:       .    ",
+  "   .===========+#*+==:.           ",
+  "   -+*+========+**+=-:.      .    ",
+  "   :+*+======--=++==-.      +     ",
+  "   .-====----------::.            ",
+  "    .--======---:::.              ",
+  "     .:---===---:..               ",
+  "        ........                  ",
+  "                         . .      "
+ ],
+ "roles": [
+  "..d.........ttt..............t....",
+  ".......ttttttttttttt......ttttt..d",
+  ".....aaaaaaaaaaaaaaaa.....ttttt...",
+  "....aaaaaaaaaaaaaaaaaa.......t....",
+  "...aaaaaaaaaaaaaaaaaaaa...........",
+  "...aaaaaaaaaaaaaaaaaaaa......d....",
+  "...aaaaaaaaaaaaaaaaaaa......d.....",
+  "...aaaaaaaaaaaaaaaaaaa............",
+  "....aaaaaaaaaaaaaaaa..............",
+  ".....aaaaaaaaaaaaaa...............",
+  "........aaaaaaaa..................",
+  ".........................d.d......"
+ ]
+}
