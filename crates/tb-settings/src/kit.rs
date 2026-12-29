@@ -149,6 +149,21 @@ pub fn button(ui: &mut Ui, label: &str) -> Response {
     response
 }
 
+/// In a row that goes left to right, leaves room so that the buttons with these labels, added
+/// next, end at its right. A row that goes right to left would have Tab go along it backwards.
+pub fn push_right(ui: &mut Ui, labels: &[&str]) {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = |label: &&str| {
+        let text = ui
+            .painter()
+            .layout_no_wrap((*label).to_owned(), font.clone(), TEXT);
+        text.size().x + 2.0 * ui.spacing().button_padding.x
+    };
+    let gaps = ui.spacing().item_spacing.x * labels.len().saturating_sub(1) as f32;
+    let all = labels.iter().map(width).sum::<f32>() + gaps;
+    ui.add_space((ui.available_width() - all).max(0.0));
+}
+
 /// A button that may be off.
 pub fn button_if(ui: &mut Ui, enabled: bool, label: &str) -> Response {
     let response = ui.add_enabled(enabled, egui::Button::new(label));

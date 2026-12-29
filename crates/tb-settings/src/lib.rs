@@ -415,25 +415,26 @@ impl SettingsUi {
         let mut bar = ui.new_child(
             UiBuilder::new()
                 .max_rect(rect.shrink2(vec2(6.0, 4.0)))
-                .layout(Layout::right_to_left(Align::Center)),
+                .layout(Layout::left_to_right(Align::Center)),
         );
         bar.spacing_mut().item_spacing.x = 6.0;
-        let close = kit::button(&mut bar, "×");
-        close.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close settings"));
-        if close.on_hover_text("Close (Esc)").clicked() {
-            self.close();
-        }
-        let redo = kit::button_if(&mut bar, history.can_redo, "Redo");
+        kit::push_right(&mut bar, &["Undo", "Redo", "×"]);
         let z = |mods| {
             let key = Key::Char('z');
             shortcuts::chord_name(KeyChord { key, mods })
         };
-        if redo.on_hover_text(z(COMMAND | Modifiers::SHIFT)).clicked() {
-            out.push(Request::Redo);
-        }
         let undo = kit::button_if(&mut bar, history.can_undo, "Undo");
         if undo.on_hover_text(z(COMMAND)).clicked() {
             out.push(Request::Undo);
+        }
+        let redo = kit::button_if(&mut bar, history.can_redo, "Redo");
+        if redo.on_hover_text(z(COMMAND | Modifiers::SHIFT)).clicked() {
+            out.push(Request::Redo);
+        }
+        let close = kit::button(&mut bar, "×");
+        close.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close settings"));
+        if close.on_hover_text("Close (Esc)").clicked() {
+            self.close();
         }
         rect.bottom()
     }
