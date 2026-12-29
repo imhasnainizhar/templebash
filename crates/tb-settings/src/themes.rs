@@ -252,7 +252,7 @@ fn row(ui: &mut Ui, theme: &Theme, tag: &str, picked: bool) -> bool {
     let edge = if picked {
         Color32::from_gray(0xd0)
     } else {
-        kit::LINE
+        kit::CONTROL_EDGE
     };
     painter.rect(rect, 0.0, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
     let c = &theme.colors;

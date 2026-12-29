@@ -11,7 +11,8 @@ pub const TEXT: Color32 = Color32::from_rgb(0xe4, 0xe4, 0xe4);
 pub const DIM: Color32 = Color32::from_rgb(0xa6, 0xa6, 0xa6);
 pub const LINE: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
 pub const EDGE: Color32 = Color32::from_rgb(0x4a, 0x4a, 0x4a);
-pub const CONTROL_EDGE: Color32 = Color32::from_rgb(0x55, 0x55, 0x55);
+/// The border of buttons and fields: 3:1 or more against what is round it and inside it.
+pub const CONTROL_EDGE: Color32 = Color32::from_rgb(0x70, 0x70, 0x70);
 pub const WARN: Color32 = Color32::from_rgb(0xe0, 0xb0, 0x60);
 const FIELD: Color32 = Color32::from_rgb(0x0e, 0x0e, 0x0e);
 const CONTROL: Color32 = Color32::from_rgb(0x22, 0x22, 0x22);
@@ -87,9 +88,9 @@ pub fn apply_style(ctx: &egui::Context) {
         for (state, fill, edge) in [
             (&mut widgets.noninteractive, BG, LINE),
             (&mut widgets.inactive, CONTROL, CONTROL_EDGE),
-            (&mut widgets.hovered, HOVER, Color32::from_gray(0x7a)),
+            (&mut widgets.hovered, HOVER, Color32::from_gray(0x9a)),
             (&mut widgets.active, PICKED, FOCUS),
-            (&mut widgets.open, HOVER, Color32::from_gray(0x7a)),
+            (&mut widgets.open, HOVER, Color32::from_gray(0x9a)),
         ] {
             state.bg_fill = fill;
             state.weak_bg_fill = fill;
