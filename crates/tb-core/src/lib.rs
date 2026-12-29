@@ -14,5 +14,6 @@ pub mod id;
 pub mod input;
 pub mod layout;
 pub mod settings;
+pub mod start;
 pub mod template;
 pub mod theme;

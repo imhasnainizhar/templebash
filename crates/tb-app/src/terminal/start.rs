@@ -1,0 +1,313 @@
+//! The start screen (BR-start-01): ordinary output in the first view of a new window, so that it
+//! scrolls away and can be selected. Splits and new tabs never call this.
+
+mod system;
+
+use std::collections::HashMap;
+use std::fmt::Write;
+
+use tb_core::color::{ColorRole, Rgb};
+use tb_core::geom::GridSize;
+use tb_core::settings::Settings;
+use tb_core::start::{self, Canvas, Cell, Screen, WIDE_REST, char_width};
+use tb_core::template::{Field, Fill, LineValue, PieceKind, Template};
+use tb_core::theme::ThemeColors;
+
+use super::{Session, Terminal};
+
+/// The width of a JetBrains Mono cell for each point of font size.
+const CELL_PER_SIZE: f32 = 0.6;
+
+impl Terminal {
+    /// Prints the start screen in the view in front. Call it right after [`Terminal::new`]: the
+    /// shell's output has not been read yet, so it lands below. On Windows that order also matters
+    /// to ConPTY, which asks where the cursor is and draws from there.
+    pub fn show_start_screen(&mut self, settings: &Settings) {
+        let template = settings.find_template(&settings.template);
+        let theme = settings.find_theme(&settings.theme);
+        let (Some(template), Some(theme), true) = (template, theme, settings.start_screen) else {
+            return;
+        };
+        let program = self.spawner.command.program.clone();
+        let Some(view) = self.tabs.active_mut().and_then(Session::view_mut) else {
+            return;
+        };
+        let size = view.snapshot().size();
+        let values = values(template, &theme.name, size, &program);
+        let canvas = start::compose(&Screen {
+            template,
+            columns: size.cols,
+            rows: size.rows,
+            cell_width: f32::from(settings.font_size) * CELL_PER_SIZE,
+            theme_art: &theme.art,
+            own_art: &settings.own_art,
+            values: &values,
+        });
+        view.feed_output(ansi(&canvas, &theme.colors).as_bytes());
+        self.dirty = true;
+    }
+}
+
+/// What the fields of `template` say. A value that the system does not give in time is left out.
+fn values(
+    template: &Template,
+    theme: &str,
+    size: GridSize,
+    shell: &std::path::Path,
+) -> HashMap<Field, String> {
+    let fields = template
+        .pieces
+        .iter()
+        .filter_map(|p| match &p.kind {
+            PieceKind::Text(text) if p.visible => Some(&text.lines),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|l| match l.value {
+            LineValue::Field(field) => Some(field),
+            LineValue::Text(_) => None,
+        });
+    let mut values = system::read(fields, shell);
+    values.insert(Field::App, env!("CARGO_PKG_VERSION").into());
+    values.insert(Field::ThemeName, theme.into());
+    values.insert(Field::TerminalSize, format!("{}×{}", size.cols, size.rows));
+    values
+}
+
+/// The index from `among` whose colour in the theme is closest to `color`.
+fn nearest(colors: &ThemeColors, color: Rgb, among: &[u8]) -> u8 {
+    let distance = |i: &u8| {
+        let other = colors.ansi[usize::from(*i)];
+        let square = |a: u8, b: u8| u32::from(a.abs_diff(b)).pow(2);
+        square(color.r, other.r) + square(color.g, other.g) + square(color.b, other.b)
+    };
+    among.iter().copied().min_by_key(distance).unwrap_or(0)
+}
+
+/// Only the default colours and the 16 of the palette, so that another theme recolours the text.
+fn style(cell: Cell, colors: &ThemeColors) -> String {
+    let mut style = String::from("\x1b[0");
+    if cell.bold {
+        style.push_str(";1");
+    }
+    match cell.role {
+        ColorRole::Text => {}
+        ColorRole::Dim => style.push_str(";90"),
+        // No palette entry is the border colour; faded grey is the closest.
+        ColorRole::Faint => style.push_str(";2;90"),
+        ColorRole::Accent => {
+            let index = nearest(colors, colors.accent, &[1, 2, 3, 4, 5, 6]);
+            let _ = write!(style, ";3{index}");
+        }
+        ColorRole::Red => style.push_str(";31"),
+        ColorRole::Green => style.push_str(";32"),
+        ColorRole::Yellow => style.push_str(";33"),
+        ColorRole::Blue => style.push_str(";34"),
+        ColorRole::Magenta => style.push_str(";35"),
+        ColorRole::Cyan => style.push_str(";36"),
+    }
+    let fill = match cell.fill {
+        Fill::None => None,
+        Fill::Soft => Some(colors.surface),
+        Fill::Solid => Some(colors.surface_high),
+    };
+    if let Some(fill) = fill {
+        let code = match nearest(colors, fill, &[0, 7, 8]) {
+            8 => 100,
+            index => 40 + index,
+        };
+        let _ = write!(style, ";{code}");
+    }
+    style.push('m');
+    style
+}
+
+/// The canvas as terminal output, with a blank line before the prompt. Each stretch of text names
+/// its column, so that a character the grid draws narrower than planned shifts nothing.
+fn ansi(canvas: &Canvas, colors: &ThemeColors) -> String {
+    let mut out = String::new();
+    for row in canvas.rows() {
+        let mut current = None;
+        for (col, &cell) in row.iter().enumerate() {
+            if cell.ch == WIDE_REST {
+                current = None;
+                continue;
+            }
+            if cell.ch == ' ' && cell.fill == Fill::None {
+                current = None;
+                continue;
+            }
+            let next = style(cell, colors);
+            if current.is_none() {
+                let _ = write!(out, "\x1b[{}G", col + 1);
+            }
+            if current.as_ref() != Some(&next) {
+                out.push_str(&next);
+            }
+            out.push(cell.ch);
+            current = (char_width(cell.ch) == 1).then_some(next);
+        }
+        out.push_str("\x1b[0m\r\n");
+    }
+    if !canvas.rows().is_empty() {
+        out.push_str("\r\n");
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicU64;
+    use std::sync::mpsc::{self, Receiver};
+    use std::time::{Duration, Instant};
+
+    use tb_core::action::{Action, default_shortcuts};
+    use tb_core::builtin;
+    use tb_core::grid::CellColor;
+    use tb_core::id::{ArtId, TemplateId, ViewId};
+    use tb_core::input::{Key, KeyEvent, Modifiers};
+    use tb_term::ShellCommand;
+
+    use super::*;
+    use crate::terminal::Spawner;
+
+    fn open(cols: u16) -> (Terminal, Receiver<ViewId>) {
+        let program = if cfg!(windows) {
+            std::env::var_os("ComSpec").map_or_else(|| "cmd.exe".into(), PathBuf::from)
+        } else {
+            "/bin/sh".into()
+        };
+        let (sender, woken) = mpsc::channel();
+        let spawner = Spawner {
+            command: ShellCommand {
+                program,
+                args: Vec::new(),
+                env: Vec::new(),
+                cwd: None,
+            },
+            ids: Arc::new(AtomicU64::new(1)),
+            wake: Arc::new(move |id| {
+                let _ = sender.send(id);
+            }),
+            home: None,
+        };
+        let size = GridSize::new(cols, 40);
+        (Terminal::new(spawner, size, default_shortcuts()), woken)
+    }
+
+    /// The rows of the focused view.
+    fn rows(terminal: &Terminal) -> Vec<String> {
+        let grid = &terminal.panes(true)[0].grid;
+        grid.cells()
+            .chunks(usize::from(grid.size().cols))
+            .map(|row| row.iter().map(|c| c.ch).collect())
+            .collect()
+    }
+
+    fn type_line(terminal: &mut Terminal, line: &str) {
+        let keys = line.chars().map(|c| (Key::Char(c), Some(c.to_string())));
+        for (key, text) in keys.chain([(Key::Enter, None)]) {
+            terminal.key(&KeyEvent {
+                key,
+                mods: Modifiers::empty(),
+                text: text.map(Into::into),
+                repeat: false,
+            });
+        }
+    }
+
+    fn press(terminal: &mut Terminal, action: Action) {
+        let shortcuts = default_shortcuts();
+        let chord = shortcuts.iter().find(|s| s.action == action).unwrap().chord;
+        terminal.key(&KeyEvent {
+            key: chord.key,
+            mods: chord.mods,
+            text: None,
+            repeat: false,
+        });
+    }
+
+    // The size is on the start screen only; its sign tells the screen from the shell's own words.
+    fn shown(terminal: &Terminal) -> bool {
+        rows(terminal).iter().any(|row| row.contains('×'))
+    }
+
+    // Bugs: the shell's first repaint (ConPTY) wipes the start screen; splits and new tabs repeat
+    // it; it keeps its colours when the theme changes.
+    #[test]
+    fn the_first_view_keeps_it_and_splits_and_tabs_do_not_get_it() {
+        let (mut terminal, woken) = open(112);
+        terminal.show_start_screen(&Settings::default());
+
+        type_line(&mut terminal, "echo ready");
+        let started = Instant::now();
+        while !rows(&terminal).iter().any(|row| row.trim_end() == "ready") {
+            let seen = rows(&terminal).join("\n");
+            assert!(started.elapsed() < Duration::from_secs(20), "{seen}");
+            if let Ok(id) = woken.recv_timeout(Duration::from_millis(20)) {
+                terminal.poll(id);
+            }
+        }
+        assert!(shown(&terminal), "{}", rows(&terminal).join("\n"));
+        let grid = &terminal.panes(true)[0].grid;
+        let fixed = grid.cells().iter().find(|c| {
+            matches!(c.fg, CellColor::Rgb(_)) || matches!(c.fg, CellColor::Indexed(16..))
+        });
+        assert_eq!(fixed, None);
+
+        press(&mut terminal, Action::SplitRight);
+        assert!(!shown(&terminal), "{}", rows(&terminal).join("\n"));
+        press(&mut terminal, Action::NewTab);
+        assert!(!shown(&terminal), "{}", rows(&terminal).join("\n"));
+    }
+
+    // Bug: the setting that turns it off is ignored.
+    #[test]
+    fn it_can_be_turned_off() {
+        let (mut terminal, _woken) = open(112);
+        terminal.show_start_screen(&Settings {
+            start_screen: false,
+            ..Settings::default()
+        });
+        assert_eq!(rows(&terminal).concat().trim(), "");
+    }
+
+    // Bugs: a host name with escape sequences clears the screen; wide characters push the right
+    // border of its box out of line.
+    #[test]
+    fn a_hostile_and_wide_host_name_cannot_break_a_box() {
+        let (mut terminal, _woken) = open(80);
+        let host = "\x1b[2J東京東京\u{202e}\r\nbox".to_owned();
+        let values = HashMap::from([(Field::Host, host)]);
+        let template = Settings::default();
+        let template = template
+            .find_template(&TemplateId::new("sym-boxes"))
+            .unwrap();
+        let theme = &builtin::themes()[1];
+        let canvas = start::compose(&Screen {
+            template,
+            columns: 80,
+            rows: 40,
+            cell_width: 8.4,
+            theme_art: &ArtId::new("midnight-moon"),
+            own_art: &[],
+            values: &values,
+        });
+        let view = terminal.tabs.active_mut().and_then(Session::view_mut);
+        view.unwrap()
+            .feed_output(ansi(&canvas, &theme.colors).as_bytes());
+
+        let rows = rows(&terminal);
+        let seen = rows.join("\n");
+        let title = rows.iter().position(|r| r.contains("Hardware"));
+        let title = title.unwrap_or_else(|| panic!("no box:\n{seen}"));
+        let edge = |row: &str| row.chars().collect::<Vec<_>>();
+        let right = edge(&rows[title]).iter().rposition(|&c| c == '┐').unwrap();
+        // Title, the host line, the bottom edge.
+        assert_eq!(edge(&rows[title + 1])[right], '│', "{seen}");
+        assert_eq!(edge(&rows[title + 2])[right], '┘', "{seen}");
+        assert!(rows[title + 1].contains('東'), "{seen}");
+    }
+}

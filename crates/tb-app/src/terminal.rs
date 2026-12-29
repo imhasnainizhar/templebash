@@ -6,6 +6,7 @@ mod draw;
 mod menu;
 mod slash;
 mod splits;
+mod start;
 mod views;
 
 use std::collections::HashMap;

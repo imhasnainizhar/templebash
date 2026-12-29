@@ -4,6 +4,7 @@ on:
   pull_request:
     paths: &code
       - "crates/**"
+      - "docs/design-system/art/**"
       - "Cargo.*"
       - "rust-toolchain.toml"
       - ".github/workflows/ci.yml"

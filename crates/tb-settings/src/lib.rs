@@ -2,7 +2,13 @@
 
 mod cursor;
 mod kit;
+mod layout;
+mod layout_art;
+mod layout_box;
+mod layout_canvas;
+mod layout_screen;
 mod shortcuts;
+mod templates;
 mod themes;
 mod window;
 
@@ -17,6 +23,7 @@ use tb_core::change::Change;
 use tb_core::id::ThemeId;
 use tb_core::input::{Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
+use tb_core::theme::ThemeColors;
 
 pub use egui;
 
@@ -35,7 +42,9 @@ pub enum Section {
 type Show = fn(&mut Ui, &mut SettingsUi, &Settings, &mut Vec<Request>);
 
 /// The sections there are, in the order of the list. A new one is a line here.
-const SECTIONS: [(Section, &str, Show); 4] = [
+const SECTIONS: [(Section, &str, Show); 6] = [
+    (Section::Layout, "Layout", layout::show),
+    (Section::Templates, "Templates", templates::show),
     (Section::Themes, "Themes", themes::show),
     (Section::Cursor, "Cursor", cursor::show),
     (Section::Window, "Window", window::show),
@@ -71,6 +80,8 @@ pub struct Environment {
     pub reduced_motion: bool,
     /// Keys the program keeps for itself, with what each one does.
     pub reserved: Vec<(KeyChord, &'static str)>,
+    /// The most transparency, in percent, that the renderer draws with "keep text readable" on.
+    pub transparency_limit: Option<fn(&ThemeColors) -> u8>,
 }
 
 /// The Settings window. Owns which section is open and unfinished input.
@@ -82,6 +93,8 @@ pub struct SettingsUi {
     section: Section,
     environment: Environment,
     typing: kit::Typing,
+    layout: layout::State,
+    templates: templates::State,
     /// The shortcut that waits for its new keys.
     capture: Option<Action>,
     /// What happened last, and whether it is a warning.
@@ -109,6 +122,8 @@ impl SettingsUi {
         self.open = true;
         self.fresh = true;
         self.typing = kit::Typing::default();
+        self.layout = layout::State::default();
+        self.templates = templates::State::default();
         self.capture = None;
         self.message = None;
         self.moved = Vec2::ZERO;

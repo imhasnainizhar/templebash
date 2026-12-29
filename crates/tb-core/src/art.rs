@@ -1,5 +1,7 @@
 //! Text art: the format of `docs/design-system/art`.
 
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 
 use crate::id::ArtId;
@@ -61,4 +63,14 @@ pub struct TextArt {
     pub lines: Vec<String>,
     /// One role code per cell, see [`crate::color::ColorRole::from_art_code`].
     pub roles: Vec<String>,
+}
+
+/// The pieces built into the program.
+pub fn library() -> &'static [TextArt] {
+    static FILES: &[&str] = include!(concat!(env!("OUT_DIR"), "/art.rs"));
+    static LIBRARY: LazyLock<Vec<TextArt>> = LazyLock::new(|| {
+        let parse = |file: &&str| serde_json::from_str(file).expect("art that the tests load");
+        FILES.iter().map(parse).collect()
+    });
+    &LIBRARY
 }

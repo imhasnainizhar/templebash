@@ -101,6 +101,7 @@ impl SettingsWindow {
             blur,
             reduced_motion,
             reserved: reserved(),
+            transparency_limit: Some(tb_render::transparency_limit),
         });
         Self {
             ui,
@@ -142,7 +143,7 @@ impl SettingsWindow {
     pub fn key(&mut self, event: &KeyEvent) -> Goes {
         if !self.ui.is_open() {
             if self.toggles(event) && !event.repeat {
-                self.ui.open(Section::Themes);
+                self.ui.open(Section::Layout);
                 return Goes::Nowhere;
             }
             return Goes::ToTerminal;

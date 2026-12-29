@@ -1,0 +1,114 @@
+//! Picking the art of a piece: a list of names and a small drawing of the chosen one.
+
+use egui::{Sense, Stroke, StrokeKind, Ui, vec2};
+use tb_core::art::{ArtSize, TextArt};
+use tb_core::id::{ArtId, TemplateId};
+use tb_core::settings::Settings;
+use tb_core::template::{ArtColor, ArtSource, Charset, Layout, Piece, PieceKind, Template};
+
+use crate::kit::{self, color};
+use crate::{layout_screen as screen, themes};
+
+/// The name of a subject: the id of a piece without the size it ends with.
+fn subject(id: &ArtId) -> &str {
+    let id = id.as_str();
+    ["-small", "-large", "-full"]
+        .iter()
+        .find_map(|end| id.strip_suffix(end))
+        .unwrap_or(id)
+}
+
+/// The sizes `art` is drawn in, the smallest first.
+pub fn sizes<'a>(settings: &'a Settings, art: &TextArt) -> Vec<&'a TextArt> {
+    let mut all: Vec<&TextArt> = screen::all_art(settings)
+        .filter(|a| subject(&a.id) == subject(&art.id))
+        .collect();
+    all.sort_by_key(|a| a.columns);
+    all
+}
+
+fn size_name(size: ArtSize) -> &'static str {
+    match size {
+        ArtSize::Small => "small",
+        ArtSize::Large => "large",
+        ArtSize::Full => "full",
+    }
+}
+
+/// A drawing of `art` alone, no wider than the room there is.
+pub fn drawing(ui: &mut Ui, settings: &Settings, art: &TextArt) {
+    let theme = themes::current(settings);
+    let alone = Template {
+        id: TemplateId::new("drawing"),
+        name: String::new(),
+        layout: Layout {
+            stack_when_small: false,
+            ..Layout::default()
+        },
+        pieces: vec![Piece {
+            id: tb_core::id::PieceId::new("art"),
+            visible: true,
+            x: 0,
+            y: 0,
+            width: art.columns,
+            height: art.rows,
+            kind: PieceKind::Art {
+                source: ArtSource::Piece(art.id.clone()),
+                charset: Charset::Ascii,
+                color: ArtColor::Theme,
+            },
+        }],
+    };
+    let canvas = screen::compose(&alone, settings, art.columns);
+    let width = ((ui.available_width() - 16.0) / f32::from(art.columns)).clamp(1.5, 5.0);
+    let (_, height) = screen::font(ui.painter(), width);
+    let size = vec2(ui.available_width(), f32::from(art.rows) * height + 12.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    painter.rect(
+        rect,
+        0.0,
+        color(theme.colors.background),
+        Stroke::new(1.0, kit::LINE),
+        StrokeKind::Inside,
+    );
+    let at = rect.min + vec2(8.0, 6.0);
+    screen::paint(&painter, at, &canvas, vec2(width, height), theme);
+}
+
+/// The art to use instead of `source`, when another one was picked.
+pub fn art_picker(ui: &mut Ui, settings: &Settings, source: &ArtSource) -> Option<ArtSource> {
+    let mut picked = None;
+    egui::ScrollArea::vertical()
+        .id_salt("art list")
+        .max_height(160.0)
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let mut entry = |ui: &mut Ui, value: ArtSource, label: String| {
+                let chosen = &value == source;
+                let response = ui.selectable_label(chosen, label);
+                kit::ring(ui, &response);
+                if response.clicked() && !chosen {
+                    picked = Some(value);
+                }
+            };
+            entry(ui, ArtSource::Theme, "Follow the theme".into());
+            for art in screen::all_art(settings) {
+                let label = format!(
+                    "{} ({}, {}×{})",
+                    art.name,
+                    size_name(art.size),
+                    art.columns,
+                    art.rows
+                );
+                entry(ui, ArtSource::Piece(art.id.clone()), label);
+            }
+        });
+    if let Some(art) = screen::art_of(settings, source) {
+        drawing(ui, settings, art);
+    }
+    picked
+}

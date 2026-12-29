@@ -9,7 +9,7 @@ use tb_core::template::LineStyle;
 use crate::kit::{self, color};
 use crate::{Request, SettingsUi, themes};
 
-const LINES: [(LineStyle, &str); 6] = [
+pub const LINES: [(LineStyle, &str); 6] = [
     (LineStyle::None, "None"),
     (LineStyle::Thin, "Thin"),
     (LineStyle::Rounded, "Rounded"),
@@ -18,7 +18,7 @@ const LINES: [(LineStyle, &str); 6] = [
     (LineStyle::Double, "Double"),
 ];
 
-const ROLES: [(ColorRole, &str); 10] = [
+pub const ROLES: [(ColorRole, &str); 10] = [
     (ColorRole::Faint, "Border"),
     (ColorRole::Dim, "Dim"),
     (ColorRole::Text, "Text"),
@@ -59,11 +59,22 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                     kit::ring(ui, &response);
                 });
                 if see.keep_text_readable {
-                    kit::hint(
-                        ui,
-                        "Limits how see-through the window gets, so that text keeps its contrast \
-                         over any desktop.",
-                    );
+                    let colors = &themes::current(settings).colors;
+                    let limit = page.environment.transparency_limit.map(|of| of(colors));
+                    match limit {
+                        Some(limit) if see.transparency > limit => kit::warning(
+                            ui,
+                            &format!(
+                                "Held at {limit}%: with this theme, text would be hard to read \
+                                 above that."
+                            ),
+                        ),
+                        _ => kit::hint(
+                            ui,
+                            "Limits how see-through the window gets, so that text keeps its \
+                             contrast over any desktop.",
+                        ),
+                    }
                 } else {
                     kit::warning(
                         ui,
