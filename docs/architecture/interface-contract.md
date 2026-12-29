@@ -165,6 +165,9 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
   "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
   selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.
 
+Without a home folder `tb-app` has no settings file: it runs on the defaults, refuses every change and
+writes no log.
+
 ## tb-panes (slice 5; tabs in slice 4)
 
 ```rust
@@ -239,6 +242,8 @@ Calls block: run them off the event loop. `Cancel` stops an adapter for good; ca
 again to go on. `run` returns `Ok` only when a new listing shows the change. `installed()` always
 holds the Claude adapter, which lists as `NotInstalled` when Claude is missing.
 `Unsupported`: account plugins (open `ACCOUNT_PLUGINS_URL`) and updating a Codex plugin.
+A process that a tool leaves holding its output is stopped one second after the tool ends, and what
+had arrived is read. `tb-app` stops a running job when its window goes, waiting one second at most.
 
 `Catalog`: `Plugins(Vec<AvailablePlugin>)` or `Unknown(raw)`, holding what is not installed yet;
 add one with `PluginAction::Add(id)`. `Marketplaces`: `Listed(Vec<Marketplace>)` or `Unknown(raw)`.

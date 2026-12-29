@@ -1,8 +1,8 @@
 //! Carries out the Plugins section: runs the tools on a thread of their own, so that the window
 //! never waits for them, and starts the browser and the sign-in.
 
-use std::io;
-use std::process::{Command, Stdio};
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -22,6 +22,8 @@ use crate::platform;
 
 /// How often a running job is looked at.
 const LOOK: Duration = Duration::from_millis(100);
+/// The longest that closing waits for a stopped job to end.
+const STOP_WAIT: Duration = Duration::from_secs(1);
 
 /// Stops a job, also one whose adapters are not made yet.
 #[derive(Clone, Default)]
@@ -53,6 +55,24 @@ struct Job {
 pub struct Plugins {
     job: Option<Job>,
     sign_in: Option<ShellCommand>,
+}
+
+/// A command must not outlive its window, least of all templebash: nothing would limit its time
+/// or could cancel it.
+impl Drop for Plugins {
+    fn drop(&mut self) {
+        let Some(job) = &self.job else {
+            return;
+        };
+        job.stop.stop();
+        let deadline = Instant::now() + STOP_WAIT;
+        // The thread hangs up when it ends, which is after it has killed the command.
+        while job
+            .got
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .is_ok()
+        {}
+    }
 }
 
 /// Whether `/plugins codex` is offered (BR-plug-02). It only looks for the program.
@@ -91,6 +111,15 @@ impl Plugins {
     }
 
     fn start(&mut self, ui: &mut SettingsUi, change: Option<(PluginTool, PluginCommand)>) {
+        self.start_with(ui, change, tb_plugins::installed);
+    }
+
+    fn start_with(
+        &mut self,
+        ui: &mut SettingsUi,
+        change: Option<(PluginTool, PluginCommand)>,
+        adapters: impl FnOnce() -> Vec<Box<dyn PluginAdapter>> + Send + 'static,
+    ) {
         let (send, got) = mpsc::channel();
         let stop = Stop::default();
         let changes = change.is_some();
@@ -99,7 +128,7 @@ impl Plugins {
             .name("plugins".into())
             .spawn(move || {
                 // Fails only when the job was cancelled and nobody listens.
-                let _ = work(change, &theirs, &send);
+                let _ = work(adapters(), change, &theirs, &send);
             });
         match spawned {
             Ok(_) => self.job = Some(Job { got, stop, changes }),
@@ -214,12 +243,12 @@ fn unreadable<T>(raw: String) -> PluginPart<T> {
 
 /// Makes the change, if any, and then lists everything. `None` once nobody listens.
 fn work(
+    adapters: Vec<Box<dyn PluginAdapter>>,
     change: Option<(PluginTool, PluginCommand)>,
     stop: &Stop,
     send: &Sender<PluginUpdate>,
 ) -> Option<()> {
     let tell = |update| send.send(update).ok();
-    let adapters = tb_plugins::installed();
     for adapter in &adapters {
         stop.add(adapter.canceller());
     }
@@ -291,43 +320,40 @@ fn work(
 /// Opens the page for account plugins in the browser (BH-plug-04).
 fn manage() -> Result<String, String> {
     let url = ACCOUNT_PLUGINS_URL;
-    let (program, first): (_, &[&str]) = if cfg!(windows) {
-        ("rundll32", &["url.dll,FileProtocolHandler"])
-    } else if cfg!(target_os = "macos") {
-        ("open", &[])
-    } else {
-        ("xdg-open", &[])
-    };
-    let mut child = Command::new(program)
-        .args(first)
-        .arg(url)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+    platform::open_url(url)
         .map_err(|e| format!("Cannot open the browser: {e}. The page is {url}"))?;
-    // Reaped on a thread of its own: some openers stay as long as the browser does.
-    thread::spawn(move || -> io::Result<_> { child.wait() });
     Ok(format!("Opening {url} in your browser."))
 }
 
 /// Claude Code's own sign-in, unchanged (BR-plug-05). templebash reads nothing it writes.
 fn sign_in() -> Result<ShellCommand, String> {
     let claude = tb_plugins::claude_program().ok_or("Claude Code is not installed.")?;
-    let mut args = Vec::new();
-    // An npm install on Windows is a command script, which needs the command prompt to run.
-    let script = cfg!(windows) && claude.extension().is_some_and(|e| e == "cmd");
-    let program = if script {
-        args.extend(["/c".into(), claude.into_os_string()]);
-        "cmd.exe".into()
-    } else {
-        claude
-    };
+    Ok(sign_in_command(claude, cfg!(windows)))
+}
+
+fn sign_in_command(claude: PathBuf, windows: bool) -> ShellCommand {
+    let mut program = claude.clone();
+    let mut args: Vec<OsString> = Vec::new();
+    let mut cwd = platform::home();
+    // An npm install on Windows is a command script, which needs the command prompt to run. `cmd`
+    // reads its command line by rules of its own, so the script is named from inside its folder
+    // and its path, which may hold `&` or brackets, never goes on that line.
+    let script = windows && claude.extension().is_some_and(|e| e == "cmd");
+    if script && let (Some(folder), Some(name)) = (claude.parent(), claude.file_name()) {
+        let mut here = OsString::from(r".\");
+        here.push(name);
+        program = "cmd.exe".into();
+        args.extend(["/d".into(), "/c".into(), here]);
+        cwd = Some(folder.to_owned());
+    }
     args.extend(["auth".into(), "login".into()]);
-    Ok(ShellCommand {
+    ShellCommand {
         program,
         args,
         env: Vec::new(),
-        cwd: platform::home(),
-    })
+        cwd,
+    }
 }
+
+#[cfg(all(test, unix))]
+mod tests;

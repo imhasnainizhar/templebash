@@ -18,9 +18,9 @@ pub fn started() {
     STARTED.store(true, Ordering::Relaxed);
 }
 
-/// The last failure only, so the file does not grow.
-fn log_path() -> PathBuf {
-    platform::settings_path().with_file_name("templebash.log")
+/// The last failure only, so the file does not grow. `None` without a home folder.
+fn log_path() -> Option<PathBuf> {
+    platform::settings_path().map(|path| path.with_file_name("templebash.log"))
 }
 
 /// Says why templebash failed, on stderr and in the log file. `reason` must hold nothing from the
@@ -28,7 +28,9 @@ fn log_path() -> PathBuf {
 pub fn failure(reason: &str) {
     // There may be nothing to print to; that is not an error.
     let _ = writeln!(io::stderr(), "templebash: {reason}");
-    let path = log_path();
+    let Some(path) = log_path() else {
+        return;
+    };
     let version = env!("CARGO_PKG_VERSION");
     let line = format!("templebash {version} ({}): {reason}\n", env::consts::OS);
     let written = path

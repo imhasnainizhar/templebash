@@ -11,7 +11,7 @@ use egui_wgpu::ScreenDescriptor;
 use tb_core::action::{Action, KeyChord};
 use tb_core::change::Change;
 use tb_core::id::ThemeId;
-use tb_core::input::{Key, KeyEvent, Modifiers};
+use tb_core::input::{KeyEvent, Modifiers};
 use tb_core::settings::Settings;
 use tb_render::{Overlay, wgpu};
 use tb_settings::{Environment, History, Request, Section, SettingsUi, egui};
@@ -24,40 +24,15 @@ use crate::keys;
 mod art_import;
 pub mod plugins;
 
-/// The modifier of zoom: Cmd on macOS.
-const COMMAND: Modifiers = if cfg!(target_os = "macos") {
-    Modifiers::SUPER
-} else {
-    Modifiers::CTRL
-};
-
 /// The largest theme file that is read; the store refuses anything over 64 KiB.
 const READ_AT_MOST: u64 = 64 * 1024 + 1;
 
-/// Keys the window acts on before the user's shortcuts, so that none can be given them.
+/// The fixed keys, for Settings to refuse.
 fn reserved() -> Vec<(KeyChord, &'static str)> {
-    let shift = Modifiers::SHIFT;
-    let on = |key, mods, what| (KeyChord { key, mods }, what);
-    let mut all = vec![
-        on(Key::Char('='), COMMAND, "Zoom in"),
-        on(Key::Char('='), COMMAND | shift, "Zoom in"),
-        on(Key::Char('-'), COMMAND, "Zoom out"),
-        on(Key::Char('0'), COMMAND, "Reset zoom"),
-        on(Key::Tab, Modifiers::CTRL, "Next tab"),
-        on(Key::Tab, Modifiers::CTRL | shift, "Previous tab"),
-        on(Key::PageUp, shift, "Scroll up"),
-        on(Key::PageDown, shift, "Scroll down"),
-        on(Key::Home, shift, "Scroll to the top"),
-        on(Key::End, shift, "Scroll to the bottom"),
-    ];
-    if cfg!(target_os = "macos") {
-        all.extend([
-            on(Key::Char('c'), Modifiers::SUPER, "Copy"),
-            on(Key::Char('v'), Modifiers::SUPER, "Paste"),
-            on(Key::Char('q'), Modifiers::SUPER, "Quit"),
-        ]);
-    }
-    all
+    keys::fixed()
+        .into_iter()
+        .map(|(chord, _, name)| (chord, name))
+        .collect()
 }
 
 /// Where a key press goes.
@@ -156,6 +131,10 @@ impl SettingsWindow {
             }
             return Goes::ToTerminal;
         }
+        // Quit is the window's, open Settings or not.
+        if keys::command(event, &[], false) == Some(keys::Command::Quit) {
+            return Goes::ToTerminal;
+        }
         if let Some(requests) = self.ui.key(event, &self.settings) {
             self.requests.extend(requests);
             return Goes::Nowhere;
@@ -191,11 +170,16 @@ impl SettingsWindow {
                 is_synthetic: false,
                 ..
             } if key.state == ElementState::Pressed => {
-                let goes = keys::key_event(key, mods).map(|key| self.key(&key));
-                if was_open && goes != Some(Goes::Nowhere) {
-                    self.forward(window, event);
+                match keys::key_event(key, mods).map(|key| self.key(&key)) {
+                    Some(Goes::ToTerminal) => false,
+                    Some(Goes::Nowhere) => true,
+                    Some(Goes::ToSettings) | None => {
+                        if was_open {
+                            self.forward(window, event);
+                        }
+                        was_open
+                    }
                 }
-                was_open || goes == Some(Goes::Nowhere)
             }
             // The window closes, and a question about a running program must be seen.
             WindowEvent::CloseRequested => {
@@ -473,8 +457,10 @@ mod tests {
     use tb_core::change::{ColorSlot, ThemeEdit};
     use tb_core::clock::SystemClock;
     use tb_core::color::Rgb;
+    use tb_core::input::Key;
 
     use super::*;
+    use crate::keys::COMMAND;
 
     fn press(key: Key, mods: Modifiers) -> KeyEvent {
         KeyEvent {
