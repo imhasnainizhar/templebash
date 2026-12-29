@@ -47,6 +47,20 @@ impl View {
         });
     }
 
+    /// True while the view still has its opening block to lay out: no command has run.
+    pub fn has_opening(&self) -> bool {
+        self.opening.is_some()
+    }
+
+    /// Draws another block in place of the one the view opened with, at once. Does nothing once a
+    /// command has run, and never on Windows.
+    pub fn reopen_with(&mut self, compose: impl FnMut(GridSize) -> Vec<u8> + Send + 'static) {
+        if let Some(opening) = &mut self.opening {
+            opening.compose = Box::new(compose);
+            self.redraw_opening();
+        }
+    }
+
     pub(crate) fn size(&self) -> GridSize {
         let grid = self.term.grid();
         GridSize::new(grid.columns() as u16, grid.screen_lines() as u16)
@@ -117,6 +131,10 @@ impl View {
         };
         let bytes = (opening.compose)(size);
         let drawn = opening.drawn;
+        // Nothing there and nothing to draw: the rows stay where they are.
+        if bytes.is_empty() && !drawn {
+            return false;
+        }
 
         let grid = self.term.grid();
         let top = -(grid.history_size() as i32);

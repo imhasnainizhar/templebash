@@ -218,7 +218,9 @@ impl ApplicationHandler<Wake> for App {
         let Some(window) = self.windows.get_mut(&id) else {
             return;
         };
+        let in_setup = window.settings.ui.in_setup();
         let effects = window.event(event);
+        let setup_ended = in_setup && !window.settings.ui.in_setup();
         let mut requests = window.settings.take_requests();
         setup::carry_out(window, &mut requests);
         if !requests.is_empty() {
@@ -230,6 +232,10 @@ impl ApplicationHandler<Wake> for App {
                 home.as_deref(),
             );
             self.restyle();
+        }
+        if setup_ended && let Some(window) = self.windows.get_mut(&id) {
+            let settings = self.store.snapshot();
+            window.terminal.redraw_start_screen(&settings);
         }
         self.carry_out(event_loop, id, effects);
     }

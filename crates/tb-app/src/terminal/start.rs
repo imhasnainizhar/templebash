@@ -25,35 +25,63 @@ impl Terminal {
     ///
     /// Until a command runs, a new size of the view lays it out again (BH-start-13).
     pub fn show_start_screen(&mut self, settings: &Settings) {
-        let template = settings.find_template(&settings.template);
-        let theme = settings.find_theme(&settings.theme);
-        let (Some(template), Some(theme), true) = (template, theme, settings.start_screen) else {
-            return;
-        };
         let program = self.spawner.command.program.clone();
         let Some(view) = self.tabs.active_mut().and_then(Session::view_mut) else {
             return;
         };
         let size = view.snapshot().size();
-        let (template, theme) = (template.clone(), theme.clone());
-        let own_art = settings.own_art.clone();
-        let cell_width = f32::from(settings.font_size) * CELL_PER_SIZE;
-        // Read once: asking the system again could keep a resize waiting.
-        let mut values = values(&template, &theme.name, size, &program);
-        view.open_with(move |size| {
-            values.insert(Field::TerminalSize, size_text(size));
-            let canvas = start::compose(&Screen {
-                template: &template,
-                columns: size.cols,
-                rows: size.rows,
-                cell_width,
-                theme_art: &theme.art,
-                own_art: &own_art,
-                values: &values,
-            });
-            ansi(&canvas, &theme.colors).into_bytes()
-        });
+        view.open_with(composer(settings, size, &program));
         self.dirty = true;
+    }
+
+    /// Lays out the start screen that the settings name now, in the view that has it and has run
+    /// nothing yet: after setup.
+    pub fn redraw_start_screen(&mut self, settings: &Settings) {
+        let program = self.spawner.command.program.clone();
+        let mut views = self
+            .tabs
+            .sessions
+            .values_mut()
+            .filter_map(Session::view_mut);
+        if let Some(view) = views.find(|v| v.has_opening()) {
+            let size = view.snapshot().size();
+            view.reopen_with(composer(settings, size, &program));
+            self.dirty = true;
+        }
+    }
+}
+
+/// What the view opens with at a given size: nothing when the start screen is off.
+fn composer(
+    settings: &Settings,
+    size: GridSize,
+    program: &std::path::Path,
+) -> impl FnMut(GridSize) -> Vec<u8> + Send + use<> {
+    let template = settings.find_template(&settings.template);
+    let theme = settings.find_theme(&settings.theme);
+    let found = template.zip(theme).filter(|_| settings.start_screen);
+    let mut shown = found.map(|(template, theme)| {
+        // Read once: asking the system again could keep a resize waiting.
+        let values = values(template, &theme.name, size, program);
+        (template.clone(), theme.clone(), values)
+    });
+    let own_art = settings.own_art.clone();
+    let cell_width = f32::from(settings.font_size) * CELL_PER_SIZE;
+    move |size| {
+        let Some((template, theme, values)) = &mut shown else {
+            return Vec::new();
+        };
+        values.insert(Field::TerminalSize, size_text(size));
+        let canvas = start::compose(&Screen {
+            template,
+            columns: size.cols,
+            rows: size.rows,
+            cell_width,
+            theme_art: &theme.art,
+            own_art: &own_art,
+            values,
+        });
+        ansi(&canvas, &theme.colors).into_bytes()
     }
 }
 
@@ -400,5 +428,22 @@ mod tests {
         assert_eq!(edge(&rows[title + 1])[right], '│', "{seen}");
         assert_eq!(edge(&rows[title + 2])[right], '┘', "{seen}");
         assert!(rows[title + 1].contains('東'), "{seen}");
+    }
+
+    // Bug: what setup chose shows only in the next window.
+    #[cfg(unix)]
+    #[test]
+    fn a_start_screen_chosen_in_setup_is_drawn_in_the_first_view() {
+        let (mut terminal, _woken) = open(112);
+        let mut settings = Settings {
+            start_screen: false,
+            ..Settings::default()
+        };
+        terminal.show_start_screen(&settings);
+        assert!(!shown(&terminal), "{}", rows(&terminal).join("\n"));
+
+        settings.start_screen = true;
+        terminal.redraw_start_screen(&settings);
+        assert!(shown(&terminal), "{}", rows(&terminal).join("\n"));
     }
 }

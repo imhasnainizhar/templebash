@@ -173,6 +173,11 @@ impl SettingsUi {
         self.setup = None;
     }
 
+    /// First-run setup is on screen.
+    pub fn in_setup(&self) -> bool {
+        self.setup.is_some()
+    }
+
     /// Settings or setup is on screen.
     pub fn is_open(&self) -> bool {
         self.open || self.setup.is_some()
