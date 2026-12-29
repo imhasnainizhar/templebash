@@ -95,6 +95,9 @@ ShellCommand::system_default_is_command_prompt() -> bool   // Windows without Gi
   combining marks, and an OSC sequence is cut off at 4 MiB (title and link: 8 KiB).
 - `paste_needs_confirmation` is also true when the program that turned bracketed paste on is no
   longer in front (Unix only); `paste` then sends no markers.
+- On Windows `at_empty_prompt` and `is_busy` can list the processes (the shell's children count as
+  running programs, WSL always does): call them when the user acts, not every frame. A look is
+  reused for 200 ms unless input was sent.
 
 ## tb-render (slice 3)
 
