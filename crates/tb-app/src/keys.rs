@@ -209,8 +209,7 @@ pub fn fixed() -> Vec<(KeyChord, Command, &'static str)> {
 
 /// The window's own meaning of a key press, or `None` when it belongs to the program.
 ///
-/// Actions of later slices (plugins) are not taken, so their keys reach the program. Settings takes
-/// its own chord before this.
+/// Settings takes its own chord before this.
 pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Option<Command> {
     let chord = KeyChord {
         key: event.key,

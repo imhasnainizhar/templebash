@@ -380,7 +380,6 @@ pub fn carry_out(
                     Ok(None)
                 })
             }
-            // What the line said may not be true any more.
             Request::Undo => store.undo().map(|_| Some("Undone.".into())).map_err(say),
             Request::Redo => store.redo().map(|_| Some("Redone.".into())).map_err(say),
             Request::ImportTheme => import(store, ui.theme_path(), home).map(Some),

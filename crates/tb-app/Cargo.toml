@@ -24,8 +24,6 @@ wgpu.workspace = true
 winit.workspace = true
 
 [features]
-# Setup may run Anthropic's own installer of Claude Code (BR-shell-09, NEEDS-REVIEW). Release
-# builds refuse it.
 claude-installer = []
 
 [lints]

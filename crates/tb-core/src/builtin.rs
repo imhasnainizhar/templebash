@@ -1,4 +1,4 @@
-//! The built-in themes and templates, with the values of the approved preview.
+//! The built-in themes and templates.
 //! They can never be changed or deleted (BR-set-05).
 
 use std::sync::LazyLock;

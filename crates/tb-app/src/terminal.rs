@@ -547,7 +547,7 @@ impl Terminal {
                         session.ended = Some(status.code);
                         self.dirty = true;
                     } else {
-                        // BR-term-06.
+                        // The shell left by itself, so there is nothing to show in its view (BR-term-06).
                         effects.extend(self.close(id));
                     }
                 }

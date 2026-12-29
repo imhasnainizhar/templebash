@@ -1,5 +1,4 @@
-//! Theme files, and the colours that follow from other colours, as `derive`
-//! and `themeImport` in the preview do them.
+//! Theme files, and the colours that follow from other colours.
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -12,7 +11,6 @@ use tb_core::theme::{CursorShape, CursorStyle, Theme, ThemeColors};
 
 use crate::ThemeFileError;
 
-/// A theme file is under 1 KiB; the preview reads at most this much.
 const MAX_BYTES: usize = 64 * 1024;
 const VERSION: u64 = 1;
 pub(crate) const MAX_THEME_NAME: usize = 24;
@@ -182,7 +180,7 @@ pub fn import_theme(text: &str) -> Result<Theme, ThemeFileError> {
     })
 }
 
-/// The preview names drawn shapes; the app uses the library piece of each.
+/// A theme file may name a drawn shape; this is the library piece of each.
 fn library_art(name: &str) -> ArtId {
     ArtId::new(match name {
         "daylight" => "daylight-sun",

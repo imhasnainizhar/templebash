@@ -1,5 +1,4 @@
-//! Cursor motion: blink, glide and trail, with the values of the approved preview. All time comes
-//! from the caller's clock.
+//! Cursor motion: blink, glide and trail. All time comes from the caller's clock.
 
 use std::collections::HashMap;
 use std::time::Duration;
