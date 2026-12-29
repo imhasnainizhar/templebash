@@ -439,6 +439,8 @@ pub fn carry_out(
             Request::ImportTheme => import(store, ui.theme_path(), home).map(Some),
             Request::ExportTheme(id) => export(store, &id, ui.theme_path(), home).map(Some),
             Request::ImportImage => art_import::add(ui, home).map(|()| None),
+            // Nothing runs the tools yet.
+            Request::Plugins(_) => Ok(None),
         };
         match done {
             Ok(Some(message)) => ui.say(message, false),
