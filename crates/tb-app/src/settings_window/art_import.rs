@@ -97,10 +97,10 @@ fn options(wanted: ArtOptions) -> Options {
 fn convert(job: ArtJob) -> Results {
     let options = options(job.options);
     let one = |path: &PathBuf| {
-        let bytes = read(path).map_err(|e| format!("Cannot read {}: {e}.", path.display()))?;
+        let file = path.file_name().unwrap_or_default().to_string_lossy();
+        let bytes = read(path).map_err(|e| format!("Cannot read {file}: {e}."))?;
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
-        tb_image::convert(&bytes, PREVIEW_ID, &name, &options)
-            .map_err(|e| format!("{}: {e}.", path.display()))
+        tb_image::convert(&bytes, PREVIEW_ID, &name, &options).map_err(|e| format!("{file}: {e}."))
     };
     job.files
         .iter()
