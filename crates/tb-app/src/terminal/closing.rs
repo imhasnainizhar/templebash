@@ -6,7 +6,7 @@ use std::thread::{self, JoinHandle};
 use tb_core::id::ViewId;
 use tb_panes::{Closed, TabId};
 
-use super::{Ask, Effect, Session, Terminal};
+use super::{Ask, Effect, Session, Terminal, draw};
 
 impl Terminal {
     /// Takes the view away without asking; its neighbour gets the space.
@@ -134,6 +134,11 @@ impl Terminal {
     }
 
     pub(super) fn answer(&mut self, yes: bool) -> Vec<Effect> {
+        // Nothing is run that could not be seen; more room, and the same question takes a yes.
+        let unseen = |text| draw::paste_lines(text, self.size.rows).is_none();
+        if yes && matches!(&self.ask, Some(Ask::Paste(_, text)) if unseen(text)) {
+            return Vec::new();
+        }
         let Some(ask) = self.ask.take() else {
             return Vec::new();
         };

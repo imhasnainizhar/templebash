@@ -79,6 +79,31 @@ fn closing_the_last_view_hands_its_shell_on_to_be_waited_for() {
     assert!(!alive.success(), "the shell {shell} is still there");
 }
 
+// Bug: in a very low window the paste question shows no pasted line, and `y` still runs them.
+#[test]
+fn a_low_window_shows_the_paste_or_does_not_take_it() {
+    let mut window = Window::open();
+    window.terminal.resize(GridSize::new(80, 7));
+    window.terminal.paste("echo one\necho two\necho three\n");
+    let seen = window.screen();
+    assert!(
+        seen.contains("echo one") && seen.contains("1 more") || seen.contains("echo three"),
+        "{seen}"
+    );
+
+    window.terminal.resize(GridSize::new(80, 4));
+    window.press(Key::Char('y'), Modifiers::empty(), Some("y"));
+    let seen = window.screen();
+    assert!(seen.contains("Too low to show the paste"), "{seen}");
+    assert!(!seen.contains("[y]"), "{seen}");
+
+    // Still open: with more room it shows the lines and takes the yes.
+    window.terminal.resize(GridSize::new(80, 24));
+    assert!(window.screen().contains("Paste 3 lines?"));
+    window.press(Key::Char('y'), Modifiers::empty(), Some("y"));
+    window.shows("\none");
+}
+
 // Bug: a start screen value that failed or came too late is asked for again at every theme change,
 // which keeps the window waiting and piles up slow programs.
 #[test]

@@ -440,7 +440,10 @@ pub fn question(room: GridSize, lines: &[String], yes: &str, no: &str) -> Questi
         .unwrap_or(0);
     let cols = widest.saturating_add(6).min(room.cols);
     let shown = u16::try_from(lines.len()).unwrap_or(u16::MAX);
-    let rows = shown.saturating_add(6).min(room.rows);
+    // In a low window the blank rows around the text and the answers go.
+    let roomy = shown.saturating_add(6) <= room.rows;
+    let (around, first, below) = if roomy { (6, 2, 3) } else { (3, 1, 2) };
+    let rows = shown.saturating_add(around).min(room.rows);
     let mut grid = GridSnapshot::blank(GridSize::new(cols, rows));
     for row in 0..rows {
         for col in 0..cols {
@@ -461,8 +464,13 @@ pub fn question(room: GridSize, lines: &[String], yes: &str, no: &str) -> Questi
         }
     }
     let inner = usize::from(cols.saturating_sub(6));
-    let buttons = rows.saturating_sub(3);
-    for (row, line) in (2..buttons.saturating_sub(1)).zip(lines) {
+    let buttons = rows.saturating_sub(below);
+    let end = if roomy {
+        buttons.saturating_sub(1)
+    } else {
+        buttons
+    };
+    for (row, line) in (first..end).zip(lines) {
         put(&mut grid, 3, row, &cut(line, inner), TEXT, Attrs::empty());
     }
     let yes_end = put(&mut grid, 3, buttons, yes, ACCENT, Attrs::BOLD);

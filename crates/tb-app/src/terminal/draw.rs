@@ -19,6 +19,51 @@ fn clean(name: &str) -> String {
     printable.collect::<String>().trim().to_owned()
 }
 
+/// The lines of the question about pasting `text` in a window of `rows`. `None` when not even the
+/// first pasted line and how many more there are fit: such a paste is not taken.
+pub(super) fn paste_lines(text: &str, rows: u16) -> Option<Vec<String>> {
+    /// The most pasted lines the question shows.
+    const MOST: usize = 4;
+    // What `chrome::question` has room for when it is at its tightest.
+    let room = usize::from(rows).saturating_sub(3);
+    // A lone CR is sent as Enter too, so it ends a line here as well.
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let total = text.lines().count();
+    let what = if total == 1 {
+        "a line that runs at once?".to_owned()
+    } else {
+        format!("{total} lines? Each line may run as a command.")
+    };
+    let pasted = |shown: usize| {
+        let more = (total > shown).then(|| format!("  … {} more", total - shown));
+        let first = text.lines().take(shown).map(|l| format!("  {l}"));
+        first.chain(more)
+    };
+    let header = format!("Paste {what}");
+    let mut lines = vec![header.clone(), String::new()];
+    lines.extend(pasted(total.min(MOST)));
+    if lines.len() <= room {
+        return Some(lines);
+    }
+    // The blank line goes first, then pasted lines, then the question's own words.
+    let needed = if total > 1 { 2 } else { 1 };
+    if room < needed {
+        return None;
+    }
+    let mut lines = Vec::new();
+    if room > needed {
+        lines.push(header);
+    }
+    let left = room - lines.len();
+    let shown = if total <= left.min(MOST) {
+        total
+    } else {
+        (left - 1).min(MOST)
+    };
+    lines.extend(pasted(shown));
+    Some(lines)
+}
+
 impl Terminal {
     pub(super) fn slots(&self) -> Vec<Slot> {
         let tabs = self.tabs.panes.tabs();
@@ -107,22 +152,11 @@ impl Terminal {
                 }
                 (lines, "[y] close window", "[n] keep")
             }
-            Ask::Paste(_, text) => {
-                // A lone CR is sent as Enter too, so it ends a line here as well.
-                let text = text.replace("\r\n", "\n").replace('\r', "\n");
-                let total = text.lines().count();
-                let what = if total == 1 {
-                    "a line that runs at once?".to_owned()
-                } else {
-                    format!("{total} lines? Each line may run as a command.")
-                };
-                let mut lines = vec![format!("Paste {what}"), String::new()];
-                lines.extend(text.lines().take(4).map(|l| format!("  {l}")));
-                if total > 4 {
-                    lines.push(format!("  … {} more", total - 4));
-                }
-                (lines, "[y] paste", "[n] cancel")
-            }
+            Ask::Paste(_, text) => match paste_lines(text, self.size.rows) {
+                Some(lines) => (lines, "[y] paste", "[n] cancel"),
+                // Where `[y]` stands, which even the lowest box shows.
+                None => (Vec::new(), "Too low to show the paste.", "[n] cancel"),
+            },
         };
         let question = chrome::question(self.size, &lines, yes, no);
         let size = question.grid.size();
