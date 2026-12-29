@@ -8,6 +8,7 @@ use std::fmt::Write;
 
 use tb_core::color::{ColorRole, Rgb};
 use tb_core::geom::GridSize;
+use tb_core::layout;
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, Cell, Screen, WIDE_REST, char_width};
 use tb_core::template::{Field, Fill, LineValue, PieceKind, Template};
@@ -117,8 +118,14 @@ fn composer(
         };
         let mut canvas = compose(template);
         // With the blank line and the prompt under it, it would scroll away at the top.
-        if canvas.rows().len() + 2 > usize::from(size.rows) {
-            canvas = compose(&without_art(template));
+        let too_tall = |canvas: &Canvas| canvas.rows().len() + 2 > usize::from(size.rows);
+        if too_tall(&canvas) {
+            let mut bare = without_art(template);
+            canvas = compose(&bare);
+            let stacked = layout::area(&bare.layout, size.cols, cell_width).stacked;
+            while too_tall(&canvas) && drop_lowest(&mut bare, stacked) {
+                canvas = compose(&bare);
+            }
         }
         ansi(&canvas, &theme.colors).into_bytes()
     }
@@ -135,6 +142,15 @@ fn without_art(template: &Template) -> Template {
         piece.y -= top;
     }
     bare
+}
+
+/// Takes the lowest box out of a template [`without_art`]: for a view too low for all of them.
+/// Stacked boxes follow the template's order, the others their row. `false` when none is left.
+fn drop_lowest(template: &mut Template, stacked: bool) -> bool {
+    let pieces = template.pieces.iter().enumerate();
+    let lowest = pieces.max_by_key(|(at, p)| if stacked { (0, *at) } else { (p.y, *at) });
+    let lowest = lowest.map(|(at, _)| at);
+    lowest.map(|at| template.pieces.remove(at)).is_some()
 }
 
 /// What the fields of `template` say. A value that the system does not give in time is left out.
@@ -488,6 +504,47 @@ mod tests {
         assert_eq!(edge(&rows[title + 1])[right], '│', "{seen}");
         assert_eq!(edge(&rows[title + 2])[right], '┘', "{seen}");
         assert!(rows[title + 1].contains('東'), "{seen}");
+    }
+
+    // Bug: boxes taller than the view scroll it at open and leave the first one cut in half.
+    #[test]
+    fn boxes_too_tall_for_the_view_are_left_out_whole_from_the_bottom() {
+        let settings = Settings {
+            template: TemplateId::new("sym-boxes"),
+            ..Settings::default()
+        };
+        // Said in advance, so that the machine does not decide how tall the boxes are.
+        let mut known: HashMap<Field, String> = [
+            Field::Host,
+            Field::Cpu,
+            Field::Gpu,
+            Field::Memory,
+            Field::Disk,
+            Field::Os,
+            Field::Kernel,
+            Field::Shell,
+            Field::Uptime,
+            Field::Load,
+            Field::Processes,
+        ]
+        .map(|field| (field, "x".to_owned()))
+        .into();
+        let mut at = |rows| {
+            let size = GridSize::new(60, rows);
+            let program = PathBuf::from("/bin/sh");
+            let out = composer(&settings, size, &program, &mut known)(size);
+            String::from_utf8(out).unwrap()
+        };
+
+        let low = at(18);
+        // The blank line after the boxes is counted; the prompt takes one more row.
+        assert!(low.matches("\r\n").count() < 18, "{low}");
+        assert!(
+            low.contains("Software") && !low.contains("Session"),
+            "{low}"
+        );
+        assert_eq!(low.matches('┌').count(), low.matches('└').count(), "{low}");
+        assert_eq!(at(6), "");
     }
 
     // Bug: what setup chose shows only in the next window.
