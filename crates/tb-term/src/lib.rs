@@ -16,6 +16,7 @@
 mod children;
 mod input;
 mod integration;
+mod limit;
 mod marks;
 mod opening;
 mod pty;
@@ -30,9 +31,8 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::index::{Column, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
-use alacritty_terminal::term::cell::Cell;
 use alacritty_terminal::term::{ClipboardType, Config, Osc52, Term, TermMode, viewport_to_point};
 use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
 use tb_core::geom::{CellPos, GridSize};
@@ -40,6 +40,7 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::ViewId;
 use tb_core::input::{CellSide, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 
+use crate::limit::Limited;
 use crate::marks::{Mark, OscLimit, Phase, Prompt, Scanner};
 use crate::opening::Opening;
 use crate::pty::Pty;
@@ -52,8 +53,6 @@ const EXIT_PATIENCE: Duration = Duration::from_secs(1);
 const MAX_SCROLL_REPORTS: u32 = 64;
 /// The longest title that is kept, in bytes.
 const TITLE_MAX: usize = 1024;
-/// The most combining marks that one cell keeps.
-const MARKS_MAX: usize = 16;
 
 /// The program a view runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -275,8 +274,7 @@ impl View {
         }
         let timeout = self.parser.sync_timeout().sync_timeout();
         if timeout.is_some_and(|at| at <= Instant::now()) {
-            self.parser.stop_sync(&mut self.term);
-            self.trim_marks();
+            self.parser.stop_sync(&mut Limited(&mut self.term));
             self.handle_events();
             drew = true;
         }
@@ -313,8 +311,6 @@ impl View {
 
     /// Draws output of the program, within the limits on what the grid keeps.
     fn advance(&mut self, mut bytes: &[u8]) {
-        // Combining marks are never ASCII.
-        let marks = !bytes.is_ascii();
         loop {
             let (end, cut) = self.osc_limit.take(bytes);
             let (now, rest) = bytes.split_at(end);
@@ -327,9 +323,6 @@ impl View {
             self.draw(b"!\x18");
             bytes = rest;
         }
-        if marks {
-            self.trim_marks();
-        }
         self.handle_events();
     }
 
@@ -339,7 +332,7 @@ impl View {
             let (read, mark) = self.scanner.next(bytes);
             let read = if read == 0 { bytes.len() } else { read };
             let (now, rest) = bytes.split_at(read);
-            self.parser.advance(&mut self.term, now);
+            self.parser.advance(&mut Limited(&mut self.term), now);
             bytes = rest;
             match mark {
                 Some(Mark::Cwd(dir)) if self.cwd.as_ref() != Some(&dir) => {
@@ -358,30 +351,6 @@ impl View {
                     }
                 }
                 None => {}
-            }
-        }
-    }
-
-    /// Cuts the combining marks on the screen down to `MARKS_MAX`: the grid has no limit of its own.
-    fn trim_marks(&mut self) {
-        let grid = self.term.grid_mut();
-        for line in 0..grid.screen_lines() as i32 {
-            for col in 0..grid.columns() {
-                let cell = &mut grid[Line(line)][Column(col)];
-                let Some(marks) = cell.zerowidth().filter(|m| m.len() > MARKS_MAX) else {
-                    continue;
-                };
-                let mut trimmed = Cell::default();
-                for &mark in &marks[..MARKS_MAX] {
-                    trimmed.push_zerowidth(mark);
-                }
-                trimmed.c = cell.c;
-                trimmed.fg = cell.fg;
-                trimmed.bg = cell.bg;
-                trimmed.flags = cell.flags;
-                trimmed.set_underline_color(cell.underline_color());
-                trimmed.set_hyperlink(cell.hyperlink());
-                *cell = trimmed;
             }
         }
     }
@@ -633,7 +602,8 @@ impl View {
 
     /// Draws `bytes` on the screen as if the program had written them. The shell does not see them.
     pub fn feed_output(&mut self, bytes: &[u8]) {
-        self.local_parser.advance(&mut self.term, bytes);
+        self.local_parser
+            .advance(&mut Limited(&mut self.term), bytes);
         // Questions in `bytes` get no answer: it would reach the shell as typed input.
         while self.events.try_recv().is_ok() {}
     }

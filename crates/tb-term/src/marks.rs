@@ -114,10 +114,44 @@ fn folder(url: &[u8]) -> Option<PathBuf> {
     if path.len() > FOLDER_MAX
         || path.iter().take_while(|b| separator(b)).count() > 1
         || String::from_utf8_lossy(&path).chars().any(char::is_control)
+        || automounted(&path)
     {
         return None;
     }
     native(path)
+}
+
+/// True when `path` leads through a folder where looking at a name connects to that machine
+/// (BR-scope-01). Read from the text alone: the disk is not touched.
+fn automounted(path: &[u8]) -> bool {
+    // Names that differ only in letter case are one folder on macOS.
+    let is = |name: &[u8], folder: &str| {
+        if cfg!(target_os = "macos") {
+            String::from_utf8_lossy(name).to_lowercase() == folder.to_lowercase()
+        } else {
+            name == folder.as_bytes()
+        }
+    };
+    let mut at: Vec<&[u8]> = Vec::new();
+    path.split(|&b| b == b'/').any(|part| {
+        match part {
+            b"" | b"." => {}
+            b".." => {
+                at.pop();
+            }
+            name => at.push(name),
+        }
+        // macOS holds the same folders under its data volume too.
+        let folders = match at[..] {
+            [system, volumes, data, ..]
+                if is(system, "System") && is(volumes, "Volumes") && is(data, "Data") =>
+            {
+                &at[3..]
+            }
+            _ => &at[..],
+        };
+        matches!(folders, [first, _, ..] if is(first, "net") || is(first, "Network"))
+    })
 }
 
 fn this_machine(host: &[u8]) -> bool {
@@ -292,6 +326,40 @@ mod tests {
         assert_eq!(drive_path("/C:/Users"), Some("C:/Users"));
         for path in ["/tmp", "/??/UNC/host/share", "/C:", "/C:Users", "/::/x"] {
             assert_eq!(drive_path(path), None, "{path}");
+        }
+    }
+
+    // Bug: opening a tab in such a folder mounts, and so connects to, a machine the output named.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_under_an_automount_root_is_not_kept() {
+        for path in [
+            "/net/host/x",
+            "/Network/Servers/host",
+            "/.//net//host",
+            "/tmp/..//net/host",
+            "/net/host/..",
+            "/%6Eet/host",
+            "/System/Volumes/Data/net/host",
+        ] {
+            assert_eq!(folder(format!("file://{path}").as_bytes()), None, "{path}");
+        }
+        for path in [
+            "/net",
+            "/tmp/net/x",
+            "/netx/y",
+            "/net/../tmp",
+            "/System/Volumes/Data/net",
+            "/System/Volumes/Data/tmp/x",
+        ] {
+            assert!(
+                folder(format!("file://{path}").as_bytes()).is_some(),
+                "{path}"
+            );
+        }
+        for url in ["file:///NET/host", "file:///system/volumes/data/net/host"] {
+            let ignored = folder(url.as_bytes()).is_none();
+            assert_eq!(ignored, cfg!(target_os = "macos"), "{url}");
         }
     }
 }
