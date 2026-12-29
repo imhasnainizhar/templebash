@@ -124,7 +124,12 @@ pub(crate) fn inject(command: &ShellCommand) -> Option<(ShellCommand, TempDir)> 
         ],
         _ => return None,
     };
-    let dir = TempDir::with_prefix("templebash-").ok()?;
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("templebash-");
+    // The shell runs these files, so only their owner may reach them, whatever the umask says.
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let dir = builder.tempdir().ok()?;
     for (file, text) in files {
         fs::write(dir.path().join(file), text).ok()?;
     }
@@ -223,5 +228,25 @@ pub(crate) fn system_default() -> ShellCommand {
         args,
         env: Vec::new(),
         cwd: None,
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    // Bug: with a loose umask another user rewrites the startup file before bash reads it.
+    #[test]
+    fn the_startup_files_are_for_their_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let bash = ShellCommand {
+            program: "/bin/bash".into(),
+            args: Vec::new(),
+            env: Vec::new(),
+            cwd: None,
+        };
+        let (_, dir) = inject(&bash).unwrap();
+        let mode = fs::metadata(dir.path()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
     }
 }
