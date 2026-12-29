@@ -33,7 +33,7 @@ Stub crates start with `#![allow(unused_variables)]`; the slice that implements 
 | Open Settings section, unfinished input, open menu | `tb-settings` | `Request`, `Action` |
 | `ViewId` numbers, `View`s by id, chrome grid (bars, borders), clipboard, windows, event loop | `tb-app` | |
 
-Dependencies: every library depends on `tb-core` only. `tb-app` depends on all.
+Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depends on all.
 
 ## tb-core (implemented, except `layout::arrange`)
 
@@ -157,6 +157,23 @@ ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), 
 
 `Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`.
 `tb-app` carries them out. `tb_settings::egui` re-exports egui.
+
+## tb-image (slice 9b)
+
+```rust
+convert(bytes, id, name, &Options) -> Result<Vec<TextArt>, ImageError>   // blocks; run off the UI thread
+Options { width, style: Style::{Symbols, Blocks, Braille}, light_background, invert, contrast, threshold, paint: Paint::{Theme, Accent, Text} }
+```
+
+- The first piece has `options.width` cells (8 to 104), at most 40 rows. The others are its smaller
+  versions at 72 and 34 cells, as `id.large` and `id.small`, linked by `fallback`.
+- SVG, PNG, JPEG, WebP, GIF (first frame) and BMP, told apart by content. No file or address outside
+  the bytes is read. SVG text, embedded pictures, filters, patterns and markers are not drawn or are
+  refused; scripts are never run.
+- Limits: 16 MiB a file (SVG 2 MiB), 40 million pixels, and a bound on an SVG's elements, nesting,
+  `use` copies and drawing work.
+- `ImageError`: `FileTooLarge`, `Unknown`, `PictureTooLarge`, `Damaged`, `Svg`, `Outside`,
+  `TooComplex`, `Blank`.
 
 ## tb-plugins (slice 11)
 
