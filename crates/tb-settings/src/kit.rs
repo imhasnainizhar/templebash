@@ -266,16 +266,18 @@ pub fn group(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     ui.add_space(4.0);
 }
 
-pub fn hint(ui: &mut Ui, text: &str) {
-    let text = egui::RichText::new(text).small().color(DIM);
+fn note(ui: &mut Ui, text: &str, color: Color32) {
+    let text = egui::RichText::new(text).small().color(color);
     // A column justifies its text; a plain layout inside it does not.
     ui.vertical(|ui| ui.add(egui::Label::new(text).wrap()));
 }
 
+pub fn hint(ui: &mut Ui, text: &str) {
+    note(ui, text, DIM);
+}
+
 pub fn warning(ui: &mut Ui, text: &str) {
-    let text = egui::RichText::new(text).small().color(WARN);
-    // A column justifies its text; a plain layout inside it does not.
-    ui.vertical(|ui| ui.add(egui::Label::new(text).wrap()));
+    note(ui, text, WARN);
 }
 
 /// A label beside its control, or above it where there is no room.

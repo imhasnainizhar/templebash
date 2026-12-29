@@ -10,7 +10,6 @@ use tb_core::settings::Settings;
 use crate::kit;
 use crate::{Request, SettingsUi};
 
-/// The actions that do something. Menus join when they exist.
 fn listed() -> Vec<Action> {
     use Action::*;
     use Direction::{Down, Left, Right, Up};
