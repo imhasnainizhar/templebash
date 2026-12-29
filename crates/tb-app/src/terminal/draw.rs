@@ -77,6 +77,8 @@ impl Terminal {
                 "[n] keep",
             ),
             Ask::Paste(_, text) => {
+                // A lone CR is sent as Enter too, so it ends a line here as well.
+                let text = text.replace("\r\n", "\n").replace('\r', "\n");
                 let total = text.lines().count();
                 let what = if total == 1 {
                     "a line that runs at once?".to_owned()

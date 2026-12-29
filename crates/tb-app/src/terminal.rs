@@ -259,8 +259,10 @@ impl Terminal {
 
     pub fn key(&mut self, event: &KeyEvent) -> Vec<Effect> {
         if self.ask.is_some() {
+            // Ctrl+Y is bash's yank, not a yes.
+            let plain = event.mods.is_empty() || event.mods == Modifiers::SHIFT;
             return match event.key {
-                Key::Char('y') if !event.repeat => self.answer(true),
+                Key::Char('y' | 'Y') if plain && !event.repeat => self.answer(true),
                 Key::Char('n') | Key::Escape => self.answer(false),
                 _ => Vec::new(),
             };
@@ -556,6 +558,7 @@ fn area(window: GridSize, top_bar: bool) -> GridSize {
 #[cfg(test)]
 mod tests {
     mod menus;
+    mod review;
     mod splits;
 
     use std::sync::mpsc::{self, Receiver};
