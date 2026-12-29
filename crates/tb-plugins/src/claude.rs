@@ -4,9 +4,10 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use crate::catalog::{added, change_marketplace, parse_catalog};
 use crate::{
-    Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool, change,
-    process,
+    Catalog, Limits, Listing, Marketplace, MarketplaceAction, Marketplaces, Origin, Plugin,
+    PluginAction, PluginAdapter, PluginError, Tool, change, process,
 };
 
 pub struct Claude {
@@ -48,6 +49,42 @@ fn parse(text: String) -> Listing {
     )
 }
 
+/// One entry of `claude plugin marketplace list --json`.
+#[derive(Deserialize)]
+struct Source {
+    name: String,
+    repo: Option<String>,
+    url: Option<String>,
+    path: Option<String>,
+}
+
+fn parse_marketplaces(text: String) -> Marketplaces {
+    let Ok(all) = serde_json::from_str::<Vec<Source>>(&text) else {
+        return Marketplaces::Unknown(text);
+    };
+    Marketplaces::Listed(
+        all.into_iter()
+            .map(|s| Marketplace {
+                tool: Tool::Claude,
+                name: s.name,
+                source: s.repo.or(s.url).or(s.path),
+            })
+            .collect(),
+    )
+}
+
+/// The result line of `claude plugin marketplace add --json`.
+#[derive(Deserialize)]
+struct Added {
+    marketplace: String,
+}
+
+impl Claude {
+    fn command(&self, args: &[&str]) -> Result<String, PluginError> {
+        process::run(Tool::Claude, &self.program, args, &self.limits)
+    }
+}
+
 impl PluginAdapter for Claude {
     fn tool(&self) -> Tool {
         Tool::Claude
@@ -58,8 +95,7 @@ impl PluginAdapter for Claude {
     }
 
     fn list(&self) -> Result<Listing, PluginError> {
-        let args = ["plugin", "list", "--json"];
-        process::run(Tool::Claude, &self.program, &args, &self.limits).map(parse)
+        self.command(&["plugin", "list", "--json"]).map(parse)
     }
 
     fn run(&self, action: &PluginAction) -> Result<(), PluginError> {
@@ -70,9 +106,33 @@ impl PluginAdapter for Claude {
             PluginAction::Disable(_) => "disable",
             PluginAction::Update(_) => "update",
         };
+        // No `--yes`: a tool that asks to be confirmed fails with what it asks.
         change(self, action, |id| {
-            let args = ["plugin", verb, id];
-            process::run(Tool::Claude, &self.program, &args, &self.limits).map(drop)
+            self.command(&["plugin", verb, id]).map(drop)
+        })
+    }
+
+    fn available(&self) -> Result<Catalog, PluginError> {
+        self.command(&["plugin", "list", "--available", "--json"])
+            .map(|text| parse_catalog(Tool::Claude, text))
+    }
+
+    fn marketplaces(&self) -> Result<Marketplaces, PluginError> {
+        self.command(&["plugin", "marketplace", "list", "--json"])
+            .map(parse_marketplaces)
+    }
+
+    fn run_marketplace(&self, action: &MarketplaceAction) -> Result<(), PluginError> {
+        change_marketplace(self, action, || match action {
+            MarketplaceAction::Add(source) => {
+                let out = self.command(&["plugin", "marketplace", "add", "--json", source])?;
+                let last = out.trim().lines().next_back().unwrap_or_default();
+                added(last, |a: Added| a.marketplace)
+            }
+            MarketplaceAction::Remove(name) => {
+                self.command(&["plugin", "marketplace", "remove", name])?;
+                Ok(name.clone())
+            }
         })
     }
 }

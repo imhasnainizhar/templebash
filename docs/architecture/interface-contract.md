@@ -193,6 +193,7 @@ Options { width, style: Style::{Symbols, Blocks, Braille}, light_background, inv
 trait PluginAdapter: Send { fn tool(), fn canceller() -> Cancel, fn list() -> Result<Listing, PluginError>, fn run(&PluginAction) -> Result<(), PluginError> }
 Claude { program, limits }, Codex { program, config, limits }, installed() -> Vec<Box<dyn PluginAdapter>>
 installed_in(dirs, codex_config), search_dirs(), codex_config(), ACCOUNT_PLUGINS_URL
+PluginAdapter also: fn available() -> Result<Catalog, PluginError>, fn marketplaces() -> Result<Marketplaces, PluginError>, fn run_marketplace(&MarketplaceAction) -> Result<(), PluginError>
 ```
 
 `Listing`: `Plugins(Vec<Plugin>)` or `Unknown(raw)`. `PluginAction`: add, remove, enable, disable, update.
@@ -203,6 +204,13 @@ Calls block: run them off the event loop. `Cancel` stops an adapter for good; ca
 again to go on. `run` returns `Ok` only when a new listing shows the change. `installed()` always
 holds the Claude adapter, which lists as `NotInstalled` when Claude is missing.
 `Unsupported`: account plugins (open `ACCOUNT_PLUGINS_URL`) and updating a Codex plugin.
+
+`Catalog`: `Plugins(Vec<AvailablePlugin>)` or `Unknown(raw)`, holding what is not installed yet;
+add one with `PluginAction::Add(id)`. `Marketplaces`: `Listed(Vec<Marketplace>)` or `Unknown(raw)`.
+`MarketplaceAction`: `Add(source)` or `Remove(name)`. A relative folder is read from the home
+folder; a source holding quotes or shell signs such as `&` is refused. Removing a marketplace
+takes its plugins off the list (Claude uninstalls them), so ask first. When a tool wants a
+confirmation, `Failed` holds what it asks; nothing is ever confirmed for the user.
 
 ## Built-in choices
 
