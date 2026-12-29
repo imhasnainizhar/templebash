@@ -393,10 +393,20 @@ impl SettingsUi {
                     false,
                 )
             };
-            let (text, warning) = self.message.clone().unwrap_or(usual);
-            let ink = if warning { kit::WARN } else { kit::DIM };
-            let text = egui::RichText::new(text).size(12.0).color(ink);
-            child.add(egui::Label::new(text).truncate());
+            let said = self.message.clone();
+            // A running plugin action keeps its line beside its Cancel button, however old
+            // what was said is; that follows it.
+            let running = self.section == Section::Plugins && self.plugins.busy.is_some();
+            let (first, second) = if running {
+                (usual, said)
+            } else {
+                (said.unwrap_or(usual), None)
+            };
+            for (text, warning) in std::iter::once(first).chain(second) {
+                let ink = if warning { kit::WARN } else { kit::DIM };
+                let text = egui::RichText::new(text).size(12.0).color(ink);
+                child.add(egui::Label::new(text).truncate());
+            }
         }
     }
 

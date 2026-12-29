@@ -14,8 +14,6 @@ use tb_core::grid::{
 };
 use tb_core::theme::CursorShape;
 
-use crate::MARKS_MAX;
-
 fn color(color: Color, colors: &Colors) -> CellColor {
     let index = match color {
         Color::Spec(c) => {
@@ -87,10 +85,9 @@ fn cell(from: &TermCell, colors: &Colors) -> Cell {
     Cell {
         // The grid keeps a tab in its first cell.
         ch: if from.c.is_control() { ' ' } else { from.c },
-        // Alternate screen rows that a resize brought back may not be trimmed yet.
         combining: from
             .zerowidth()
-            .map(|z| z.iter().take(MARKS_MAX).collect::<String>().into()),
+            .map(|z| z.iter().collect::<String>().into()),
         fg: color(from.fg, colors),
         bg: color(from.bg, colors),
         attrs,

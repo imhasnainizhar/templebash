@@ -34,7 +34,6 @@ pub struct Drag {
     grab: Vec2,
     /// Where the piece was drawn then.
     from: CellRect,
-    original: Piece,
     now: Piece,
     /// Round the pointer, for [`follow_down`].
     around: Option<Rect>,
@@ -309,28 +308,40 @@ pub fn show(
             }
         }
 
-        if let Some(d) = drag.as_mut() {
-            if let Some(at) = ui.input(|i| i.pointer.latest_pos()) {
+        if let Some(d) = drag.as_mut()
+            && let Some(piece) = template.pieces.iter().find(|p| p.id == d.now.id)
+        {
+            // Gone from the window, the pointer is still known for this frame. Its release may
+            // never arrive, so the drag ends here.
+            let (at, gone) = ui.input(|i| {
+                let pointer = &i.pointer;
+                let gone = pointer.latest_pos().is_none();
+                (pointer.latest_pos().or(pointer.interact_pos()), gone)
+            });
+            if let Some(at) = at {
                 let moved = at - area.min - d.grab;
                 let dcol = (moved.x / cell.x).round() as i32;
                 let drow = (moved.y / cell.y).round() as i32;
+                let mut from = d.from;
+                // A resize leaves the piece where it is now, not where it was taken hold of.
+                if d.handle != Handle::Body
+                    && let Some(here) = screen::placements(template, settings, columns)
+                        .iter()
+                        .find(|p| p.piece == piece.id)
+                {
+                    from.origin = here.rect.origin;
+                }
+                // From the piece as it is now: it may have changed during the drag.
                 d.now = changed(
-                    template,
-                    settings,
-                    columns,
-                    &d.original,
-                    d.from,
-                    d.handle,
-                    dcol,
-                    drow,
+                    template, settings, columns, piece, from, d.handle, dcol, drow,
                 );
                 let followed = Rect::from_center_size(at, vec2(1.0, 2.0 * cell.y));
                 ui.scroll_to_rect(followed, None);
                 d.around = Some(followed);
                 ui.ctx().request_repaint();
             }
-            if !ui.input(|i| i.pointer.primary_down()) {
-                if d.now != d.original {
+            if gone || !ui.input(|i| i.pointer.primary_down()) {
+                if d.now != *piece {
                     edit = Some(TemplateEdit::UpdatePiece(d.now.clone()));
                 }
                 *drag = None;
@@ -376,7 +387,6 @@ fn follow(
         handle,
         grab: at - area.min,
         from,
-        original: piece.clone(),
         now: piece.clone(),
         around: None,
     });
