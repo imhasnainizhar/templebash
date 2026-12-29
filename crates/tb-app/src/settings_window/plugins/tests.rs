@@ -52,3 +52,14 @@ fn a_running_command_is_stopped_on_quit() {
     thread::sleep(Duration::from_secs(4));
     assert!(!survived.exists(), "the command carried on");
 }
+
+// Bug: `cmd.exe /c` splits a path to `claude.cmd` that holds `&` and runs the first part, and
+// loses the quotes of one with spaces and brackets.
+#[test]
+fn a_command_script_is_signed_in_without_its_folder_on_the_command_line() {
+    let folder = PathBuf::from("/a&b (x86)/npm");
+    let command = sign_in_command(folder.join("claude.cmd"), true);
+    let line: Vec<_> = command.args.iter().map(|a| a.to_string_lossy()).collect();
+    assert_eq!(line, ["/d", "/c", r".\claude.cmd", "auth", "login"]);
+    assert_eq!(command.cwd, Some(folder));
+}

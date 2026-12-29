@@ -1,7 +1,9 @@
 //! Carries out the Plugins section: runs the tools on a thread of their own, so that the window
 //! never waits for them, and starts the browser and the sign-in.
 
+use std::ffi::OsString;
 use std::io;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -343,22 +345,31 @@ fn manage() -> Result<String, String> {
 /// Claude Code's own sign-in, unchanged (BR-plug-05). templebash reads nothing it writes.
 fn sign_in() -> Result<ShellCommand, String> {
     let claude = tb_plugins::claude_program().ok_or("Claude Code is not installed.")?;
-    let mut args = Vec::new();
-    // An npm install on Windows is a command script, which needs the command prompt to run.
-    let script = cfg!(windows) && claude.extension().is_some_and(|e| e == "cmd");
-    let program = if script {
-        args.extend(["/c".into(), claude.into_os_string()]);
-        "cmd.exe".into()
-    } else {
-        claude
-    };
+    Ok(sign_in_command(claude, cfg!(windows)))
+}
+
+fn sign_in_command(claude: PathBuf, windows: bool) -> ShellCommand {
+    let mut program = claude.clone();
+    let mut args: Vec<OsString> = Vec::new();
+    let mut cwd = platform::home();
+    // An npm install on Windows is a command script, which needs the command prompt to run. `cmd`
+    // reads its command line by rules of its own, so the script is named from inside its folder
+    // and its path, which may hold `&` or brackets, never goes on that line.
+    let script = windows && claude.extension().is_some_and(|e| e == "cmd");
+    if script && let (Some(folder), Some(name)) = (claude.parent(), claude.file_name()) {
+        let mut here = OsString::from(r".\");
+        here.push(name);
+        program = "cmd.exe".into();
+        args.extend(["/d".into(), "/c".into(), here]);
+        cwd = Some(folder.to_owned());
+    }
     args.extend(["auth".into(), "login".into()]);
-    Ok(ShellCommand {
+    ShellCommand {
         program,
         args,
         env: Vec::new(),
-        cwd: platform::home(),
-    })
+        cwd,
+    }
 }
 
 #[cfg(all(test, unix))]
