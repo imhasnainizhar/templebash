@@ -7,7 +7,10 @@ use egui::{
 use tb_core::action::{Action, KeyChord, Shortcut};
 use tb_core::builtin;
 use tb_core::id::ThemeId;
-use tb_core::input::{Key, KeyEvent, Modifiers};
+use tb_core::input::{Key, KeyEvent};
+use tb_core::theme::Theme;
+
+use crate::shortcuts;
 
 const BG: Color32 = Color32::from_rgb(0x17, 0x17, 0x17);
 const TEXT: Color32 = Color32::from_rgb(0xe4, 0xe4, 0xe4);
@@ -43,31 +46,7 @@ pub fn chord_label(shortcuts: &[Shortcut], action: Action) -> String {
     let Some(shortcut) = shortcuts.iter().find(|s| s.action == action) else {
         return String::new();
     };
-    let KeyChord { key, mods } = shortcut.chord;
-    let command = if cfg!(target_os = "macos") {
-        "Cmd"
-    } else {
-        "Super"
-    };
-    let mut label = String::new();
-    for (bit, name) in [
-        (Modifiers::SUPER, command),
-        (Modifiers::CTRL, "Ctrl"),
-        (Modifiers::ALT, "Alt"),
-        (Modifiers::SHIFT, "Shift"),
-    ] {
-        if mods.contains(bit) {
-            label.push_str(name);
-            label.push('+');
-        }
-    }
-    match key {
-        Key::Char(' ') => label.push_str("Space"),
-        Key::Char(c) => label.extend(c.to_uppercase()),
-        Key::F(n) => label.push_str(&format!("F{n}")),
-        other => label.push_str(&format!("{other:?}")),
-    }
-    label
+    shortcuts::chord_name(shortcut.chord)
 }
 
 /// What the program around the menu can do now.
@@ -101,6 +80,8 @@ pub struct ContextMenu {
     selected: Option<usize>,
     /// The list of themes, and its line.
     themes: Option<usize>,
+    /// The user's themes, listed after the built-in ones.
+    own_themes: Vec<(ThemeId, String)>,
     chosen_theme: Option<ThemeId>,
     /// Where the menu and the list of themes were last drawn.
     drawn: [Option<Rect>; 2],
@@ -113,6 +94,7 @@ impl ContextMenu {
             at: Some(at),
             has_selection,
             offer: std::mem::take(&mut self.offer),
+            own_themes: std::mem::take(&mut self.own_themes),
             ..Self::default()
         };
     }
@@ -120,6 +102,18 @@ impl ContextMenu {
     pub fn offer(&mut self, offer: Offer) {
         self.offer = offer;
         self.selected = self.items().into_iter().flatten().position(|i| i.enabled);
+    }
+
+    /// The themes the user made or imported, for the list under "Theme".
+    pub fn set_own_themes(&mut self, themes: &[Theme]) {
+        let named = |t: &Theme| (t.id.clone(), t.name.clone());
+        self.own_themes = themes.iter().map(named).collect();
+    }
+
+    /// The list under "Theme", top to bottom.
+    fn theme_list(&self) -> impl Iterator<Item = (&ThemeId, &str)> {
+        let built_in = builtin::themes().iter().map(|t| (&t.id, t.name.as_str()));
+        built_in.chain(self.own_themes.iter().map(|(id, name)| (id, name.as_str())))
     }
 
     pub fn close(&mut self) {
@@ -185,9 +179,9 @@ impl ContextMenu {
             return None;
         }
         if item.action == Action::OpenThemes {
-            let current = builtin::themes()
-                .iter()
-                .position(|t| Some(&t.id) == self.offer.theme.as_ref());
+            let current = self
+                .theme_list()
+                .position(|(id, _)| Some(id) == self.offer.theme.as_ref());
             self.themes = Some(current.unwrap_or(0));
             return None;
         }
@@ -196,7 +190,8 @@ impl ContextMenu {
     }
 
     fn choose_theme(&mut self, index: usize) -> Option<Action> {
-        self.chosen_theme = Some(builtin::themes().get(index)?.id.clone());
+        let (id, _) = self.theme_list().nth(index)?;
+        self.chosen_theme = Some(id.clone());
         self.close();
         Some(Action::OpenThemes)
     }
@@ -219,7 +214,7 @@ impl ContextMenu {
             return None;
         }
         let enabled: Vec<bool> = match self.themes {
-            Some(_) => vec![true; builtin::themes().len()],
+            Some(_) => vec![true; self.theme_list().count()],
             None => self.items().iter().flatten().map(|i| i.enabled).collect(),
         };
         let at = self.themes.or(self.selected).unwrap_or(0);
@@ -329,8 +324,8 @@ impl ContextMenu {
     fn show_themes(&mut self, context: &Context, room: Rect, row_top: f32) -> Option<Action> {
         let selected = self.themes?;
         let menu = self.drawn[0]?;
-        let themes = builtin::themes();
-        let height = themes.len() as f32 * ROW + EDGES;
+        let count = self.theme_list().count();
+        let height = count as f32 * ROW + EDGES;
         let size = vec2(THEMES_WIDTH, height).min(room.size());
         // To the right of the menu, or to its left when there is no room.
         let right = menu.right() + 2.0;
@@ -342,10 +337,10 @@ impl ContextMenu {
         let y = (row_top - 4.0).min(room.bottom() - size.y).max(room.top());
         let (mut clicked, mut hovered) = (None, None);
         self.drawn[1] = Some(panel(context, "themes", pos2(x, y), size, |ui| {
-            for (index, theme) in themes.iter().enumerate() {
-                let current = Some(&theme.id) == self.offer.theme.as_ref();
+            for (index, (id, name)) in self.theme_list().enumerate() {
+                let current = Some(id) == self.offer.theme.as_ref();
                 let mark = if current { "✓" } else { " " };
-                let row = row(ui, mark, &theme.name, "", true, selected == index);
+                let row = row(ui, mark, name, "", true, selected == index);
                 if row.hovered() && pointer_moved(ui) {
                     hovered = Some(index);
                 }
