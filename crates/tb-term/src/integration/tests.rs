@@ -151,6 +151,39 @@ fn the_bundle_stays_first_after_the_login_files() {
     assert!(screen.contains(&expected), "{screen:#?}");
 }
 
+// Bug: the bundled git shadows the user's own, so their saved sign-ins are not used, or their Git
+// comes before the other bundled tools.
+#[test]
+fn the_users_own_git_comes_before_the_bundled_one_only() {
+    let root = tempfile::tempdir().unwrap();
+    let (windows, _) = app(root.path());
+    let programs = root.path().join("Program Files");
+    let theirs = programs.join("Git").join("cmd");
+    fs::create_dir_all(&theirs).unwrap();
+    fs::write(theirs.join("git.exe"), "").unwrap();
+    let var = |name: &str| (name == "ProgramFiles").then(|| programs.clone().into_os_string());
+    let command = Bundle::beside(Os::Windows, &windows)
+        .unwrap()
+        .with_users_git(var)
+        .command(var);
+    let value = |name: &str| &command.env.iter().find(|(k, _)| k == name).unwrap().1;
+    let sh = windows.with_file_name("sh");
+    assert_eq!(
+        env::split_paths(value("PATH")).take(3).collect::<Vec<_>>(),
+        [
+            sh.join("usr").join("bin"),
+            theirs.clone(),
+            sh.join("ucrt64").join("bin")
+        ]
+    );
+    let inside = format!("{}:/ucrt64/bin:/usr/bin", msys_path(&theirs));
+    assert_eq!(value("TB_PATH"), OsStr::new(&inside));
+    assert_eq!(
+        msys_path(Path::new(r"C:\Program Files\Git\cmd")),
+        "/c/Program Files/Git/cmd"
+    );
+}
+
 // Bug: the user's own `MSYS` options are dropped, or their choice of link kind overruled.
 #[test]
 fn real_links_are_asked_for_without_dropping_the_users_options() {

@@ -192,6 +192,8 @@ struct Bundle {
     bash: PathBuf,
     /// The folders that go first on `PATH`.
     path: Vec<PathBuf>,
+    /// The `cmd` folder of the user's own Git for Windows.
+    users_git: Option<PathBuf>,
 }
 
 impl Bundle {
@@ -212,7 +214,21 @@ impl Bundle {
                 (bin.join("bash"), vec![bin])
             }
         };
-        bash.is_file().then_some(Self { os, bash, path })
+        bash.is_file().then_some(Self {
+            os,
+            bash,
+            path,
+            users_git: None,
+        })
+    }
+
+    /// On Windows, the user's own Git, with its saved sign-ins, instead of the bundled one
+    /// (BR-shell-05).
+    fn with_users_git(mut self, var: impl Fn(&str) -> Option<OsString>) -> Self {
+        if self.os == Os::Windows {
+            self.users_git = users_git(var);
+        }
+        self
     }
 
     /// The bundle of the running program.
@@ -230,18 +246,25 @@ impl Bundle {
     /// The bundled bash as a login shell. `var` reads the environment the shell inherits.
     fn command(&self, var: impl Fn(&str) -> Option<OsString>) -> ShellCommand {
         let inherited = var("PATH").unwrap_or_default();
-        let folders = self
-            .path
-            .iter()
-            .cloned()
-            .chain(env::split_paths(&inherited));
+        let mut first = self.path.clone();
+        if let Some(git) = &self.users_git {
+            // After `usr/bin`, before the folder of the bundled git.
+            first.insert(1, git.clone());
+        }
+        let folders = first.into_iter().chain(env::split_paths(&inherited));
         // Joining fails only when a folder's name holds the separator.
         let path = env::join_paths(folders).unwrap_or(inherited);
         let mut vars: Vec<(OsString, OsString)> = vec![("PATH".into(), path)];
         // As the startup file sees it, after the login files.
         let inside = match self.os {
             // The bundle's own mounts: `/ucrt64/bin` holds git.
-            Os::Windows => OsString::from("/ucrt64/bin:/usr/bin"),
+            Os::Windows => {
+                let bundled = "/ucrt64/bin:/usr/bin";
+                match &self.users_git {
+                    Some(git) => format!("{}:{bundled}", msys_path(git)).into(),
+                    None => bundled.into(),
+                }
+            }
             Os::Linux | Os::Mac => self.path.iter().fold(OsString::new(), |mut all, p| {
                 if !all.is_empty() {
                     all.push(":");
@@ -276,6 +299,47 @@ impl Bundle {
     }
 }
 
+/// The `cmd` folder of the user's Git for Windows: from `PATH`, else where its installers put it.
+/// `cmd` holds git and its relatives only, so the rest of their Git does not shadow the bundle.
+fn users_git(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let on_path: Vec<PathBuf> = var("PATH")
+        .map(|path| env::split_paths(&path).collect())
+        .unwrap_or_default();
+    let installed = [
+        ("ProgramFiles", &["Git"][..]),
+        ("ProgramFiles(x86)", &["Git"]),
+        ("LOCALAPPDATA", &["Programs", "Git"]),
+    ]
+    .into_iter()
+    .filter_map(|(root, rest)| {
+        let mut folder = PathBuf::from(var(root)?);
+        folder.extend(rest);
+        folder.push("cmd");
+        Some(folder)
+    });
+    on_path
+        .into_iter()
+        .filter(|folder| {
+            folder.is_absolute()
+                && folder
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("cmd"))
+        })
+        .chain(installed)
+        .find(|folder| folder.join("git.exe").is_file())
+}
+
+/// A Windows folder as the bundled bash names it: `C:\Git` is `/c/Git`.
+fn msys_path(folder: &Path) -> String {
+    let folder = folder.to_string_lossy().replace('\\', "/");
+    match folder.split_once(':') {
+        Some((drive, rest)) if drive.len() == 1 => {
+            format!("/{}{rest}", drive.to_ascii_lowercase())
+        }
+        _ => folder,
+    }
+}
+
 /// `MSYS` with real symbolic links asked for, or `None` when the user already chose a kind.
 #[cfg(any(windows, test))]
 fn msys_with_links(user: Option<&OsStr>) -> Option<OsString> {
@@ -306,7 +370,9 @@ pub(crate) fn system_default() -> ShellCommand {
         return fallback();
     };
     #[cfg_attr(not(windows), expect(unused_mut))]
-    let mut command = bundle.command(|name| env::var_os(name));
+    let mut command = bundle
+        .with_users_git(|name| env::var_os(name))
+        .command(|name| env::var_os(name));
     // Without the right to make links `ln -s` would fail; as it is, it copies (rules/shell.md).
     #[cfg(windows)]
     if can_symlink()
