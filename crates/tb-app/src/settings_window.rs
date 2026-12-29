@@ -21,6 +21,8 @@ use winit::window::{CursorIcon, Window};
 
 use crate::keys;
 
+mod art_import;
+
 /// The modifier of zoom: Cmd on macOS.
 const COMMAND: Modifiers = if cfg!(target_os = "macos") {
     Modifiers::SUPER
@@ -92,6 +94,7 @@ pub struct SettingsWindow {
     history: History,
     gui: Option<Gui>,
     requests: Vec<Request>,
+    art: art_import::Importer,
 }
 
 impl SettingsWindow {
@@ -108,6 +111,7 @@ impl SettingsWindow {
             history: History::default(),
             gui: None,
             requests: Vec::new(),
+            art: art_import::Importer::default(),
         }
     }
 
@@ -194,6 +198,12 @@ impl SettingsWindow {
                 false
             }
             WindowEvent::RedrawRequested => false,
+            WindowEvent::DroppedFile(path) => {
+                if was_open {
+                    self.ui.add_images(vec![path.clone()]);
+                }
+                was_open
+            }
             _ => {
                 if self.forward(window, event) {
                     window.request_redraw();
@@ -272,6 +282,7 @@ impl SettingsWindow {
         if let Some(at) = wait.and_then(|w| Instant::now().checked_add(w)) {
             *again = Some(again.map_or(at, |a| a.min(at)));
         }
+        self.art.poll(&mut self.ui, again);
         true
     }
 
@@ -426,8 +437,7 @@ pub fn carry_out(
             Request::Redo => store.redo().map(|_| Some("Redone.".into())).map_err(say),
             Request::ImportTheme => import(store, ui.theme_path(), home).map(Some),
             Request::ExportTheme(id) => export(store, &id, ui.theme_path(), home).map(Some),
-            // Text art is a later slice; nothing asks for it yet.
-            Request::ImportImage => Ok(None),
+            Request::ImportImage => art_import::add(ui, home).map(|()| None),
         };
         match done {
             Ok(Some(message)) => ui.say(message, false),

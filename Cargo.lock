@@ -2766,6 +2766,7 @@ dependencies = [
  "egui-wgpu",
  "egui-winit",
  "tb-core",
+ "tb-image",
  "tb-panes",
  "tb-plugins",
  "tb-render",
