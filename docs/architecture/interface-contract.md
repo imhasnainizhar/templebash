@@ -1,4 +1,4 @@
-Rev: 2 | Updated: 2026-12-28
+Rev: 3 | Updated: 2026-12-29
 
 # Interface contract
 
@@ -89,6 +89,12 @@ ShellCommand::system_default_is_command_prompt() -> bool   // Windows without Gi
 - `TermError`: `Spawn { program, reason }`, `Pty`, `Io`, `Exited`.
 - Inside the view: replies to the program (`PtyWrite`), bounded reader queue, exit by `try_wait`.
 - Word and line selection come from `MouseEvent::clicks`; positions are relative to the view's grid.
+- Output is not trusted. The folder of OSC 7 is kept only from an empty host, `localhost` or this
+  machine's name, never one that begins with two slashes or backslashes, holds control characters
+  or passes 1 KiB, and on Windows only with a drive letter. Titles are cut at 1 KiB, a cell keeps 16
+  combining marks, and an OSC sequence is cut off at 4 MiB (title and link: 8 KiB).
+- `paste_needs_confirmation` is also true when the program that turned bracketed paste on is no
+  longer in front (Unix only); `paste` then sends no markers.
 
 ## tb-render (slice 3)
 
