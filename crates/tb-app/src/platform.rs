@@ -2,8 +2,10 @@
 
 use std::env;
 use std::ffi::OsString;
+use std::io;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::thread;
 
 use tb_core::settings::ShellChoice;
 use tb_term::ShellCommand;
@@ -29,6 +31,27 @@ pub fn settings_path() -> PathBuf {
     base.unwrap_or_else(env::temp_dir)
         .join("templebash")
         .join("settings.json")
+}
+
+/// Opens `url` in the browser.
+pub fn open_url(url: &str) -> io::Result<()> {
+    let (program, first): (_, &[&str]) = if cfg!(windows) {
+        ("rundll32", &["url.dll,FileProtocolHandler"])
+    } else if cfg!(target_os = "macos") {
+        ("open", &[])
+    } else {
+        ("xdg-open", &[])
+    };
+    let mut child = Command::new(program)
+        .args(first)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    // Reaped on a thread of its own: some openers stay as long as the browser does.
+    thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// The command a new tab runs.

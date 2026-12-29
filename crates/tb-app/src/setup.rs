@@ -2,7 +2,6 @@
 
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::thread;
 
 use tb_core::change::Change;
 use tb_settings::{Claude, Found, Request};
@@ -53,12 +52,8 @@ pub fn found() -> Found {
             .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
             .find(|path| path.is_file())
     };
-    let claude: &[&str] = if cfg!(windows) {
-        &["claude.exe", "claude.cmd"]
-    } else {
-        &["claude"]
-    };
-    let claude = if there(claude).is_some() {
+    // The same answer as the Plugins section gets.
+    let claude = if tb_plugins::claude_program().is_some() {
         Claude::Installed
     } else if cfg!(feature = "claude-installer") {
         Claude::Offer(INSTALL)
@@ -113,15 +108,8 @@ pub fn carry_out(window: &mut Window, requests: &mut Vec<Request>) {
             false
         }
         Request::OpenInstallPage => {
-            let opener = if cfg!(windows) {
-                "explorer"
-            } else if cfg!(target_os = "macos") {
-                "open"
-            } else {
-                "xdg-open"
-            };
             // The address is on screen too, for when nothing can open it.
-            thread::spawn(move || quietly(opener, INSTALL_PAGE));
+            let _ = platform::open_url(INSTALL_PAGE);
             false
         }
         _ => true,
