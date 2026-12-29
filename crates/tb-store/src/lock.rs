@@ -31,7 +31,6 @@ pub(crate) fn hold(settings: &Path) -> Option<Lock> {
     }
 
     let since = Instant::now();
-    let (mut busy, mut denied) = (0u32, 0u32);
     loop {
         match open(&path) {
             Ok(file) => match file.try_lock() {
@@ -39,22 +38,14 @@ pub(crate) fn hold(settings: &Path) -> Option<Lock> {
                     let file = Some(file);
                     return Some(Lock { path, file });
                 }
-                Ok(()) => {}
-                Err(TryLockError::WouldBlock) => busy += 1,
-                Err(TryLockError::Error(e)) => {
-                    eprintln!("PROBE unlocked: try_lock {:?} os={:?} {e}", e.kind(), e.raw_os_error());
-                    return None;
-                }
+                Ok(()) | Err(TryLockError::WouldBlock) => {}
+                Err(TryLockError::Error(_)) => return None,
             },
             // Windows, while the last holder's delete goes through.
-            Err(e) if cfg!(windows) && e.kind() == io::ErrorKind::PermissionDenied => denied += 1,
-            Err(e) => {
-                eprintln!("PROBE unlocked: open {:?} os={:?} after {:?} {e}", e.kind(), e.raw_os_error(), since.elapsed());
-                return None;
-            }
+            Err(e) if cfg!(windows) && e.kind() == io::ErrorKind::PermissionDenied => {}
+            Err(_) => return None,
         }
         if since.elapsed() >= WAIT {
-            eprintln!("PROBE unlocked: timeout {:?} busy={busy} denied={denied}", since.elapsed());
             return None;
         }
         thread::sleep(PAUSE);
