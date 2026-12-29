@@ -103,11 +103,19 @@ pub struct Cancel(Arc<Flags>);
 struct Flags {
     asked: AtomicBool,
     held: AtomicBool,
+    ended: AtomicBool,
 }
 
 impl Cancel {
     pub fn cancel(&self) {
         self.0.asked.store(true, Ordering::Relaxed);
+    }
+
+    /// Cancels, and stops the call that confirms a change too: for a caller that is going and
+    /// has nobody left to tell.
+    pub fn end(&self) {
+        self.cancel();
+        self.0.ended.store(true, Ordering::Relaxed);
     }
 
     pub fn is_cancelled(&self) -> bool {
@@ -116,10 +124,11 @@ impl Cancel {
 
     /// True when a call must stop now.
     pub(crate) fn stops(&self) -> bool {
-        self.is_cancelled() && !self.0.held.load(Ordering::Relaxed)
+        let held = self.0.held.load(Ordering::Relaxed);
+        self.0.ended.load(Ordering::Relaxed) || self.is_cancelled() && !held
     }
 
-    /// Until the result is dropped, no call is stopped.
+    /// Until the result is dropped, [`Cancel::cancel`] stops no call.
     pub(crate) fn hold(&self) -> Held {
         self.0.held.store(true, Ordering::Relaxed);
         Held(Arc::clone(&self.0))

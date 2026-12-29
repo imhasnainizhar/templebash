@@ -49,6 +49,13 @@ impl Stop {
         inner.0 = true;
         inner.1.iter().for_each(Cancel::cancel);
     }
+
+    /// Stops the job for good, the list that confirms a change included.
+    fn end(&self) {
+        self.stop();
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.1.iter().for_each(Cancel::end);
+    }
 }
 
 struct Job {
@@ -74,7 +81,7 @@ impl Drop for Plugins {
         let Some(job) = &self.job else {
             return;
         };
-        job.stop.stop();
+        job.stop.end();
         let deadline = Instant::now() + STOP_WAIT;
         // The thread hangs up when it ends, which is after it has killed the command.
         while job
@@ -411,5 +418,7 @@ fn sign_in_command(claude: PathBuf, windows: bool) -> ShellCommand {
 mod ask_tests;
 #[cfg(all(test, unix))]
 mod cancel_tests;
+#[cfg(all(test, unix))]
+mod confirm_tests;
 #[cfg(all(test, unix))]
 mod tests;
