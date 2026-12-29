@@ -289,8 +289,11 @@ impl Terminal {
         let plain = event.mods.is_empty() || event.mods == Modifiers::SHIFT;
         self.dirty = true;
         match event.key {
+            // Back in the main list, the line chosen among the themes means nothing.
             Key::Escape | Key::Left if plain && slash.themes => {
                 slash.themes = false;
+                slash.selected = 0;
+                slash.chosen = false;
                 slash.arrowed = false;
             }
             Key::Escape if plain && shown => self.slash = None,

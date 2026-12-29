@@ -56,3 +56,35 @@ fn enter_runs_only_a_command_whose_name_starts_with_what_was_typed() {
     type_and_enter(&mut window, "/set");
     assert_eq!(window.effects, [Effect::OpenSettings]);
 }
+
+// Bug: backing out of the list of themes keeps the arrow choice at the theme's place in it, so
+// Enter runs whatever line of the main list stands there.
+#[test]
+fn backing_out_of_the_themes_clears_the_arrow_choice() {
+    let mut window = bash();
+    let highlighted = |w: &Window| {
+        let (_, menu) = w.terminal.command_menu().expect("the menu");
+        let cols = usize::from(menu.size().cols);
+        let mut rows = menu.cells().chunks(cols);
+        let row = rows.find(|row| {
+            row.iter()
+                .any(|c| c.attrs.contains(tb_core::grid::Attrs::INVERSE))
+        });
+        row.map(|row| row.iter().map(|c| c.ch).collect::<String>())
+    };
+    window.press(Key::Char('/'), Modifiers::empty(), Some("/"));
+    for _ in 0..20 {
+        if highlighted(&window).is_some_and(|line| line.contains("/theme ")) {
+            break;
+        }
+        window.press(Key::Down, Modifiers::empty(), None);
+    }
+    window.press(Key::Enter, Modifiers::empty(), None);
+    assert!(highlighted(&window).is_some_and(|line| line.contains("/theme ")));
+
+    window.press(Key::Escape, Modifiers::empty(), None);
+    window.press(Key::Enter, Modifiers::empty(), None);
+    assert!(window.effects.is_empty(), "{:?}", window.effects);
+    assert_eq!(window.terminal.tabs.len(), 1);
+    window.shows("/: Is a directory");
+}
