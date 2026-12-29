@@ -310,8 +310,19 @@ fn claude_step(ui: &mut Ui, state: &mut State, out: &mut Vec<Request>) {
             ui.label("Claude Code is already installed on this computer.");
         }
         Claude::Offer(command) => {
-            let response = ui.checkbox(&mut state.install, "Install Claude Code");
-            kit::ring(ui, &response);
+            ui.scope(|ui| {
+                // The kit fills a slider's rail grey, which in a box reads as ticked.
+                let widgets = &mut ui.visuals_mut().widgets;
+                for each in [
+                    &mut widgets.inactive,
+                    &mut widgets.hovered,
+                    &mut widgets.active,
+                ] {
+                    each.bg_fill = egui::Color32::from_gray(0x0e);
+                }
+                let response = ui.checkbox(&mut state.install, "Install Claude Code");
+                kit::ring(ui, &response);
+            });
             kit::hint(
                 ui,
                 "Finish then runs Anthropic's own installer in a new tab, where you can watch it. \
