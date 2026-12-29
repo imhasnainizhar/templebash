@@ -9,6 +9,7 @@ mod layout_canvas;
 mod layout_screen;
 mod plugins;
 mod plugins_view;
+mod setup;
 mod shortcuts;
 mod templates;
 mod text_art;
@@ -33,6 +34,7 @@ pub use plugins::{
     PluginCommand, PluginOffer, PluginPart, PluginRequest, PluginRow, PluginSource, PluginTool,
     PluginUpdate,
 };
+pub use setup::{Claude, Found};
 pub use text_art::{ArtJob, ArtOptions, ArtPaint, ArtStyle, PREVIEW_ID};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -81,6 +83,12 @@ pub enum Request {
     /// Ask for an image to turn into text art.
     ImportImage,
     Plugins(PluginRequest),
+    /// Show first-run setup.
+    RunSetup,
+    /// Run Anthropic's installer of Claude Code.
+    InstallClaude,
+    /// Open Anthropic's page on installing Claude Code.
+    OpenInstallPage,
 }
 
 /// What the system and the program around Settings allow.
@@ -120,6 +128,8 @@ pub struct SettingsUi {
     /// A text field or a pop-up had the keyboard in the last frame.
     in_text: bool,
     in_popup: bool,
+    /// First-run setup, shown in place of the window.
+    setup: Option<setup::State>,
 }
 
 /// The modifier of undo and redo: Cmd on macOS.
@@ -144,6 +154,7 @@ impl SettingsUi {
         self.moved = Vec2::ZERO;
         self.in_text = false;
         self.in_popup = false;
+        self.setup = None;
     }
 
     /// Opens the Plugins section, for one tool or both (BH-plug-01).
@@ -159,10 +170,12 @@ impl SettingsUi {
     pub fn close(&mut self) {
         self.open = false;
         self.capture = None;
+        self.setup = None;
     }
 
+    /// Settings or setup is on screen.
     pub fn is_open(&self) -> bool {
-        self.open
+        self.open || self.setup.is_some()
     }
 
     pub fn set_environment(&mut self, environment: Environment) {
@@ -182,6 +195,9 @@ impl SettingsUi {
     /// The keys Settings acts on itself: the new keys of a shortcut, Esc, undo and redo. `None`
     /// for every other key, which belongs to the control that has the focus.
     pub fn key(&mut self, event: &KeyEvent, settings: &Settings) -> Option<Vec<Request>> {
+        if self.setup.is_some() {
+            return self.setup_key(event);
+        }
         if !self.open {
             return None;
         }
@@ -216,6 +232,9 @@ impl SettingsUi {
         history: History,
     ) -> Vec<Request> {
         let mut out = Vec::new();
+        if self.setup.is_some() {
+            return self.show_setup(ui, settings);
+        }
         if !self.open {
             return out;
         }

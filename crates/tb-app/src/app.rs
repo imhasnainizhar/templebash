@@ -23,6 +23,7 @@ use crate::keys::Zoom;
 use crate::platform;
 use crate::report;
 use crate::settings_window;
+use crate::setup;
 use crate::terminal::{Effect, Spawner};
 use crate::window::{self, Window};
 
@@ -44,6 +45,8 @@ struct App {
     woken: BTreeSet<ViewId>,
     ids: Arc<AtomicU64>,
     reduced_motion: bool,
+    /// Nobody has used templebash here: the first window shows setup.
+    first_start: bool,
     failed: bool,
 }
 
@@ -73,6 +76,9 @@ impl App {
                 // A settings problem takes the line from the hint above.
                 if let Some(problem) = self.problem.take() {
                     window.terminal.set_notice(problem);
+                }
+                if std::mem::take(&mut self.first_start) {
+                    setup::first_start(&mut self.store, &mut window);
                 }
                 self.windows.insert(window.id(), window);
             }
@@ -161,6 +167,11 @@ impl App {
                         window.open_plugins(only);
                     }
                 }
+                Effect::Setup => {
+                    if let Some(window) = self.windows.get_mut(&from) {
+                        window.open_setup();
+                    }
+                }
                 Effect::Quit => {
                     let ids: Vec<WindowId> = self.windows.keys().copied().collect();
                     for id in ids {
@@ -208,7 +219,8 @@ impl ApplicationHandler<Wake> for App {
             return;
         };
         let effects = window.event(event);
-        let requests = window.settings.take_requests();
+        let mut requests = window.settings.take_requests();
+        setup::carry_out(window, &mut requests);
         if !requests.is_empty() {
             let home = platform::home();
             settings_window::carry_out(
@@ -272,7 +284,10 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let (store, problem) = Store::open(platform::settings_path(), Arc::new(SystemClock::default()));
+    let settings_file = platform::settings_path();
+    // Before the store, which makes and renames files.
+    let first_start = setup::is_first_start(&settings_file);
+    let (store, problem) = Store::open(settings_file, Arc::new(SystemClock::default()));
     let proxy = event_loop.create_proxy();
     let ask = proxy.clone();
     thread::spawn(move || {
@@ -289,6 +304,7 @@ pub fn run() -> ExitCode {
         woken: BTreeSet::new(),
         ids: Arc::new(AtomicU64::new(1)),
         reduced_motion: false,
+        first_start,
         failed: false,
     };
     match event_loop.run_app(&mut app) {

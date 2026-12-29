@@ -19,7 +19,7 @@ use crate::keys;
 use crate::menu_window::MenuWindow;
 use crate::report;
 use crate::settings_window::SettingsWindow;
-use crate::terminal::{Effect, Spawner, Terminal};
+use crate::terminal::{Effect, Report, Spawner, Terminal};
 
 /// Presses closer together than this on one cell count as a double or triple click.
 const MULTI_CLICK: Duration = Duration::from_millis(400);
@@ -266,6 +266,13 @@ impl Window {
         self.request_redraw();
     }
 
+    /// Opens first-run setup, which stands where Settings does.
+    pub fn open_setup(&mut self) {
+        self.settings.ui.open_setup(crate::setup::found());
+        self.cover();
+        self.request_redraw();
+    }
+
     /// Settings covers the terminal: nothing of the menu stays behind it.
     fn cover(&mut self) {
         self.terminal.close_menu();
@@ -488,7 +495,7 @@ impl Window {
         // The sign-in runs in a tab of its own, which Settings must not cover.
         if let Some(command) = self.settings.plugins.take_sign_in() {
             self.settings.ui.close();
-            self.terminal.run_program(command);
+            self.terminal.run_in_new_tab(command, "", Report::ExitCode);
         }
         let menu = self.terminal.menu.is_open();
         let mut paint = |over: Overlay<'_>| {

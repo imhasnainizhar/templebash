@@ -55,6 +55,7 @@ enum Pick {
     Run(Command),
     Themes,
     Theme(ThemeId),
+    Setup,
 }
 
 struct Entry {
@@ -204,6 +205,7 @@ impl Slash {
                 plugins(Some(PluginTool::Codex)),
             ));
         }
+        all.push(entry("setup", "Run setup again", None, Pick::Setup));
 
         all.retain(|e| e.name.contains(&query));
         // Names that start with what was typed come first.
@@ -356,6 +358,7 @@ impl Terminal {
             Pick::Run(Command::Copy) => slash.copy.map(Effect::Copy).into_iter().collect(),
             Pick::Run(command) => self.command(command),
             Pick::Theme(id) => vec![Effect::Theme(id)],
+            Pick::Setup => vec![Effect::Setup],
             Pick::Themes => Vec::new(),
         }
     }

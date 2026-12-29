@@ -164,8 +164,14 @@ ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), 
   offer(Offer), key(&KeyEvent) -> Option<Action>, contains(egui::Pos2), take_theme() -> Option<ThemeId>
 ```
 
-`Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`.
-`tb-app` carries them out. `tb_settings::egui` re-exports egui.
+`Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`,
+`RunSetup`, `InstallClaude`, `OpenInstallPage`. `tb-app` carries them out. `tb_settings::egui` re-exports egui.
+
+First-run setup is shown by the same `SettingsUi`: `open_setup(Found { claude, git })`, where
+`claude` is `Claude::{Installed, Offer(command), Page(address)}`. While it is up `is_open` is true,
+Esc closes it, and its choices leave as `Request::Apply`. `tb-app` shows it by itself only when there
+is no settings file. `Offer` needs the `tb-app` build feature `claude-installer`, which release
+builds refuse (BR-shell-09).
 
 ## tb-image (slice 9b)
 

@@ -446,6 +446,8 @@ pub fn carry_out(
             Request::ImportImage => art_import::add(ui, home).map(|()| None),
             // Done by `plugins`, which takes them out first.
             Request::Plugins(_) => Ok(None),
+            // Setup's own, done before this.
+            Request::RunSetup | Request::InstallClaude | Request::OpenInstallPage => Ok(None),
         };
         match done {
             Ok(Some(message)) => ui.say(message, false),

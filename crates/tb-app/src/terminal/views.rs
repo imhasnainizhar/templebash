@@ -10,7 +10,7 @@ use tb_core::id::ViewId;
 use tb_panes::SplitDirection;
 use tb_term::{ShellCommand, View, ViewOptions};
 
-use super::{SCROLLBACK, Session, Tabs, Terminal, area};
+use super::{Report, SCROLLBACK, Session, Tabs, Terminal, area};
 
 impl Terminal {
     /// Gives every shell, in every tab, the size of its view.
@@ -54,11 +54,25 @@ impl Terminal {
     pub(super) fn start(&mut self, id: ViewId, folder: Option<PathBuf>) {
         let mut command = self.spawner.command.clone();
         command.cwd = folder.or(command.cwd);
-        self.spawn(id, command, false);
+        self.run(id, command);
     }
 
-    /// Runs `command` in the view `id`; `once` for a program that is not a shell.
-    fn spawn(&mut self, id: ViewId, command: ShellCommand, once: bool) {
+    /// A new tab that runs `command` instead of a shell, under the line `intro`. It stays when the
+    /// program ends and then says `report`.
+    pub fn run_in_new_tab(&mut self, command: ShellCommand, intro: &str, report: Report) {
+        let id = self.next_id();
+        self.tabs.panes.new_tab(id);
+        self.tabs.panes.resize(area(self.size, self.tabs.len() > 1));
+        self.run(id, command);
+        if let Some(session) = self.tabs.sessions.get_mut(&id) {
+            session.report = Some(report);
+            if let Some(view) = session.view_mut() {
+                view.feed_output(intro.as_bytes());
+            }
+        }
+    }
+
+    fn run(&mut self, id: ViewId, command: ShellCommand) {
         let program = command
             .program
             .file_stem()
@@ -79,8 +93,8 @@ impl Terminal {
             program,
             born: Instant::now(),
             typed: false,
-            once,
             ended: None,
+            report: None,
         };
         self.tabs.sessions.insert(id, session);
         self.switched();
@@ -98,14 +112,6 @@ impl Terminal {
         // The top bar appears with the second tab and takes a row.
         self.tabs.panes.resize(area(self.size, self.tabs.len() > 1));
         self.start(id, folder);
-    }
-
-    /// A new tab that runs `command`.
-    pub fn run_program(&mut self, command: ShellCommand) {
-        let id = self.next_id();
-        self.tabs.panes.new_tab(id);
-        self.tabs.panes.resize(area(self.size, self.tabs.len() > 1));
-        self.spawn(id, command, true);
     }
 
     /// Splits the view in front. Nothing happens when there is no room (BH-term-04).
