@@ -82,9 +82,13 @@ pub fn drawing(ui: &mut Ui, settings: &Settings, art: &TextArt) {
 /// The art to use instead of `source`, when another one was picked.
 pub fn art_picker(ui: &mut Ui, settings: &Settings, source: &ArtSource) -> Option<ArtSource> {
     let mut picked = None;
+    // A third of the window, from six rows to twelve. The minimum is set too: inside the page's
+    // own scroll area the list otherwise keeps only egui's least height, two and a half rows.
+    let height = (ui.ctx().content_rect().height() / 3.0).clamp(160.0, 320.0);
     egui::ScrollArea::vertical()
         .id_salt("art list")
-        .max_height(160.0)
+        .min_scrolled_height(height)
+        .max_height(height)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let mut entry = |ui: &mut Ui, value: ArtSource, label: String| {

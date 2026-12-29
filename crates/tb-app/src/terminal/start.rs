@@ -22,6 +22,8 @@ impl Terminal {
     /// Prints the start screen in the view in front. Call it right after [`Terminal::new`]: the
     /// shell's output has not been read yet, so it lands below. On Windows that order also matters
     /// to ConPTY, which asks where the cursor is and draws from there.
+    ///
+    /// Until a command runs, a new size of the view lays it out again (BH-start-13).
     pub fn show_start_screen(&mut self, settings: &Settings) {
         let template = settings.find_template(&settings.template);
         let theme = settings.find_theme(&settings.theme);
@@ -33,17 +35,24 @@ impl Terminal {
             return;
         };
         let size = view.snapshot().size();
-        let values = values(template, &theme.name, size, &program);
-        let canvas = start::compose(&Screen {
-            template,
-            columns: size.cols,
-            rows: size.rows,
-            cell_width: f32::from(settings.font_size) * CELL_PER_SIZE,
-            theme_art: &theme.art,
-            own_art: &settings.own_art,
-            values: &values,
+        let (template, theme) = (template.clone(), theme.clone());
+        let own_art = settings.own_art.clone();
+        let cell_width = f32::from(settings.font_size) * CELL_PER_SIZE;
+        // Read once: asking the system again could keep a resize waiting.
+        let mut values = values(&template, &theme.name, size, &program);
+        view.open_with(move |size| {
+            values.insert(Field::TerminalSize, size_text(size));
+            let canvas = start::compose(&Screen {
+                template: &template,
+                columns: size.cols,
+                rows: size.rows,
+                cell_width,
+                theme_art: &theme.art,
+                own_art: &own_art,
+                values: &values,
+            });
+            ansi(&canvas, &theme.colors).into_bytes()
         });
-        view.feed_output(ansi(&canvas, &theme.colors).as_bytes());
         self.dirty = true;
     }
 }
@@ -70,8 +79,12 @@ fn values(
     let mut values = system::read(fields, shell);
     values.insert(Field::App, env!("CARGO_PKG_VERSION").into());
     values.insert(Field::ThemeName, theme.into());
-    values.insert(Field::TerminalSize, format!("{}×{}", size.cols, size.rows));
+    values.insert(Field::TerminalSize, size_text(size));
     values
+}
+
+fn size_text(size: GridSize) -> String {
+    format!("{}×{}", size.cols, size.rows)
 }
 
 /// The index from `among` whose colour in the theme is closest to `color`.
@@ -163,7 +176,7 @@ mod tests {
     use std::sync::mpsc::{self, Receiver};
     use std::time::{Duration, Instant};
 
-    use tb_core::action::{Action, default_shortcuts};
+    use tb_core::action::{Action, Direction, default_shortcuts};
     use tb_core::builtin;
     use tb_core::grid::CellColor;
     use tb_core::id::{ArtId, TemplateId, ViewId};
@@ -261,6 +274,84 @@ mod tests {
         assert!(!shown(&terminal), "{}", rows(&terminal).join("\n"));
         press(&mut terminal, Action::NewTab);
         assert!(!shown(&terminal), "{}", rows(&terminal).join("\n"));
+    }
+
+    // Bugs: a split re-wraps the printed start screen into scrambled lines (BH-start-13); bash
+    // redraws a half typed line that now wraps one row down and leaves a copy of it above.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_split_lays_it_out_again_until_a_command_has_run() {
+        let (sender, woken) = mpsc::channel();
+        let spawner = Spawner {
+            command: ShellCommand {
+                program: "/bin/bash".into(),
+                args: Vec::new(),
+                // No startup files of the user's.
+                env: vec![("HOME".into(), "/nonexistent".into())],
+                // Without it the shell starts in `HOME`.
+                cwd: Some("/".into()),
+            },
+            ids: Arc::new(AtomicU64::new(1)),
+            wake: Arc::new(move |id| {
+                let _ = sender.send(id);
+            }),
+            home: None,
+        };
+        let mut terminal = Terminal::new(spawner, GridSize::new(112, 40), default_shortcuts());
+        let wait = |terminal: &mut Terminal, what: &str, done: &dyn Fn(&str) -> bool| {
+            let started = Instant::now();
+            loop {
+                let seen = rows(terminal).join("\n");
+                if done(&seen) {
+                    return seen;
+                }
+                let late = started.elapsed() > Duration::from_secs(10);
+                assert!(!late, "no {what}:\n{seen}");
+                if let Ok(id) = woken.recv_timeout(Duration::from_millis(20)) {
+                    terminal.poll(id);
+                }
+            }
+        };
+        terminal.show_start_screen(&Settings::default());
+        wait(&mut terminal, "prompt", &|seen| {
+            seen.lines().any(|row| row.trim_end().ends_with(['$', '#']))
+        });
+        let line = format!("echo half{}", " and more".repeat(6));
+        for c in line.chars() {
+            let text = Some(c.to_string().into());
+            terminal.key(&KeyEvent {
+                key: Key::Char(c),
+                mods: Modifiers::empty(),
+                text,
+                repeat: false,
+            });
+        }
+        wait(&mut terminal, "echo", &|seen| seen.contains(&line));
+
+        press(&mut terminal, Action::SplitRight);
+        press(&mut terminal, Action::Focus(Direction::Left));
+        let size = terminal.panes(true)[0].grid.size();
+        let new_size = format!("{}×{}", size.cols, size.rows);
+        let seen = wait(&mut terminal, "new layout", &|seen| {
+            seen.contains(&new_size)
+        });
+        assert_eq!(seen.matches('×').count(), 1, "{seen}");
+        assert_eq!(seen.matches("echo half").count(), 1, "{seen}");
+
+        // The half typed line still runs, and from then on the screen is ordinary output.
+        type_line(&mut terminal, "");
+        wait(&mut terminal, "output", &|seen| {
+            seen.lines().any(|row| row.starts_with("half and"))
+        });
+        terminal.resize(GridSize::new(150, 40));
+        let settled = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < settled {
+            if let Ok(id) = woken.recv_timeout(Duration::from_millis(20)) {
+                terminal.poll(id);
+            }
+        }
+        let seen = rows(&terminal).join("\n");
+        assert!(seen.contains(&new_size), "{seen}");
     }
 
     // Bug: the setting that turns it off is ignored.
