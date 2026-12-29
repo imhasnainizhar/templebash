@@ -1,4 +1,4 @@
-Rev: 2 | Updated: 2026-12-29
+Rev: 3 | Updated: 2026-12-29
 
 # Start screen, text art, themes (U-03, U-13, U-15, U-17, U-19 to U-22, U-28)
 
@@ -10,7 +10,7 @@ Rev: 2 | Updated: 2026-12-29
 - BR-start-06 Every picture is drawn with characters. No solid image appears on the start screen or in Settings.
 - BH-start-07 The user can add their own images, SVG included, one or many; each is turned into text art.
 - BH-start-08 The library has small, large and full pieces for each theme and a neutral set, and takes its colours from the theme.
-- BR-start-09 A piece that does not fit is replaced by its smaller version; it is never cut off.
+- BR-start-09 A piece that does not fit, in width or in height, is replaced by its smaller version, or left out when none fits; it is never cut off.
 - BR-start-10 The default start screen of each theme is minimal.
 - BH-start-11 Built-in themes: Daylight, Midnight, Organic, Mars, Forest, each with its own default template and art. Midnight is neutral black, with no blue tint.
 - NF-start-12 In built-in themes, text colours have a contrast of at least 4.5:1 on the background.
