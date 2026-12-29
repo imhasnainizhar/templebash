@@ -8,12 +8,7 @@ use winit::event::KeyEvent as WinitKey;
 use winit::keyboard::{Key as Logical, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
 
-/// The modifier of zoom: Cmd on macOS.
-pub const COMMAND: Modifiers = if cfg!(target_os = "macos") {
-    Modifiers::SUPER
-} else {
-    Modifiers::CTRL
-};
+pub use tb_core::input::COMMAND;
 
 /// Something the window does itself, instead of the program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

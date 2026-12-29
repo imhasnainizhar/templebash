@@ -44,7 +44,7 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 | `color` | `Rgb` (`#rrggbb`, `contrast_ratio`), `ColorRole`, `ParseColorError` |
 | `grid` | `GridSnapshot`, `Cell`, `CellColor`, `Attrs`, `Underline`, `CellWidth`, `CursorState`, `Selection` |
 | `clock` | `trait Clock { fn now(&self) -> Duration }`, `SystemClock`, `ManualClock::advance` |
-| `input` | `Key`, `Modifiers`, `KeyEvent`, `MouseEvent`, `MouseKind`, `MouseButton`, `CellSide` |
+| `input` | `Key`, `Modifiers`, `KeyEvent`, `MouseEvent`, `MouseKind`, `MouseButton`, `CellSide`, `COMMAND` (Cmd on macOS, else Ctrl) |
 | `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` (Ctrl+Shift on Linux and Windows, Cmd on macOS; bash keeps its Alt keys, BR-term-16) |
 | `theme` | `Theme`, `ThemeColors` (with `ansi: [Rgb; 16]`, `role()`), `CursorStyle`, `CursorShape` |
 | `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits |

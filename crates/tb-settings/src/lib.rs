@@ -25,7 +25,7 @@ use egui::{
 use tb_core::action::{Action, KeyChord};
 use tb_core::change::Change;
 use tb_core::id::ThemeId;
-use tb_core::input::{Key, KeyEvent, Modifiers};
+use tb_core::input::{COMMAND, Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
 use tb_core::theme::ThemeColors;
 
@@ -135,13 +135,6 @@ pub struct SettingsUi {
     /// First-run setup, shown in place of the window.
     setup: Option<setup::State>,
 }
-
-/// The modifier of undo and redo: Cmd on macOS.
-const COMMAND: Modifiers = if cfg!(target_os = "macos") {
-    Modifiers::SUPER
-} else {
-    Modifiers::CTRL
-};
 
 impl SettingsUi {
     pub fn open(&mut self, section: Section) {
