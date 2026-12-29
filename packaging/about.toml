@@ -20,3 +20,7 @@ targets = [
 ignore-dev-dependencies = true
 # Our own crates.
 private = { ignore = true }
+# The two font licences, approved for the crate that holds egui's default fonts
+# and for no other.
+[epaint_default_fonts]
+accepted = ["OFL-1.1", "Ubuntu-font-1.0"]
