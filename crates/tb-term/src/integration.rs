@@ -314,6 +314,8 @@ fn users_git(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
         ("ProgramFiles", &["Git"][..]),
         ("ProgramFiles(x86)", &["Git"]),
         ("LOCALAPPDATA", &["Programs", "Git"]),
+        ("SCOOP", &["apps", "git", "current"]),
+        ("USERPROFILE", &["scoop", "apps", "git", "current"]),
     ]
     .into_iter()
     .filter_map(|(root, rest)| {
