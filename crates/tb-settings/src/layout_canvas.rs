@@ -289,7 +289,8 @@ pub fn show(
                     };
                     let grip = Rect::from_center_size(at, size);
                     let id = Id::unique(("layout handle", &piece.id, handle));
-                    let response = ui.interact(grip, id, Sense::drag()).on_hover_cursor(icon);
+                    // For the pointer only: Shift and arrows on the piece resize it.
+                    let response = ui.interact(grip, id, Sense::DRAG).on_hover_cursor(icon);
                     response.widget_info(|| {
                         let label = format!("Resize {} ({handle:?})", name(&shown, piece));
                         WidgetInfo::labeled(Role::Button, true, label)

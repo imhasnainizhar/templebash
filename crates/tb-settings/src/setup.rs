@@ -151,7 +151,7 @@ impl SettingsUi {
                 let edge = Stroke::new(1.0, kit::EDGE);
                 ui.painter()
                     .rect(rect, 0.0, kit::BG, edge, StrokeKind::Inside);
-                ui.allocate_rect(rect, Sense::click());
+                ui.allocate_rect(rect, Sense::CLICK);
                 let split = |top: f32, bottom: f32| {
                     Rect::from_min_max(pos2(rect.left(), top), pos2(rect.right(), bottom))
                 };

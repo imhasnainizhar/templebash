@@ -272,8 +272,8 @@ impl SettingsUi {
                     Stroke::new(1.0, kit::EDGE),
                     StrokeKind::Inside,
                 );
-                // Clicks on the window's own background stay in it.
-                ui.allocate_rect(rect, Sense::click());
+                // Clicks on the window's own background stay in it. It is not a Tab stop.
+                ui.allocate_rect(rect, Sense::CLICK);
                 let mut inside = ui.new_child(
                     UiBuilder::new()
                         .max_rect(rect.shrink(1.0))
@@ -412,7 +412,7 @@ impl SettingsUi {
     /// The title, undo, redo and close. Dragging it moves the window. Returns its lower edge.
     fn title_bar(&mut self, ui: &mut Ui, history: History, out: &mut Vec<Request>) -> f32 {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
-        let drag = ui.interact(rect, egui::Id::unique("settings title"), Sense::drag());
+        let drag = ui.interact(rect, egui::Id::unique("settings title"), Sense::DRAG);
         self.moved += drag.drag_delta();
         ui.painter().text(
             rect.left_center() + vec2(12.0, 0.0),
