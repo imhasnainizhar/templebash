@@ -190,17 +190,41 @@ pub(crate) fn system_default() -> ShellCommand {
     }
 }
 
-/// Looks for Git for Windows in the folders its installers use.
+/// Looks for Git for Windows in the folders its installers and Scoop use, then beside the `git.exe`
+/// on the PATH.
 #[cfg(windows)]
 fn git_bash() -> Option<PathBuf> {
     [
         ("ProgramFiles", r"Git\bin\bash.exe"),
         ("ProgramFiles(x86)", r"Git\bin\bash.exe"),
         ("LOCALAPPDATA", r"Programs\Git\bin\bash.exe"),
+        ("SCOOP", r"apps\git\current\bin\bash.exe"),
+        ("USERPROFILE", r"scoop\apps\git\current\bin\bash.exe"),
     ]
     .into_iter()
     .filter_map(|(root, rest)| Some(PathBuf::from(std::env::var_os(root)?).join(rest)))
     .find(|p| p.is_file())
+    .or_else(|| bash_beside_git(std::env::split_paths(&std::env::var_os("PATH")?)))
+}
+
+/// `bin\bash.exe` of the Git for Windows whose `cmd` or `bin` folder is on the PATH.
+#[cfg(any(windows, test))]
+fn bash_beside_git(path: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    let named = |dir: &std::path::Path, name: &str| {
+        dir.file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+    };
+    path.filter(|dir| dir.is_absolute() && (named(dir, "cmd") || named(dir, "bin")))
+        .filter(|dir| dir.join("git.exe").is_file())
+        .find_map(|dir| {
+            // `Git\cmd` or `Git\mingw64\bin`.
+            dir.ancestors()
+                .skip(1)
+                .take(2)
+                .find(|root| root.join("usr/bin/bash.exe").is_file())
+                .map(|root| root.join("bin").join("bash.exe"))
+                .filter(|bash| bash.is_file())
+        })
 }
 
 #[cfg(not(windows))]
@@ -231,11 +255,12 @@ pub(crate) fn system_default() -> ShellCommand {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     // Bug: with a loose umask another user rewrites the startup file before bash reads it.
+    #[cfg(unix)]
     #[test]
     fn the_startup_files_are_for_their_owner_only() {
         use std::os::unix::fs::PermissionsExt;
@@ -248,5 +273,31 @@ mod tests {
         let (_, dir) = inject(&bash).unwrap();
         let mode = fs::metadata(dir.path()).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
+    }
+
+    // Bug: Git installed elsewhere is not found, and the shell has no Linux commands (BR-shell-05).
+    #[test]
+    fn git_is_found_through_the_path() {
+        let root = tempfile::tempdir().unwrap();
+        for file in [
+            "cmd/git.exe",
+            "mingw64/bin/git.exe",
+            "bin/bash.exe",
+            "usr/bin/bash.exe",
+        ] {
+            let file = root.path().join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "").unwrap();
+        }
+        let bash = root.path().join("bin").join("bash.exe");
+        for dir in ["cmd", "mingw64/bin"] {
+            let path = [root.path().join("empty"), root.path().join(dir)];
+            assert_eq!(
+                bash_beside_git(path.into_iter()),
+                Some(bash.clone()),
+                "{dir}"
+            );
+        }
+        assert_eq!(bash_beside_git([root.path().join("usr")].into_iter()), None);
     }
 }
