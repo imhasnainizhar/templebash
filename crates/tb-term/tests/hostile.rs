@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use tb_core::geom::{CellPos, GridSize};
 use tb_core::id::ViewId;
-use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
+use tb_core::input::{CellSide, Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_term::{ShellCommand, View, ViewEvent, ViewOptions};
 
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -168,4 +168,39 @@ fn a_cell_keeps_only_a_few_combining_marks() {
     click.kind = MouseKind::Release(MouseButton::Left);
     run.view.send_mouse(&click).unwrap();
     assert_eq!(run.view.selection_text().unwrap().chars().count(), 17);
+}
+
+// Bug: an ssh session ends with bracketed paste still on, and the next paste runs its lines in a
+// shell without it, with no question and with the markers as text.
+#[test]
+fn bracketed_paste_left_on_by_a_program_that_is_gone_is_not_trusted() {
+    let mut run = Run::script(
+        r#"set -m; stty -echo; bash -c "printf '\033[?2004hon\n'; sleep 2"
+           echo gone; read -r line; printf 'got=%q\n' "$line"; sleep 30"#,
+    );
+    run.wait_for("on");
+    assert!(!run.view.paste_needs_confirmation("ls\nrm x"));
+    run.wait_for("gone");
+    assert!(run.view.paste_needs_confirmation("ls\nrm x"));
+
+    run.view.paste("hi").unwrap();
+    let enter = KeyEvent {
+        key: Key::Enter,
+        mods: Modifiers::empty(),
+        text: None,
+        repeat: false,
+    };
+    run.view.send_key(&enter).unwrap();
+    run.wait_for("got=hi ");
+}
+
+// Bug: the check for a program that is gone distrusts the shell's own bracketed paste, so every
+// paste at its prompt asks. The bash of macOS has no bracketed paste.
+#[cfg(target_os = "linux")]
+#[test]
+fn bracketed_paste_of_the_shell_itself_is_trusted() {
+    let mut run = Run::script("INPUTRC=/dev/null exec bash --norc --noprofile -i");
+    // `bash-5.2$`, or `#` for root.
+    run.wait_for("bash-");
+    assert!(!run.view.paste_needs_confirmation("ls\nrm x"));
 }

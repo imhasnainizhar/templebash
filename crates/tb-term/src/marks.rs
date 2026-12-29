@@ -17,6 +17,8 @@ pub(crate) enum Mark {
     Done,
     /// 7: the shell's folder.
     Cwd(PathBuf),
+    /// The program turned bracketed paste on.
+    BracketedPaste,
 }
 
 /// The longest folder that is kept, in bytes.
@@ -42,6 +44,12 @@ impl Scanner {
 }
 
 impl vte::Perform for Found {
+    fn csi_dispatch(&mut self, params: &vte::Params, inter: &[u8], ignore: bool, action: char) {
+        if action == 'h' && inter == b"?" && !ignore && params.iter().any(|p| p == [2004]) {
+            self.0 = Some(Mark::BracketedPaste);
+        }
+    }
+
     fn osc_dispatch(&mut self, params: &[&[u8]], _bell_terminated: bool) {
         self.0 = match params {
             [b"133", kind, ..] => match kind.first() {
@@ -242,7 +250,7 @@ impl Prompt {
             }
             Mark::Running => Phase::Running,
             Mark::Done => Phase::Done,
-            Mark::Cwd(_) => return,
+            Mark::Cwd(_) | Mark::BracketedPaste => return,
         };
     }
 

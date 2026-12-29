@@ -180,17 +180,23 @@ impl Pty {
         }
     }
 
-    /// True when the terminal belongs to a program that the shell started. Windows cannot tell.
-    pub(crate) fn other_program_in_front(&self) -> bool {
+    /// The process group in front of the terminal. Only Unix has them.
+    pub(crate) fn front(&self) -> Option<u32> {
         #[cfg(unix)]
         {
             let front = self.master.as_ref().and_then(|m| m.process_group_leader());
-            front.is_some_and(|f| self.pid.is_some_and(|p| u32::try_from(f) != Ok(p)))
+            front.and_then(|f| u32::try_from(f).ok())
         }
         #[cfg(not(unix))]
         {
-            false
+            None
         }
+    }
+
+    /// True when the terminal belongs to a program that the shell started. Windows cannot tell.
+    pub(crate) fn other_program_in_front(&self) -> bool {
+        self.front()
+            .is_some_and(|f| self.pid.is_some_and(|p| f != p))
     }
 }
 

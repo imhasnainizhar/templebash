@@ -189,6 +189,8 @@ pub struct View {
     local_parser: Processor,
     scanner: Scanner,
     osc_limit: OscLimit,
+    /// The program that was in front when bracketed paste was last turned on.
+    paste_owner: Option<u32>,
     prompt: Prompt,
     pending: Pending,
     title: Option<String>,
@@ -230,6 +232,7 @@ impl View {
             local_parser: Processor::new(),
             scanner: Scanner::default(),
             osc_limit: OscLimit::default(),
+            paste_owner: None,
             prompt: Prompt::default(),
             pending: Pending::default(),
             title: None,
@@ -337,6 +340,7 @@ impl View {
                     self.cwd = Some(dir);
                     self.pending.cwd = true;
                 }
+                Some(Mark::BracketedPaste) => self.paste_owner = self.pty.front(),
                 Some(mark) => {
                     if matches!(mark, Mark::Running) {
                         self.opening = None;
@@ -595,7 +599,16 @@ impl View {
 
     /// True for a line break into a program without bracketed paste (BR-term-14).
     pub fn paste_needs_confirmation(&self, text: &str) -> bool {
-        !self.term.mode().contains(TermMode::BRACKETED_PASTE) && input::has_line_break(text)
+        !self.bracketed_paste() && input::has_line_break(text)
+    }
+
+    /// Bracketed paste is on, and was not left on by a program that is no longer in front, such as
+    /// an `ssh` that lost its connection. Windows cannot tell which program turned it on.
+    fn bracketed_paste(&self) -> bool {
+        self.term.mode().contains(TermMode::BRACKETED_PASTE)
+            && self
+                .paste_owner
+                .is_none_or(|owner| self.pty.front() == Some(owner))
     }
 
     /// Pastes without asking.
@@ -603,8 +616,7 @@ impl View {
         if text.is_empty() {
             return Ok(());
         }
-        let bracketed = self.term.mode().contains(TermMode::BRACKETED_PASTE);
-        self.type_in(input::paste(bracketed, text))
+        self.type_in(input::paste(self.bracketed_paste(), text))
     }
 
     /// Draws `bytes` on the screen as if the program had written them. The shell does not see them.
