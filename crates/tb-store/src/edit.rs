@@ -22,7 +22,7 @@ const MAX_TEMPLATE_NAME: usize = 28;
 const MAX_ART_NAME: usize = 24;
 /// The built-ins that stand in for something that is gone.
 const FALLBACK_THEME: &str = "midnight";
-const FALLBACK_TEMPLATE: &str = "center-top";
+pub(crate) const FALLBACK_TEMPLATE: &str = "center-top";
 const FALLBACK_ART: &str = "midnight-moon";
 const OWN: &str = "your theme";
 

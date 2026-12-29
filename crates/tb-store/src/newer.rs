@@ -12,6 +12,7 @@ use tb_core::settings::{Settings, ShellChoice};
 use tb_core::template::{LineStyle, Template};
 use tb_core::theme::{CursorShape, Theme};
 
+use crate::edit::FALLBACK_TEMPLATE;
 use crate::file::ORIGINALS;
 
 #[derive(Default)]
@@ -20,6 +21,9 @@ pub(crate) struct Kept {
     entries: Vec<(&'static str, Value)>,
     /// Single values replaced by a default: where, what the file said, and the default.
     values: Vec<(&'static str, Value, Value)>,
+    /// Own themes whose template is a skipped one: the theme's id and the template's. The settings
+    /// give them the stand-in, as for any template that is not there.
+    theme_templates: Vec<(Value, Value)>,
 }
 
 impl Kept {
@@ -34,6 +38,14 @@ impl Kept {
         // The original of a skipped theme goes with it, or it would be dropped as left over.
         let themes = kept.ids("own_themes");
         kept.remove_from(file, ORIGINALS, |entry| themes.contains(&entry["id"]));
+
+        let templates = kept.ids("own_templates");
+        for theme in file["own_themes"].as_array().into_iter().flatten() {
+            if templates.contains(&theme["template"]) {
+                let pair = (theme["id"].clone(), theme["template"].clone());
+                kept.theme_templates.push(pair);
+            }
+        }
 
         kept.value::<CursorShape>(file, "/cursor/style/shape");
         kept.value::<LineStyle>(file, "/panes/line");
@@ -57,6 +69,17 @@ impl Kept {
                 && now == default
             {
                 *now = theirs.clone();
+            }
+        }
+        let own = file.get_mut("own_themes").and_then(Value::as_array_mut);
+        for theme in own.into_iter().flatten() {
+            if theme["template"] == FALLBACK_TEMPLATE
+                && let Some((_, theirs)) = self
+                    .theme_templates
+                    .iter()
+                    .find(|(id, _)| *id == theme["id"])
+            {
+                theme["template"] = theirs.clone();
             }
         }
         for (key, entry) in &self.entries {

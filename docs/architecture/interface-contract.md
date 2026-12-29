@@ -152,7 +152,8 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
 - What a newer version of the same settings version added is not damage: list entries (shortcuts,
   own themes, templates, art) and values (`theme`, `template`, cursor shape, pane line and colour,
   shell) with a name this version does not know are left out, show as their defaults, and are
-  written back as they were. A new field on anything but art is still dropped on save, so it needs a new
+  written back as they were. So is the template of an own theme that goes with a skipped template:
+  the theme shows center-top and the file keeps the newer id. A new field on anything but art is still dropped on save, so it needs a new
   `SETTINGS_VERSION`.
 - Piece `x`, `y`, `width` and `height` are limited to `template::MAX_PIECE_*`. A linked settings
   file is followed, also when its target is not there yet or is damaged.
