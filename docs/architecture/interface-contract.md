@@ -187,8 +187,11 @@ Options { width, style: Style::{Symbols, Blocks, Braille}, light_background, inv
 - SVG, PNG, JPEG, WebP, GIF (first frame) and BMP, told apart by content. No file or address outside
   the bytes is read. SVG text, embedded pictures, filters, patterns and markers are not drawn or are
   refused; scripts are never run.
+- An SVG is refused (`TooComplex`) for a `filter` other than `none` wherever it is written, a mask or
+  clip path used inside a mask or clip path or inherited, a `use` that leads back to itself, a style
+  sheet whose selectors use more than two combinators, `+`, attributes or `:first-child`.
 - Limits: 16 MiB a file (SVG 2 MiB), 40 million pixels, and a bound on an SVG's elements, nesting,
-  `use` copies and drawing work.
+  what `use`, clip paths and masks copy, style sheet work and drawing work.
 - `ImageError`: `FileTooLarge`, `Unknown`, `PictureTooLarge`, `Damaged`, `Svg`, `Outside`,
   `TooComplex`, `Blank`.
 - `tb-settings` does not depend on it. It hands `tb-app` the files and options to convert
