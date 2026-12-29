@@ -13,5 +13,9 @@ portable-pty.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 
+# Windows has no process group in front of a terminal; the processes say what runs (BR-term-07).
+[target.'cfg(windows)'.dependencies]
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+
 [lints]
 workspace = true

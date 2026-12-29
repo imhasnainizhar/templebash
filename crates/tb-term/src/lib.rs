@@ -6,8 +6,14 @@
 //! a temporary startup file runs the user's own files and then adds them. Other shells, and bash or
 //! zsh that run a script, give no marks unless the user set them up. Without marks
 //! [`View::at_empty_prompt`] is false, so `/` always reaches the shell, and [`View::cwd`] is `None`.
-//! On Windows [`View::is_busy`] also depends on the marks.
+//!
+//! Any output can hold marks, so they never make a shell look less busy than the system says it is.
+//! On Unix the system knows which program is in front of the terminal. On Windows the shell's child
+//! processes are looked for, when [`View::is_busy`] or [`View::at_empty_prompt`] needs it. A shell
+//! whose programs Windows does not list, such as WSL, is always busy and never at a prompt.
 
+#[cfg(any(windows, test))]
+mod children;
 mod input;
 mod integration;
 mod marks;
@@ -24,8 +30,9 @@ use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Point, Side};
+use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::term::cell::Cell;
 use alacritty_terminal::term::{ClipboardType, Config, Osc52, Term, TermMode, viewport_to_point};
 use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
 use tb_core::geom::{CellPos, GridSize};
@@ -33,7 +40,7 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::ViewId;
 use tb_core::input::{CellSide, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 
-use crate::marks::{Mark, Phase, Prompt, Scanner};
+use crate::marks::{Mark, OscLimit, Phase, Prompt, Scanner};
 use crate::opening::Opening;
 use crate::pty::Pty;
 
@@ -43,6 +50,10 @@ const POLL_BUDGET: Duration = Duration::from_millis(8);
 const EXIT_PATIENCE: Duration = Duration::from_secs(1);
 /// The most rows one scroll event sends to a program.
 const MAX_SCROLL_REPORTS: u32 = 64;
+/// The longest title that is kept, in bytes.
+const TITLE_MAX: usize = 1024;
+/// The most combining marks that one cell keeps.
+const MARKS_MAX: usize = 16;
 
 /// The program a view runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,6 +194,9 @@ pub struct View {
     /// For `feed_output`, so that it cannot land inside a sequence from the program.
     local_parser: Processor,
     scanner: Scanner,
+    osc_limit: OscLimit,
+    /// The program that was in front when bracketed paste was last turned on.
+    paste_owner: Option<u32>,
     prompt: Prompt,
     pending: Pending,
     title: Option<String>,
@@ -223,6 +237,8 @@ impl View {
             parser: Processor::new(),
             local_parser: Processor::new(),
             scanner: Scanner::default(),
+            osc_limit: OscLimit::default(),
+            paste_owner: None,
             prompt: Prompt::default(),
             pending: Pending::default(),
             title: None,
@@ -260,6 +276,7 @@ impl View {
         let timeout = self.parser.sync_timeout().sync_timeout();
         if timeout.is_some_and(|at| at <= Instant::now()) {
             self.parser.stop_sync(&mut self.term);
+            self.trim_marks();
             self.handle_events();
             drew = true;
         }
@@ -294,8 +311,30 @@ impl View {
         events
     }
 
-    /// Draws output of the program and notes the marks in it.
+    /// Draws output of the program, within the limits on what the grid keeps.
     fn advance(&mut self, mut bytes: &[u8]) {
+        // Combining marks are never ASCII.
+        let marks = !bytes.is_ascii();
+        loop {
+            let (end, cut) = self.osc_limit.take(bytes);
+            let (now, rest) = bytes.split_at(end);
+            self.draw(now);
+            if !cut {
+                break;
+            }
+            // CAN ends the sequence and the parsers obey what they have of it; the `!` spoils the
+            // base64 of a clipboard copy, so that half a text is not copied.
+            self.draw(b"!\x18");
+            bytes = rest;
+        }
+        if marks {
+            self.trim_marks();
+        }
+        self.handle_events();
+    }
+
+    /// Draws `bytes` and notes the marks in them.
+    fn draw(&mut self, mut bytes: &[u8]) {
         while !bytes.is_empty() {
             let (read, mark) = self.scanner.next(bytes);
             let read = if read == 0 { bytes.len() } else { read };
@@ -307,6 +346,7 @@ impl View {
                     self.cwd = Some(dir);
                     self.pending.cwd = true;
                 }
+                Some(Mark::BracketedPaste) => self.paste_owner = self.pty.front(),
                 Some(mark) => {
                     if matches!(mark, Mark::Running) {
                         self.opening = None;
@@ -320,7 +360,30 @@ impl View {
                 None => {}
             }
         }
-        self.handle_events();
+    }
+
+    /// Cuts the combining marks on the screen down to `MARKS_MAX`: the grid has no limit of its own.
+    fn trim_marks(&mut self) {
+        let grid = self.term.grid_mut();
+        for line in 0..grid.screen_lines() as i32 {
+            for col in 0..grid.columns() {
+                let cell = &mut grid[Line(line)][Column(col)];
+                let Some(marks) = cell.zerowidth().filter(|m| m.len() > MARKS_MAX) else {
+                    continue;
+                };
+                let mut trimmed = Cell::default();
+                for &mark in &marks[..MARKS_MAX] {
+                    trimmed.push_zerowidth(mark);
+                }
+                trimmed.c = cell.c;
+                trimmed.fg = cell.fg;
+                trimmed.bg = cell.bg;
+                trimmed.flags = cell.flags;
+                trimmed.set_underline_color(cell.underline_color());
+                trimmed.set_hyperlink(cell.hyperlink());
+                *cell = trimmed;
+            }
+        }
     }
 
     fn handle_events(&mut self) {
@@ -333,7 +396,8 @@ impl View {
                         self.pty.reply(reply(color));
                     }
                 }
-                Event::Title(title) => {
+                Event::Title(mut title) => {
+                    title.truncate(title.floor_char_boundary(TITLE_MAX));
                     self.title = Some(title);
                     self.pending.title = Some(self.title.clone());
                 }
@@ -368,7 +432,7 @@ impl View {
     fn type_in(&mut self, bytes: Vec<u8>) -> Result<(), TermError> {
         // Enter runs the line, for a shell that gives no marks. A bracketed paste runs nothing.
         let enter = bytes.contains(&b'\r') && !bytes.starts_with(b"\x1b");
-        if enter && !(bytes == b"\r" && self.at_empty_prompt()) {
+        if enter && self.opening.is_some() && !(bytes == b"\r" && self.at_empty_prompt()) {
             self.opening = None;
         }
         self.pty.write(bytes)?;
@@ -541,7 +605,16 @@ impl View {
 
     /// True for a line break into a program without bracketed paste (BR-term-14).
     pub fn paste_needs_confirmation(&self, text: &str) -> bool {
-        !self.term.mode().contains(TermMode::BRACKETED_PASTE) && input::has_line_break(text)
+        !self.bracketed_paste() && input::has_line_break(text)
+    }
+
+    /// Bracketed paste is on, and was not left on by a program that is no longer in front, such as
+    /// an `ssh` that lost its connection. Windows cannot tell which program turned it on.
+    fn bracketed_paste(&self) -> bool {
+        self.term.mode().contains(TermMode::BRACKETED_PASTE)
+            && self
+                .paste_owner
+                .is_none_or(|owner| self.pty.front() == Some(owner))
     }
 
     /// Pastes without asking.
@@ -549,8 +622,7 @@ impl View {
         if text.is_empty() {
             return Ok(());
         }
-        let bracketed = self.term.mode().contains(TermMode::BRACKETED_PASTE);
-        self.type_in(input::paste(bracketed, text))
+        self.type_in(input::paste(self.bracketed_paste(), text))
     }
 
     /// Draws `bytes` on the screen as if the program had written them. The shell does not see them.
@@ -562,7 +634,9 @@ impl View {
 
     pub fn resize(&mut self, size: GridSize) -> Result<(), TermError> {
         let size = Size::new(size);
-        let was_empty = self.at_empty_prompt();
+        // Not `at_empty_prompt`: on Windows it lists the processes, and a resize comes often.
+        let was_empty =
+            self.empty_prompt() && (cfg!(windows) || !self.pty.other_program_in_front());
         let changed = size.0 != self.size();
         self.term.resize(size);
         // Reflow moves the prompt.
@@ -593,7 +667,14 @@ impl View {
     }
 
     /// The shell shows a prompt with nothing typed, outside a full screen program (BR-term-10).
+    ///
+    /// On Windows this can list the processes: ask when the user does something, not every frame.
     pub fn at_empty_prompt(&self) -> bool {
+        self.empty_prompt() && !self.pty.other_program_in_front()
+    }
+
+    /// What the marks and the screen say about an empty prompt. Any output can forge a mark.
+    fn empty_prompt(&self) -> bool {
         let grid = self.term.grid();
         let cursor = &grid.cursor;
         // A right prompt is far from the cursor; typed text starts at it.
@@ -605,12 +686,13 @@ impl View {
             && !self.prompt.unanswered
             && self.pty.shared.exit.get().is_none()
             && !self.term.mode().contains(TermMode::ALT_SCREEN)
-            && !self.pty.other_program_in_front()
             && self.prompt.start == self.cursor_in_history()
             && blank
     }
 
     /// A program other than the shell is running (BR-term-07).
+    ///
+    /// On Windows this can list the processes: ask when the user does something, not every frame.
     pub fn is_busy(&self) -> bool {
         self.pty.shared.exit.get().is_none()
             && (self.prompt.phase == Phase::Running

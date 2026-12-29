@@ -1,6 +1,7 @@
 //! Prompt marks (OSC 133) and the folder report (OSC 7), and what they say about the prompt.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use alacritty_terminal::vte;
 
@@ -16,7 +17,12 @@ pub(crate) enum Mark {
     Done,
     /// 7: the shell's folder.
     Cwd(PathBuf),
+    /// The program turned bracketed paste on.
+    BracketedPaste,
 }
+
+/// The longest folder that is kept, in bytes.
+const FOLDER_MAX: usize = 1024;
 
 /// Watches the output for marks, beside the grid's own parser.
 #[derive(Default)]
@@ -38,6 +44,12 @@ impl Scanner {
 }
 
 impl vte::Perform for Found {
+    fn csi_dispatch(&mut self, params: &vte::Params, inter: &[u8], ignore: bool, action: char) {
+        if action == 'h' && inter == b"?" && !ignore && params.iter().any(|p| p == [2004]) {
+            self.0 = Some(Mark::BracketedPaste);
+        }
+    }
+
     fn osc_dispatch(&mut self, params: &[&[u8]], _bell_terminated: bool) {
         self.0 = match params {
             [b"133", kind, ..] => match kind.first() {
@@ -58,10 +70,14 @@ impl vte::Perform for Found {
     }
 }
 
-/// The path of a `file://host/path` URL, percent decoded. The host is not checked.
+/// The path of a `file://host/path` URL, percent decoded. Any output can hold one, so only a
+/// folder of this machine is kept.
 fn folder(url: &[u8]) -> Option<PathBuf> {
     let rest = url.strip_prefix(b"file://")?;
-    let mut rest = &rest[rest.iter().position(|&b| b == b'/')?..];
+    let (host, mut rest) = rest.split_at(rest.iter().position(|&b| b == b'/')?);
+    if !this_machine(host) {
+        return None;
+    }
     let mut path = Vec::with_capacity(rest.len());
     while let Some((&byte, tail)) = rest.split_first() {
         let escaped = tail
@@ -80,7 +96,37 @@ fn folder(url: &[u8]) -> Option<PathBuf> {
             }
         }
     }
+    let separator = |b: &u8| matches!(b, b'/' | b'\\');
+    // Two of them start the name of another machine, which opening the folder would connect to.
+    if path.len() > FOLDER_MAX
+        || path.iter().take_while(|b| separator(b)).count() > 1
+        || String::from_utf8_lossy(&path).chars().any(char::is_control)
+    {
+        return None;
+    }
     native(path)
+}
+
+fn this_machine(host: &[u8]) -> bool {
+    static NAME: OnceLock<Option<String>> = OnceLock::new();
+    host.is_empty()
+        || host.eq_ignore_ascii_case(b"localhost")
+        || NAME
+            .get_or_init(machine_name)
+            .as_ref()
+            .is_some_and(|name| host.eq_ignore_ascii_case(name.as_bytes()))
+}
+
+fn machine_name() -> Option<String> {
+    let name = if cfg!(windows) {
+        std::env::var("COMPUTERNAME").ok()?
+    } else if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/sys/kernel/hostname").ok()?
+    } else {
+        let output = std::process::Command::new("/bin/hostname").output().ok()?;
+        String::from_utf8(output.stdout).ok()?
+    };
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
 }
 
 #[cfg(unix)]
@@ -92,9 +138,82 @@ fn native(path: Vec<u8>) -> Option<PathBuf> {
 #[cfg(windows)]
 fn native(path: Vec<u8>) -> Option<PathBuf> {
     let path = String::from_utf8(path).ok()?;
-    // `/C:/Users` is `C:/Users`.
-    let drive = path.as_bytes().get(2) == Some(&b':');
-    Some(if drive { path[1..].into() } else { path.into() })
+    drive_path(&path).map(PathBuf::from)
+}
+
+/// `C:/Users` from `/C:/Users`. Windows takes no folder without a drive letter.
+#[cfg(any(windows, test))]
+fn drive_path(path: &str) -> Option<&str> {
+    let path = path.strip_prefix('/')?;
+    match path.as_bytes() {
+        [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic() => Some(path),
+        _ => None,
+    }
+}
+
+/// The longest OSC sequence that the parsers are given. A clipboard copy is the longest real one.
+const OSC_MAX: usize = 4 << 20;
+/// For titles, which the grid's title stack keeps thousands of, and links, which every cell keeps.
+const OSC_SHORT_MAX: usize = 8 << 10;
+
+/// Follows the OSC sequences in the output. Both parsers keep such a sequence whole, so one that
+/// goes on for ever must be cut.
+#[derive(Default)]
+pub(crate) enum OscLimit {
+    #[default]
+    Outside,
+    Escape,
+    Inside {
+        len: usize,
+        head: [u8; 2],
+    },
+}
+
+impl OscLimit {
+    /// Returns how many of `bytes` the parsers may have, and whether to then cut the sequence.
+    pub(crate) fn take(&mut self, bytes: &[u8]) -> (usize, bool) {
+        let mut at = 0;
+        while at < bytes.len() {
+            match self {
+                Self::Outside => match bytes[at..].iter().position(|&b| b == 0x1b) {
+                    Some(escape) => {
+                        at += escape;
+                        *self = Self::Escape;
+                    }
+                    None => break,
+                },
+                Self::Escape => match bytes[at] {
+                    b']' => {
+                        *self = Self::Inside {
+                            len: 0,
+                            head: [0; 2],
+                        }
+                    }
+                    0x18 | 0x1a | 0x20..=0x7e => *self = Self::Outside,
+                    _ => {}
+                },
+                Self::Inside { len, head } => match bytes[at] {
+                    0x07 | 0x18 | 0x1a => *self = Self::Outside,
+                    0x1b => *self = Self::Escape,
+                    // The parsers drop the other control characters.
+                    0x00..=0x1f => {}
+                    byte => {
+                        if let Some(first) = head.get_mut(*len) {
+                            *first = byte;
+                        }
+                        *len += 1;
+                        let short = matches!(head, [b'0' | b'2' | b'8', b';']);
+                        if *len > if short { OSC_SHORT_MAX } else { OSC_MAX } {
+                            *self = Self::Outside;
+                            return (at, true);
+                        }
+                    }
+                },
+            }
+            at += 1;
+        }
+        (bytes.len(), false)
+    }
 }
 
 /// Where the shell is in its prompt cycle.
@@ -131,7 +250,7 @@ impl Prompt {
             }
             Mark::Running => Phase::Running,
             Mark::Done => Phase::Done,
-            Mark::Cwd(_) => return,
+            Mark::Cwd(_) | Mark::BracketedPaste => return,
         };
     }
 
@@ -147,5 +266,19 @@ impl Prompt {
     pub(crate) fn sent(&mut self) {
         self.unanswered = true;
         self.untouched = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Bug: on Windows a folder without a drive letter can name another machine.
+    #[test]
+    fn windows_takes_only_a_folder_with_a_drive_letter() {
+        assert_eq!(drive_path("/C:/Users"), Some("C:/Users"));
+        for path in ["/tmp", "/??/UNC/host/share", "/C:", "/C:Users", "/::/x"] {
+            assert_eq!(drive_path(path), None, "{path}");
+        }
     }
 }
