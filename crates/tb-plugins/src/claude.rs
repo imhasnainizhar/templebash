@@ -4,9 +4,10 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use crate::catalog::parse_catalog;
 use crate::{
-    Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool, change,
-    process,
+    Catalog, Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool,
+    change, process,
 };
 
 pub struct Claude {
@@ -48,6 +49,12 @@ fn parse(text: String) -> Listing {
     )
 }
 
+impl Claude {
+    fn command(&self, args: &[&str]) -> Result<String, PluginError> {
+        process::run(Tool::Claude, &self.program, args, &self.limits)
+    }
+}
+
 impl PluginAdapter for Claude {
     fn tool(&self) -> Tool {
         Tool::Claude
@@ -58,8 +65,7 @@ impl PluginAdapter for Claude {
     }
 
     fn list(&self) -> Result<Listing, PluginError> {
-        let args = ["plugin", "list", "--json"];
-        process::run(Tool::Claude, &self.program, &args, &self.limits).map(parse)
+        self.command(&["plugin", "list", "--json"]).map(parse)
     }
 
     fn run(&self, action: &PluginAction) -> Result<(), PluginError> {
@@ -70,9 +76,14 @@ impl PluginAdapter for Claude {
             PluginAction::Disable(_) => "disable",
             PluginAction::Update(_) => "update",
         };
+        // No `--yes`: a tool that asks to be confirmed fails with what it asks.
         change(self, action, |id| {
-            let args = ["plugin", verb, id];
-            process::run(Tool::Claude, &self.program, &args, &self.limits).map(drop)
+            self.command(&["plugin", verb, id]).map(drop)
         })
+    }
+
+    fn available(&self) -> Result<Catalog, PluginError> {
+        self.command(&["plugin", "list", "--available", "--json"])
+            .map(|text| parse_catalog(Tool::Claude, text))
     }
 }

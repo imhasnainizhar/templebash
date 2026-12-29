@@ -3,6 +3,7 @@
 //! Every call blocks until the tool answers, so run it off the event loop. Keep the
 //! adapter's [`Cancel`] to stop it from the UI thread.
 
+mod catalog;
 mod claude;
 mod codex;
 mod find;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+pub use catalog::{AvailablePlugin, Catalog};
 pub use claude::Claude;
 pub use codex::Codex;
 pub use find::{codex_config, search_dirs};
@@ -130,6 +132,8 @@ pub trait PluginAdapter: Send {
     fn list(&self) -> Result<Listing, PluginError>;
     /// `Ok` only when a new listing shows the change (BR-plug-07).
     fn run(&self, action: &PluginAction) -> Result<(), PluginError>;
+    /// The plugins that can be added with [`PluginAction::Add`].
+    fn available(&self) -> Result<Catalog, PluginError>;
 }
 
 /// The adapters of this computer's tools.

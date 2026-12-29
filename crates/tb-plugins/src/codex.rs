@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
+use crate::catalog::parse_catalog;
 use crate::{
-    Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool, change,
-    process,
+    Catalog, Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool,
+    change, process,
 };
 
 pub struct Codex {
@@ -53,6 +54,12 @@ fn parse(text: String) -> Listing {
     )
 }
 
+impl Codex {
+    fn command(&self, args: &[&str]) -> Result<String, PluginError> {
+        process::run(Tool::Codex, &self.program, args, &self.limits)
+    }
+}
+
 impl PluginAdapter for Codex {
     fn tool(&self) -> Tool {
         Tool::Codex
@@ -63,15 +70,11 @@ impl PluginAdapter for Codex {
     }
 
     fn list(&self) -> Result<Listing, PluginError> {
-        let args = ["plugin", "list", "--json"];
-        process::run(Tool::Codex, &self.program, &args, &self.limits).map(parse)
+        self.command(&["plugin", "list", "--json"]).map(parse)
     }
 
     fn run(&self, action: &PluginAction) -> Result<(), PluginError> {
-        let command = |verb: &str, id: &str| {
-            let args = ["plugin", verb, id];
-            process::run(Tool::Codex, &self.program, &args, &self.limits).map(drop)
-        };
+        let command = |verb: &str, id: &str| self.command(&["plugin", verb, id]).map(drop);
         match action {
             PluginAction::Add(_) => change(self, action, |id| command("add", id)),
             PluginAction::Remove(_) => change(self, action, |id| command("remove", id)),
@@ -84,6 +87,11 @@ impl PluginAdapter for Codex {
             // Codex refreshes whole marketplaces, not single plugins.
             PluginAction::Update(_) => Err(PluginError::Unsupported(Tool::Codex)),
         }
+    }
+
+    fn available(&self) -> Result<Catalog, PluginError> {
+        self.command(&["plugin", "list", "--available", "--json"])
+            .map(|text| parse_catalog(Tool::Codex, text))
     }
 }
 
