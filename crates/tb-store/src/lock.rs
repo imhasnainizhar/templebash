@@ -12,6 +12,8 @@ use crate::file;
 /// How long a save waits for a lock that is not let go.
 const WAIT: Duration = Duration::from_secs(1);
 const PAUSE: Duration = Duration::from_millis(5);
+/// `ERROR_SHARING_VIOLATION` of Windows.
+const SHARING_VIOLATION: i32 = 32;
 
 pub(crate) struct Lock {
     path: PathBuf,
@@ -41,8 +43,7 @@ pub(crate) fn hold(settings: &Path) -> Option<Lock> {
                 Ok(()) | Err(TryLockError::WouldBlock) => {}
                 Err(TryLockError::Error(_)) => return None,
             },
-            // Windows, while the last holder's delete goes through.
-            Err(e) if cfg!(windows) && e.kind() == io::ErrorKind::PermissionDenied => {}
+            Err(e) if cfg!(windows) && being_removed(&e) => {}
             Err(_) => return None,
         }
         if since.elapsed() >= WAIT {
@@ -50,6 +51,13 @@ pub(crate) fn hold(settings: &Path) -> Option<Lock> {
         }
         thread::sleep(PAUSE);
     }
+}
+
+/// Windows, while the last holder's delete goes through: first the handle that deletes shuts ours
+/// out, then the name is refused until the file is gone. Neither frees the lock for this save.
+fn being_removed(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::PermissionDenied
+        || error.raw_os_error() == Some(SHARING_VIOLATION)
 }
 
 fn open(path: &Path) -> io::Result<File> {
