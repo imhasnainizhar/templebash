@@ -3,16 +3,16 @@
 
   speed.py <templebash binary>
 
-NF-scope-04: from starting the program to the shell's first prompt. The window
-and the renderer are up by then, because the shell starts after them; drawing the
-prompt itself is not timed.
+NF-scope-04: from starting the program to the first frame that shows the shell's
+output, which is its first prompt. templebash marks that frame by creating the
+empty file named by TEMPLEBASH_READY_FILE; a build that does not fails here.
 
 NF-scope-05, Linux only (needs an X server and xdotool): while `cat` prints a
 100 MB text file, press Enter and time how long the shell takes to get it.
 How smoothly the window draws meanwhile is not measured.
 
-The shell's startup file, in a throwaway home folder, reports both by writing
-empty files.
+The shell's startup file, in a throwaway home folder, also writes empty files:
+when it reaches its prompt, and for each line it reads during the flood.
 """
 
 import os
@@ -46,13 +46,13 @@ while IFS= read -r line; do n=$((n + 1)); : >"$TB_MARK.$n"; done
 """
 
 
-def wait_for(path, app, seconds, home):
+def wait_for(path, app, seconds, home, why=lambda: ""):
     end = time.monotonic() + seconds
     while not path.exists():
         if app.poll() is not None or time.monotonic() > end:
             logs = "".join(p.read_text(errors="replace") for p in home.rglob("templebash.log"))
             state = "exited" if app.poll() is not None else "is still running"
-            sys.exit(f"speed: no {path.name}; templebash {state} (limit {seconds} s)\n{logs}")
+            sys.exit(f"speed: no {path.name}; templebash {state} (limit {seconds} s)\n{why()}{logs}")
         time.sleep(0.002)
 
 
@@ -67,7 +67,7 @@ def start(binary, home, startup, **extra):
         env.pop("ZDOTDIR", None)
         env["XDG_CONFIG_HOME"] = str(home / ".config")
         env["SHELL"] = "/bin/zsh" if sys.platform == "darwin" else "/bin/bash"
-    for old in home.glob("mark*"):
+    for old in [*home.glob("mark*"), *home.glob("ready")]:
         old.unlink()
     return subprocess.Popen([binary], env=env, cwd=home)
 
@@ -77,19 +77,30 @@ def stop(app):
     app.wait()
 
 
+def not_ready(home):
+    if not (home / "mark").exists():
+        return "The shell did not reach its prompt.\n"
+    return (
+        "The shell reached its prompt, but templebash did not create the file named by "
+        "TEMPLEBASH_READY_FILE: this build does not support it, or it drew no frame "
+        "with the shell's output.\n"
+    )
+
+
 def first_prompt(binary, home):
+    ready = home / "ready"
     times = []
     for _ in range(RUNS):
         began = time.monotonic()
-        app = start(binary, home, PROMPT_HOOK[sys.platform])
+        app = start(binary, home, PROMPT_HOOK[sys.platform], TEMPLEBASH_READY_FILE=str(ready))
         try:
-            wait_for(home / "mark", app, 30, home)
+            wait_for(ready, app, 30, home, lambda: not_ready(home))
             times.append(time.monotonic() - began)
         finally:
             stop(app)
     median = statistics.median(times)
     each = " ".join(f"{t:.3f}" for t in times)
-    report(f"NF-scope-04 first prompt: median {median:.3f} s, limit {PROMPT_LIMIT:.0f} s (runs: {each})")
+    report(f"NF-scope-04 first prompt on screen: median {median:.3f} s, limit {PROMPT_LIMIT:.0f} s (runs: {each})")
     return median <= PROMPT_LIMIT
 
 
@@ -137,6 +148,8 @@ def main():
     binary = str(Path(sys.argv[1]).resolve())
     home = Path(tempfile.mkdtemp(prefix="tb speed "))
     try:
+        # Without it, Ubuntu prints a sudo hint before the first prompt.
+        (home / ".hushlogin").touch()
         ok = first_prompt(binary, home)
         if sys.platform == "linux":
             ok = input_during_flood(binary, home) and ok
