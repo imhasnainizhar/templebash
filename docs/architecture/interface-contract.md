@@ -118,6 +118,8 @@ Store::open(path: PathBuf, clock: Arc<dyn Clock>) -> (Store, Option<LoadProblem>
 store.snapshot() -> Arc<Settings>,  path()
 store.apply(Change) -> Result<Applied { new_theme, new_template }, StoreError>
 store.undo() / redo() -> Result<bool, StoreError>,  can_undo(), can_redo()
+Change::AddPicture(Vec<TextArt>) | RemovePicture(ArtId) | RenamePicture(ArtId, String)
+                                             // a picture with its smaller versions, one undo step
 export_theme(&Theme) -> String
 import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::AddTheme
 ```

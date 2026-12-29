@@ -185,11 +185,18 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             for art in &own {
                 let in_use = matches!(used, Some(ArtSource::Piece(id)) if *id == art.id);
                 card(ui, &art.name, in_use, art, colors, |ui| {
+                    let field = format!("Name of {}", art.id.0);
+                    if let Some(name) = page.typing.field(ui, &field, &art.name, 160.0)
+                        && !name.trim().is_empty()
+                    {
+                        let rename = Change::RenamePicture(art.id.clone(), name);
+                        out.push(Request::Apply(rename));
+                    }
                     if kit::button(ui, "Use on start screen").clicked() {
                         use_on_start(page, template, ArtSource::Piece(art.id.clone()), art, out);
                     }
                     if kit::button(ui, "Remove").clicked() {
-                        remove(settings, art, out);
+                        out.push(Request::Apply(Change::RemovePicture(art.id.clone())));
                     }
                 });
             }
@@ -392,14 +399,15 @@ fn add(settings: &Settings, state: &State, out: &mut Vec<Request>) {
             name => name,
         };
         // The smallest first, so that no piece names one that is not there yet.
-        for piece in pieces.iter().rev() {
+        let added = pieces.iter().rev().map(|piece| {
             let mut piece = piece.clone();
             piece.id = rename(&piece.id);
             piece.fallback = piece.fallback.as_ref().map(&rename);
             piece.name = name.into();
             taken.insert(piece.id.0.clone());
-            out.push(Request::Apply(Change::AddArt(piece)));
-        }
+            piece
+        });
+        out.push(Request::Apply(Change::AddPicture(added.collect())));
     }
 }
 
@@ -412,18 +420,6 @@ fn own_pictures(settings: &Settings) -> Vec<&TextArt> {
         .collect();
     let main = |a: &&TextArt| !smaller.contains(&a.id);
     settings.own_art.iter().filter(main).collect()
-}
-
-/// Removes a picture with its smaller versions.
-fn remove(settings: &Settings, art: &TextArt, out: &mut Vec<Request>) {
-    let mut next = Some(art);
-    // A bounded walk, so that two pieces that name each other cannot loop.
-    let mut seen = HashSet::new();
-    while let Some(art) = next.filter(|a| seen.insert(&a.id)) {
-        out.push(Request::Apply(Change::RemoveArt(art.id.clone())));
-        let smaller = art.fallback.as_ref();
-        next = smaller.and_then(|id| settings.own_art.iter().find(|a| &a.id == id));
-    }
 }
 
 fn find<'a>(settings: &'a Settings, id: &ArtId) -> Option<&'a TextArt> {

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
+use tb_core::art::TextArt;
 use tb_core::builtin;
 use tb_core::change::{Change, ColorSlot, TemplateEdit, ThemeEdit};
 use tb_core::id::{ArtId, TemplateId, ThemeId};
@@ -14,6 +15,8 @@ use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
 use crate::{Applied, StoreError};
 
 const MAX_TEMPLATE_NAME: usize = 28;
+/// As long as the name field of Text art.
+const MAX_ART_NAME: usize = 24;
 /// The built-ins that stand in for something that is gone.
 const FALLBACK_THEME: &str = "midnight";
 const FALLBACK_TEMPLATE: &str = "center-top";
@@ -224,13 +227,28 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
         }
         Change::EditTemplate(id, edit) => applied.new_template = edit_template(s, id, edit)?,
         Change::DeleteTemplate(id) => delete_template(s, originals, id)?,
-        Change::AddArt(art) => {
-            if s.own_art.iter().any(|a| a.id == art.id) {
-                return Err(StoreError::Invalid("there is art with that id already"));
-            }
-            s.own_art.push(art.clone());
-        }
+        Change::AddArt(art) => add_art(s, art)?,
         Change::RemoveArt(id) => remove_art(s, originals, id)?,
+        Change::AddPicture(pieces) => {
+            for piece in pieces {
+                add_art(s, piece)?;
+            }
+        }
+        Change::RemovePicture(id) => {
+            for id in picture(s, id)? {
+                remove_art(s, originals, &id)?;
+            }
+        }
+        Change::RenamePicture(id, name) => {
+            let name = clean_name(name, MAX_ART_NAME);
+            if name.is_empty() {
+                return Err(StoreError::Invalid("a name cannot be empty"));
+            }
+            let ids = picture(s, id)?;
+            for art in s.own_art.iter_mut().filter(|a| ids.contains(&a.id)) {
+                art.name.clone_from(&name);
+            }
+        }
         Change::SetFontSize(size) => s.font_size = *size,
         Change::SetCursor(cursor) => s.cursor = *cursor,
         Change::SetStartScreen(on) => s.start_screen = *on,
@@ -441,6 +459,32 @@ fn delete_template(
     Ok(())
 }
 
+fn add_art(s: &mut Settings, art: &TextArt) -> Result<(), StoreError> {
+    if s.own_art.iter().any(|a| a.id == art.id) {
+        return Err(StoreError::Invalid("there is art with that id already"));
+    }
+    s.own_art.push(art.clone());
+    Ok(())
+}
+
+/// The id of the user's piece `id` and of its smaller versions.
+fn picture(s: &Settings, id: &ArtId) -> Result<Vec<ArtId>, StoreError> {
+    let mut ids: Vec<ArtId> = Vec::new();
+    let mut next = Some(id);
+    // Stops at a repeat, so that two pieces that name each other cannot loop.
+    while let Some(art) = next
+        .filter(|id| !ids.contains(id))
+        .and_then(|id| s.own_art.iter().find(|a| &a.id == id))
+    {
+        ids.push(art.id.clone());
+        next = art.fallback.as_ref();
+    }
+    if ids.is_empty() {
+        return Err(StoreError::Invalid("there is no such art of yours"));
+    }
+    Ok(ids)
+}
+
 fn remove_art(
     s: &mut Settings,
     originals: &mut BTreeMap<ThemeId, Theme>,
@@ -492,6 +536,7 @@ pub(crate) fn merge_key(change: &Change, applied: &Applied) -> Option<String> {
         }
         Change::SelectTheme(_) => "select theme".into(),
         Change::SelectTemplate(_) => "select template".into(),
+        Change::RenamePicture(id, _) => format!("picture {id:?} name"),
         Change::SetFontSize(_) => "font size".into(),
         Change::SetCursor(_) => "cursor".into(),
         Change::SetStartScreen(_) => "start screen".into(),
@@ -506,6 +551,8 @@ pub(crate) fn merge_key(change: &Change, applied: &Applied) -> Option<String> {
         | Change::DeleteTemplate(_)
         | Change::AddArt(_)
         | Change::RemoveArt(_)
+        | Change::AddPicture(_)
+        | Change::RemovePicture(_)
         | Change::SetSetupDone(_) => return None,
     })
 }
