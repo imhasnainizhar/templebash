@@ -41,7 +41,7 @@ pub fn current(settings: &Settings) -> &Template {
 fn sample_values() -> HashMap<Field, String> {
     use Field::*;
     [
-        (App, "0.1"),
+        (App, env!("CARGO_PKG_VERSION")),
         (Greeting, "Welcome, demo"),
         (User, "demo"),
         (Host, "demo-pc"),
@@ -251,12 +251,42 @@ pub fn paint(painter: &Painter, at: Pos2, canvas: &Canvas, cell: Vec2, theme: &T
                 continue;
             }
             let ink = color(colors.role(each.role));
+            if is_braille(each.ch) {
+                dots(painter, pos2(left, top), cell.x, each.ch, ink);
+                continue;
+            }
             let text = each.ch.to_string();
             painter.text(pos2(left, top), Align2::LEFT_TOP, &text, font.clone(), ink);
             if each.bold {
                 let heavy = pos2(left, top) + vec2(0.4, 0.0);
                 painter.text(heavy, Align2::LEFT_TOP, &text, font.clone(), ink);
             }
+        }
+    }
+}
+
+pub fn is_braille(ch: char) -> bool {
+    ('\u{2800}'..='\u{28ff}').contains(&ch)
+}
+
+/// A braille character as its dots, in a cell `wide` across with its left top at `at`.
+pub fn dots(painter: &Painter, at: Pos2, wide: f32, ch: char, ink: Color32) {
+    let bits = u32::from(ch) - 0x2800;
+    let places = [
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (1, 0),
+        (1, 1),
+        (1, 2),
+        (0, 3),
+        (1, 3),
+    ];
+    let side = (wide * 0.3).max(0.7);
+    for (bit, (x, y)) in places.into_iter().enumerate() {
+        if bits & (1 << bit) != 0 {
+            let centre = at + vec2((x as f32 + 0.5) * wide / 2.0, (y as f32 + 0.5) * wide / 2.0);
+            painter.rect_filled(Rect::from_center_size(centre, vec2(side, side)), 0.0, ink);
         }
     }
 }

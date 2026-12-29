@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use egui::{Color32, FontId, Frame, Margin, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
+use egui::{FontId, Frame, Margin, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 use tb_core::art::{self, ArtSize, ArtTheme, Technique, TextArt};
 use tb_core::change::{Change, TemplateEdit};
 use tb_core::color::ColorRole;
@@ -14,6 +14,7 @@ use tb_core::template::{ArtColor, ArtSource, Charset, DESIGN_COLUMNS, Piece, Pie
 use tb_core::theme::ThemeColors;
 
 use crate::kit::{self, color};
+use crate::layout_screen as screen;
 use crate::{Request, Section, SettingsUi, themes};
 
 /// Pictures waiting to be added at one time.
@@ -244,7 +245,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             }
         });
         let theme_art = &themes::current(settings).art;
-        let theme_art = find(settings, theme_art);
+        let theme_art = screen::find_art(settings, theme_art);
         if let Some(art) = theme_art {
             let in_use = used == Some(&ArtSource::Theme);
             grid(ui, &[art], |ui, art| {
@@ -460,11 +461,6 @@ fn own_pictures(settings: &Settings) -> Vec<&TextArt> {
     settings.own_art.iter().filter(main).collect()
 }
 
-fn find<'a>(settings: &'a Settings, id: &ArtId) -> Option<&'a TextArt> {
-    let all = settings.own_art.iter().chain(art::library());
-    all.into_iter().find(|a| &a.id == id)
-}
-
 /// What the art piece of `template` shows.
 fn art_source(template: &Template) -> Option<&ArtSource> {
     template.pieces.iter().find_map(|p| match &p.kind {
@@ -620,34 +616,13 @@ fn draw(ui: &mut Ui, art: &TextArt, colors: &ThemeColors) {
             let role = ColorRole::from_art_code(code).unwrap_or(ColorRole::Text);
             let ink = color(colors.role(role));
             // The font has no braille: its dots are painted.
-            if ('\u{2800}'..='\u{28ff}').contains(&ch) {
-                dots(&painter, at, wide, ch, ink);
+            if screen::is_braille(ch) {
+                screen::dots(&painter, at, wide, ch, ink);
             } else if ch != ' ' {
                 // One at a time: the font would join `==` or `++` into one sign.
                 let middle = at + vec2(wide / 2.0, tall / 2.0);
                 painter.text(middle, egui::Align2::CENTER_CENTER, ch, font.clone(), ink);
             }
-        }
-    }
-}
-
-fn dots(painter: &egui::Painter, at: egui::Pos2, wide: f32, ch: char, ink: Color32) {
-    let bits = u32::from(ch) - 0x2800;
-    let places = [
-        (0, 0),
-        (0, 1),
-        (0, 2),
-        (1, 0),
-        (1, 1),
-        (1, 2),
-        (0, 3),
-        (1, 3),
-    ];
-    let side = (wide * 0.3).max(0.7);
-    for (bit, (x, y)) in places.into_iter().enumerate() {
-        if bits & (1 << bit) != 0 {
-            let centre = at + vec2((x as f32 + 0.5) * wide / 2.0, (y as f32 + 0.5) * wide / 2.0);
-            painter.rect_filled(Rect::from_center_size(centre, vec2(side, side)), 0.0, ink);
         }
     }
 }
