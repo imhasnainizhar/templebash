@@ -2,8 +2,9 @@
 //!
 //! Everything typed goes to the shell as usual, so a path arrives exactly as typed. The menu only
 //! keeps a copy of the line. When a command is picked, that many characters are erased first.
-//! Enter is the shell's too until two letters are typed or a line is chosen, and Tab until the
-//! arrows move the highlight, so that it completes a path as it does anywhere else.
+//! Enter is the shell's too until a line is chosen, or two letters or more are typed that start a
+//! command's name, and Tab until the arrows move the highlight, so that it completes a path as it
+//! does anywhere else.
 
 use std::path::Path;
 
@@ -85,18 +86,23 @@ fn is_path(query: &str) -> bool {
 }
 
 impl Slash {
-    /// Enter runs the highlighted line, instead of going to the shell with the text (BH-term-09).
-    fn runs_on_enter(&self) -> bool {
+    /// Enter runs the highlighted line of `entries`, instead of going to the shell with the text
+    /// (BH-term-09).
+    fn runs_on_enter(&self, entries: &[Entry]) -> bool {
         let query = self.typed.strip_prefix('/').unwrap_or_default();
         let letters = query.chars().filter(|c| c.is_alphabetic()).count();
+        // Typing alone names a command only by the start of its name, not by letters inside it.
+        let start = query.to_ascii_lowercase();
+        let line = entries.get(self.selected.min(entries.len().saturating_sub(1)));
+        let named = letters >= 2 && line.is_some_and(|e| e.name.starts_with(&start));
         // A bare `/` is a folder too, yet a line chosen from its list is meant.
-        (self.themes || self.chosen || letters >= 2)
+        (self.themes || self.chosen || named)
             && (query.is_empty() || !Path::new(&self.typed).exists())
     }
 
     /// Tab writes the highlighted line, instead of going to the shell with the text.
-    fn fills_on_tab(&self) -> bool {
-        self.arrowed && self.runs_on_enter()
+    fn fills_on_tab(&self, entries: &[Entry]) -> bool {
+        self.arrowed && self.runs_on_enter(entries)
     }
 
     /// What the menu shows now; nothing when it is not for this line.
@@ -292,7 +298,7 @@ impl Terminal {
                 let len = entries.len();
                 let by = if event.key == Key::Up { len - 1 } else { 1 };
                 // With nothing highlighted, Down starts at the first line and Up at the last.
-                let from = if slash.runs_on_enter() {
+                let from = if slash.runs_on_enter(&entries) {
                     slash.selected.min(len - 1)
                 } else if event.key == Key::Up {
                     0
@@ -303,7 +309,7 @@ impl Terminal {
                 slash.chosen = true;
                 slash.arrowed = true;
             }
-            Key::Enter if plain && shown && slash.runs_on_enter() => {
+            Key::Enter if plain && shown && slash.runs_on_enter(&entries) => {
                 let selected = slash.selected.min(entries.len() - 1);
                 return Some(if event.repeat {
                     Vec::new()
@@ -312,7 +318,7 @@ impl Terminal {
                 });
             }
             // Only after the arrows: else Tab is the shell's, to complete a path.
-            Key::Tab if event.mods.is_empty() && shown && slash.fills_on_tab() => {
+            Key::Tab if event.mods.is_empty() && shown && slash.fills_on_tab(&entries) => {
                 let selected = slash.selected.min(entries.len() - 1);
                 self.fill(selected);
             }
@@ -485,12 +491,12 @@ impl Terminal {
             })
             .collect();
         // Past the last row: none is highlighted.
-        let selected = if slash.runs_on_enter() {
+        let selected = if slash.runs_on_enter(&entries) {
             slash.selected.min(entries.len() - 1) - placed.first
         } else {
             usize::MAX
         };
-        let draw = if slash.fills_on_tab() {
+        let draw = if slash.fills_on_tab(&entries) {
             chrome::command_menu_filling
         } else {
             chrome::command_menu
