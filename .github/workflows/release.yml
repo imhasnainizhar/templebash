@@ -89,6 +89,9 @@ jobs:
       - name: Unpack and run
         timeout-minutes: 5
         run: packaging/linux/smoke.sh dist "$LABEL" "$VERSION"
+      - name: Install into folders that need escaping
+        timeout-minutes: 5
+        run: packaging/linux/install-test.sh
       - name: Checksums
         run: cd dist && sha256sum -- * | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

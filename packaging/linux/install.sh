@@ -24,7 +24,14 @@ case ${1:-} in
     install -Dm644 "$here/templebash.svg" "$svg"
     mkdir -p "$(dirname "$desktop")" "$doc"
     # The desktop session may not have ~/.local/bin on its PATH.
-    { grep -v '^Exec=' "$here/templebash.desktop"; printf 'Exec="%s"\n' "$bin"; } >"$desktop"
+    # Desktop entry escaping: a quoted argument, then a string value, then %%.
+    quoted=$(printf '%s' "$bin" | sed -e 's/["`$\\]/\\&/g' -e 's/\\/\\\\/g' -e 's/%/%%/g')
+    run="\"$quoted\""
+    # GLib looks for the program before it turns %% into %, so a path with a
+    # percent sign goes to a shell as an argument.
+    # shellcheck disable=SC2016 # the shell that starts the program expands $0
+    case $bin in *%*) run='/bin/sh -c "exec \\"\\$0\\"" '$run ;; esac
+    { grep -v '^Exec=' "$here/templebash.desktop"; printf 'Exec=%s\n' "$run"; } >"$desktop"
     cp -R "$here/LICENSE" "$here/licenses" "$doc/"
     echo "Installed $bin"
     ;;
