@@ -49,3 +49,4 @@ the project uses them), constraint (scope, limits).
 | U-40 | "Accept font licences" (answer to: Do you accept the OFL and Ubuntu font licences for the Settings fonts in templebash?) | decision | active | release licence list (OFL-1.1, Ubuntu-font-1.0) |
 | U-41 | "Upload Bash code" (answer to: Do you want me to upload the unfinished built-in Bash code to your public templebash repository?) | decision | active: source upload only, not part of a release until the licence check | docs/session/state.md |
 | U-42 | "Accept and publish 0.4.0" (answer to: Do you accept the Bitstream Vera licence for the Hack font, and should I publish templebash 0.4.0 as a public pre-release on GitHub?) | decision | active | docs/session/state.md |
+| U-43 | "merge code to main and then release" | decision | active, for the 0.4.0 code: lifts "never merge" for it | docs/session/state.md |
