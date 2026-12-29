@@ -86,5 +86,9 @@ fn backing_out_of_the_themes_clears_the_arrow_choice() {
     window.press(Key::Enter, Modifiers::empty(), None);
     assert!(window.effects.is_empty(), "{:?}", window.effects);
     assert_eq!(window.terminal.tabs.len(), 1);
-    window.shows("/: Is a directory");
+    // GNU bash 5 says "Is", the bash 3.2 of macOS "is".
+    window.wait("/: is a directory", |w| {
+        let seen = w.view_text();
+        seen.contains("/: Is a directory") || seen.contains("/: is a directory")
+    });
 }
