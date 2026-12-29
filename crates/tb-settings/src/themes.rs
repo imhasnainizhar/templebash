@@ -210,8 +210,8 @@ fn list(
         {
             out.push(Request::Apply(Change::DeleteTheme(theme.id.clone())));
         }
-        if kit::button_if(ui, own, "Reset")
-            .on_hover_text("Back to the colours it had when you made it")
+        if kit::button_if(ui, own, "Reset to saved")
+            .on_hover_text("Back to how it was when it was copied or imported")
             .on_disabled_hover_text("Built-in themes never change")
             .clicked()
         {

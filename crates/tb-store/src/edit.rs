@@ -198,8 +198,19 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             {
                 // The name stays: the first one may be in use again.
                 let name = std::mem::take(&mut own.name);
-                *own = original.clone();
+                let before = std::mem::replace(own, original.clone());
                 own.name = name;
+                // The theme in use takes what it sets back with it.
+                if &s.theme == id {
+                    if before.cursor != original.cursor {
+                        s.cursor.style = original.cursor;
+                    }
+                    if before.template != original.template
+                        && s.find_template(&original.template).is_some()
+                    {
+                        s.template = original.template.clone();
+                    }
+                }
             }
         }
         Change::DeleteTheme(id) => {
