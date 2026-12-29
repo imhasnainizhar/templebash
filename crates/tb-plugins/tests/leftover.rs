@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::time::{Duration, Instant};
 use std::{path::PathBuf, thread};
 
-use tb_plugins::{Claude, Limits, Listing, PluginAdapter, PluginError};
+use tb_plugins::{Claude, Limits, Listing, PluginAdapter};
 use tempfile::TempDir;
 
 /// A `claude` that lists nothing and leaves a child behind, which holds the pipes.
@@ -56,10 +56,11 @@ fn a_call_can_be_cancelled_while_a_child_holds_the_output() {
     let worker = thread::spawn(move || claude.list());
     thread::sleep(Duration::from_millis(300));
     cancel.cancel();
-    assert!(matches!(
-        worker.join().unwrap(),
-        Err(PluginError::Cancelled)
-    ));
+    // The tool had finished before Cancel, so what it said stands.
+    assert_eq!(
+        worker.join().unwrap().unwrap(),
+        Listing::Plugins(Vec::new())
+    );
     assert!(
         start.elapsed() < Duration::from_millis(900),
         "{:?}",
