@@ -1,0 +1,332 @@
+//! Carries out the Plugins section: runs the tools on a thread of their own, so that the window
+//! never waits for them, and starts the browser and the sign-in.
+
+use std::io;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use tb_plugins::{
+    ACCOUNT_PLUGINS_URL, Cancel, Catalog, Listing, MarketplaceAction, Marketplaces, Origin,
+    PluginAction, PluginAdapter, PluginError, Tool,
+};
+use tb_settings::{
+    PluginCommand, PluginOffer, PluginPart, PluginRequest, PluginRow, PluginSource, PluginTool,
+    PluginUpdate, Request, SettingsUi,
+};
+use tb_term::ShellCommand;
+
+use crate::platform;
+
+/// How often a running job is looked at.
+const LOOK: Duration = Duration::from_millis(100);
+
+/// Stops a job, also one whose adapters are not made yet.
+#[derive(Clone, Default)]
+struct Stop(Arc<Mutex<(bool, Vec<Cancel>)>>);
+
+impl Stop {
+    fn add(&self, cancel: Cancel) {
+        let mut inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if inner.0 {
+            cancel.cancel();
+        }
+        inner.1.push(cancel);
+    }
+
+    fn stop(&self) {
+        let mut inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.0 = true;
+        inner.1.iter().for_each(Cancel::cancel);
+    }
+}
+
+struct Job {
+    got: Receiver<PluginUpdate>,
+    stop: Stop,
+    changes: bool,
+}
+
+#[derive(Default)]
+pub struct Plugins {
+    job: Option<Job>,
+    sign_in: Option<ShellCommand>,
+}
+
+/// Whether `/plugins codex` is offered (BR-plug-02). It only looks for the program.
+pub fn codex_installed() -> bool {
+    tb_plugins::installed()
+        .iter()
+        .any(|a| a.tool() == Tool::Codex)
+}
+
+impl Plugins {
+    /// The sign-in to run in a new view, once.
+    pub fn take_sign_in(&mut self) -> Option<ShellCommand> {
+        self.sign_in.take()
+    }
+
+    /// Takes the requests that are for plugins out of `requests` and does them.
+    pub fn take(&mut self, ui: &mut SettingsUi, requests: &mut Vec<Request>) {
+        requests.retain(|request| {
+            let Request::Plugins(wanted) = request else {
+                return true;
+            };
+            match wanted {
+                PluginRequest::List => self.start(ui, None),
+                PluginRequest::Run(tool, command) => {
+                    self.start(ui, Some((*tool, command.clone())));
+                }
+                PluginRequest::Cancel => self.cancel(ui),
+                PluginRequest::Manage => ui.plugins_update(PluginUpdate::Result(manage())),
+                PluginRequest::SignIn => match sign_in() {
+                    Ok(command) => self.sign_in = Some(command),
+                    Err(why) => ui.plugins_update(PluginUpdate::Result(Err(why))),
+                },
+            }
+            false
+        });
+    }
+
+    fn start(&mut self, ui: &mut SettingsUi, change: Option<(PluginTool, PluginCommand)>) {
+        let (send, got) = mpsc::channel();
+        let stop = Stop::default();
+        let changes = change.is_some();
+        let theirs = stop.clone();
+        let spawned = thread::Builder::new()
+            .name("plugins".into())
+            .spawn(move || {
+                // Fails only when the job was cancelled and nobody listens.
+                let _ = work(change, &theirs, &send);
+            });
+        match spawned {
+            Ok(_) => self.job = Some(Job { got, stop, changes }),
+            Err(e) => {
+                ui.plugins_update(PluginUpdate::Result(Err(format!(
+                    "Cannot run the tools: {e}."
+                ))));
+                ui.plugins_update(PluginUpdate::Idle);
+            }
+        }
+    }
+
+    fn cancel(&mut self, ui: &mut SettingsUi) {
+        let Some(job) = self.job.take() else {
+            return;
+        };
+        job.stop.stop();
+        if job.changes {
+            let said = "Cancelled. The change may be partly made: the list is read again.";
+            ui.plugins_update(PluginUpdate::Result(Err(said.into())));
+            // New adapters: a cancelled one stays cancelled.
+            self.start(ui, None);
+        } else {
+            let said = "Cancelled. Press Refresh to list again.";
+            ui.plugins_update(PluginUpdate::Result(Err(said.into())));
+            ui.plugins_update(PluginUpdate::Idle);
+        }
+    }
+
+    /// Hands what the thread found to Settings. `again` is when to look again.
+    pub fn poll(&mut self, ui: &mut SettingsUi, again: &mut Option<Instant>) {
+        let Some(job) = &self.job else {
+            return;
+        };
+        let mut heard = false;
+        loop {
+            match job.got.try_recv() {
+                Ok(update) => ui.plugins_update(update),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    ui.plugins_update(PluginUpdate::Idle);
+                    self.job = None;
+                    break;
+                }
+            }
+            heard = true;
+        }
+        let at = Instant::now() + if heard { Duration::ZERO } else { LOOK };
+        *again = Some(again.map_or(at, |a| a.min(at)));
+    }
+}
+
+fn tool_of(tool: Tool) -> PluginTool {
+    match tool {
+        Tool::Claude => PluginTool::Claude,
+        Tool::Codex => PluginTool::Codex,
+    }
+}
+
+fn say(tool: PluginTool, error: &PluginError) -> String {
+    let name = tool.name();
+    match error {
+        PluginError::NotInstalled(_) => format!("{name} is not installed."),
+        PluginError::Unsupported(_) => format!("{name} cannot do this."),
+        PluginError::TimedOut(after) => format!(
+            "{name} did not answer within {} seconds. The change may be partly made.",
+            after.as_secs()
+        ),
+        other => other.to_string(),
+    }
+}
+
+fn perform(adapter: &dyn PluginAdapter, command: PluginCommand) -> Result<String, PluginError> {
+    use PluginCommand as C;
+    let plugin = |action, done: String| adapter.run(&action).map(|()| done);
+    let market = |action, done: String| adapter.run_marketplace(&action).map(|()| done);
+    match command {
+        C::Add(id) => plugin(PluginAction::Add(id.clone()), format!("Done: added {id}.")),
+        C::Remove(id) => plugin(
+            PluginAction::Remove(id.clone()),
+            format!("Done: removed {id}."),
+        ),
+        C::Enable(id) => plugin(
+            PluginAction::Enable(id.clone()),
+            format!("Done: {id} is on."),
+        ),
+        C::Disable(id) => plugin(
+            PluginAction::Disable(id.clone()),
+            format!("Done: {id} is off."),
+        ),
+        C::Update(id) => plugin(
+            PluginAction::Update(id.clone()),
+            format!("Done: updated {id}."),
+        ),
+        C::AddSource(from) => market(
+            MarketplaceAction::Add(from.clone()),
+            format!("Done: added the marketplace from {from}."),
+        ),
+        C::RemoveSource(name) => market(
+            MarketplaceAction::Remove(name.clone()),
+            format!("Done: removed the marketplace {name}."),
+        ),
+    }
+}
+
+fn unreadable<T>(raw: String) -> PluginPart<T> {
+    PluginPart::Text(format!(
+        "This is in a format templebash does not know, so nothing is changed:\n{raw}"
+    ))
+}
+
+/// Makes the change, if any, and then lists everything. `None` once nobody listens.
+fn work(
+    change: Option<(PluginTool, PluginCommand)>,
+    stop: &Stop,
+    send: &Sender<PluginUpdate>,
+) -> Option<()> {
+    let tell = |update| send.send(update).ok();
+    let adapters = tb_plugins::installed();
+    for adapter in &adapters {
+        stop.add(adapter.canceller());
+    }
+    if let Some((tool, command)) = change {
+        let adapter = adapters.iter().find(|a| tool_of(a.tool()) == tool);
+        let result = match adapter {
+            Some(adapter) => perform(adapter.as_ref(), command).map_err(|error| say(tool, &error)),
+            None => Err(format!("{} is not installed.", tool.name())),
+        };
+        tell(PluginUpdate::Result(result))?;
+    }
+    tell(PluginUpdate::Tools(
+        adapters.iter().map(|a| tool_of(a.tool())).collect(),
+    ))?;
+    for adapter in &adapters {
+        let tool = tool_of(adapter.tool());
+        let installed = match adapter.list() {
+            Err(PluginError::NotInstalled(_)) => {
+                tell(PluginUpdate::Missing(tool))?;
+                continue;
+            }
+            Err(error) => PluginPart::Text(say(tool, &error)),
+            Ok(Listing::Unknown(raw)) => unreadable(raw),
+            Ok(Listing::Plugins(all)) => PluginPart::Listed(
+                all.into_iter()
+                    .map(|p| PluginRow {
+                        id: p.id,
+                        name: p.name,
+                        version: p.version,
+                        enabled: p.enabled,
+                        account: p.origin == Origin::Account,
+                    })
+                    .collect(),
+            ),
+        };
+        tell(PluginUpdate::Installed(tool, installed))?;
+        let sources = match adapter.marketplaces() {
+            Err(error) => PluginPart::Text(say(tool, &error)),
+            Ok(Marketplaces::Unknown(raw)) => unreadable(raw),
+            Ok(Marketplaces::Listed(all)) => PluginPart::Listed(
+                all.into_iter()
+                    .map(|m| PluginSource {
+                        name: m.name,
+                        from: m.source,
+                    })
+                    .collect(),
+            ),
+        };
+        tell(PluginUpdate::Sources(tool, sources))?;
+        let offers = match adapter.available() {
+            Err(error) => PluginPart::Text(say(tool, &error)),
+            Ok(Catalog::Unknown(raw)) => unreadable(raw),
+            Ok(Catalog::Plugins(all)) => PluginPart::Listed(
+                all.into_iter()
+                    .map(|p| PluginOffer {
+                        id: p.id,
+                        name: p.name,
+                        about: p.description,
+                        marketplace: p.marketplace,
+                    })
+                    .collect(),
+            ),
+        };
+        tell(PluginUpdate::Offers(tool, offers))?;
+    }
+    Some(())
+}
+
+/// Opens the page for account plugins in the browser (BH-plug-04).
+fn manage() -> Result<String, String> {
+    let url = ACCOUNT_PLUGINS_URL;
+    let (program, first): (_, &[&str]) = if cfg!(windows) {
+        ("rundll32", &["url.dll,FileProtocolHandler"])
+    } else if cfg!(target_os = "macos") {
+        ("open", &[])
+    } else {
+        ("xdg-open", &[])
+    };
+    let mut child = Command::new(program)
+        .args(first)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Cannot open the browser: {e}. The page is {url}"))?;
+    // Reaped on a thread of its own: some openers stay as long as the browser does.
+    thread::spawn(move || -> io::Result<_> { child.wait() });
+    Ok(format!("Opening {url} in your browser."))
+}
+
+/// Claude Code's own sign-in, unchanged (BR-plug-05). templebash reads nothing it writes.
+fn sign_in() -> Result<ShellCommand, String> {
+    let claude = tb_plugins::claude_program().ok_or("Claude Code is not installed.")?;
+    let mut args = Vec::new();
+    // An npm install on Windows is a command script, which needs the command prompt to run.
+    let script = cfg!(windows) && claude.extension().is_some_and(|e| e == "cmd");
+    let program = if script {
+        args.extend(["/c".into(), claude.into_os_string()]);
+        "cmd.exe".into()
+    } else {
+        claude
+    };
+    args.extend(["auth".into(), "login".into()]);
+    Ok(ShellCommand {
+        program,
+        args,
+        env: Vec::new(),
+        cwd: platform::home(),
+    })
+}

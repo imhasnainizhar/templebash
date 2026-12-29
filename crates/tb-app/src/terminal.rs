@@ -22,6 +22,7 @@ use tb_core::id::{ThemeId, ViewId};
 use tb_core::input::{Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::PaneStyle;
 use tb_panes::{DividerId, SplitDirection, TabId, Workspace};
+use tb_settings::PluginTool;
 use tb_settings::context_menu::ContextMenu;
 use tb_settings::egui::{Vec2, vec2};
 use tb_term::{ShellCommand, View, ViewEvent};
@@ -60,6 +61,7 @@ pub enum Effect {
     /// Select this theme.
     Theme(ThemeId),
     OpenSettings,
+    OpenPlugins(Option<PluginTool>),
     /// Close every window.
     Quit,
 }
@@ -79,6 +81,8 @@ struct Session {
     program: String,
     born: Instant,
     typed: bool,
+    /// A program run for one job: its tab stays when it ends, to show what it said.
+    once: bool,
     /// Set when the shell failed at once and the tab is kept to show why.
     ended: Option<u32>,
 }
@@ -341,6 +345,7 @@ impl Terminal {
             Command::Menu => self.open_menu_at_cursor(),
             Command::Commands => return self.open_commands(),
             Command::Settings => return vec![Effect::OpenSettings],
+            Command::Plugins(only) => return vec![Effect::OpenPlugins(only)],
             Command::Scroll(to) => {
                 let rows = self.view().map_or(0, |v| v.snapshot().size().rows);
                 let page = i32::from(rows.saturating_sub(1).max(1));
@@ -503,7 +508,7 @@ impl Terminal {
                         continue;
                     };
                     let at_once = !session.typed && session.born.elapsed() < FAILED_AT_ONCE;
-                    if status.code != 0 && at_once {
+                    if session.once || (status.code != 0 && at_once) {
                         session.ended = Some(status.code);
                         self.dirty = true;
                     } else {

@@ -3,6 +3,7 @@
 use tb_core::action::{Action, Direction, KeyChord, Shortcut};
 use tb_core::input::{Key, KeyEvent, Modifiers};
 use tb_panes::SplitDirection;
+use tb_settings::PluginTool;
 use winit::event::KeyEvent as WinitKey;
 use winit::keyboard::{Key as Logical, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
@@ -40,6 +41,8 @@ pub enum Command {
     /// Open the `/` menu.
     Commands,
     Settings,
+    /// Open the Plugins screen, for one tool or both.
+    Plugins(Option<PluginTool>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -237,6 +240,7 @@ pub fn of_action(action: Action) -> Option<Command> {
         Action::OpenContextMenu => Some(Command::Menu),
         Action::OpenCommands => Some(Command::Commands),
         Action::OpenSettings => Some(Command::Settings),
+        Action::OpenPlugins => Some(Command::Plugins(None)),
         _ => None,
     }
 }

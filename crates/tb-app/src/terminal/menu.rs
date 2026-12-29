@@ -52,8 +52,7 @@ impl Terminal {
             split_right: self.can_split(SplitDirection::Right),
             split_down: self.can_split(SplitDirection::Down),
             commands,
-            // Listed once the plugin manager exists.
-            plugins: false,
+            plugins: true,
             theme: Some(self.theme.clone()),
             shortcuts: self.shortcuts.clone(),
         };

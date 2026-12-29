@@ -156,6 +156,11 @@ impl App {
                         window.open_settings();
                     }
                 }
+                Effect::OpenPlugins(only) => {
+                    if let Some(window) = self.windows.get_mut(&from) {
+                        window.open_plugins(only);
+                    }
+                }
                 Effect::Quit => {
                     let ids: Vec<WindowId> = self.windows.keys().copied().collect();
                     for id in ids {
