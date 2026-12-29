@@ -96,6 +96,14 @@ jobs:
           name: package-linux
           path: dist/*
           if-no-files-found: error
+      # Last, so that a slow build can still be downloaded and looked at.
+      - name: Speed (NF-scope-04, NF-scope-05)
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool mesa-vulkan-drivers \
+            libgl1-mesa-dri libegl1 libgl1 libvulkan1 libx11-xcb1 libxcursor1 libxi6 libxkbcommon-x11-0
+          xvfb-run -a -s "-screen 0 1280x800x24" packaging/speed.py target/release/templebash
 
   windows:
     needs: prepare
@@ -128,6 +136,9 @@ jobs:
           name: package-windows
           path: dist/*
           if-no-files-found: error
+      - name: Speed (NF-scope-04)
+        timeout-minutes: 10
+        run: python packaging/speed.py target/x86_64-pc-windows-msvc/release/templebash.exe
 
   macos:
     needs: prepare
@@ -157,6 +168,9 @@ jobs:
           name: package-macos
           path: dist/*
           if-no-files-found: error
+      - name: Speed (NF-scope-04)
+        timeout-minutes: 10
+        run: python3 packaging/speed.py target/aarch64-apple-darwin/release/templebash
 
   checksums:
     needs: [prepare, linux, windows, macos]
