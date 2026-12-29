@@ -19,10 +19,9 @@ fn resetting_the_theme_in_use_brings_its_cursor_back() {
         .apply(Change::SelectTheme(ThemeId::new("mars")))
         .unwrap();
     let saved = cursor(&store);
-    let other = if saved == CursorStyle::Bar {
-        CursorStyle::Block
-    } else {
-        CursorStyle::Bar
+    let other = CursorStyle {
+        blink: !saved.blink,
+        ..saved
     };
 
     let edit = Change::EditTheme(ThemeId::new("mars"), ThemeEdit::Cursor(other));
