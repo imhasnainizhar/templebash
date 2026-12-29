@@ -204,7 +204,9 @@ mod tests {
     use std::sync::mpsc::{self, Receiver};
     use std::time::{Duration, Instant};
 
-    use tb_core::action::{Action, Direction, default_shortcuts};
+    #[cfg(target_os = "linux")]
+    use tb_core::action::Direction;
+    use tb_core::action::{Action, default_shortcuts};
     use tb_core::builtin;
     use tb_core::grid::CellColor;
     use tb_core::id::{ArtId, TemplateId, ViewId};
