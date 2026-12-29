@@ -9,7 +9,10 @@ use tb_core::change::TemplateEdit;
 use tb_core::geom::CellRect;
 use tb_core::id::PieceId;
 use tb_core::settings::Settings;
-use tb_core::template::{ArtSource, DESIGN_COLUMNS, Piece, PieceKind, Template};
+use tb_core::template::{
+    ArtSource, DESIGN_COLUMNS, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_Y, Piece, PieceKind,
+    Template,
+};
 
 use crate::kit::{self, color};
 use crate::{layout_art, layout_screen as screen, themes};
@@ -62,16 +65,16 @@ fn changed(
         _ if handle == Handle::Body => {
             let last = area.left + area.width.saturating_sub(1);
             col = plus(col, dcol, area.left, last);
-            row = plus(row, drow, 0, screen::MAX_Y);
+            row = plus(row, drow, 0, MAX_PIECE_Y);
         }
         PieceKind::Text(_) => {
             if wide {
                 let cols = plus(from.size.cols, dcol, 1, u16::MAX);
                 let design = f32::from(cols) * f32::from(DESIGN_COLUMNS) / f32::from(area.width);
-                next.width = (design.round() as u16).clamp(10, screen::MAX_X);
+                next.width = (design.round() as u16).clamp(10, MAX_PIECE_WIDTH);
             }
             if tall {
-                next.height = plus(from.size.rows, drow, 0, 60);
+                next.height = plus(from.size.rows, drow, 0, MAX_PIECE_HEIGHT);
             }
         }
         // Art has the sizes it was drawn in: the largest that fits what was dragged to.

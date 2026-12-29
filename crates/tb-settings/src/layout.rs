@@ -5,8 +5,9 @@ use tb_core::change::{Change, TemplateEdit};
 use tb_core::id::PieceId;
 use tb_core::settings::Settings;
 use tb_core::template::{
-    ArtColor, ArtSource, BoxLine, Charset, LayoutMode, LineStyle, LineValue, MAX_PIECES, Piece,
-    PieceKind, STACK_COLUMNS, StackAlign, Template, TextBox,
+    ArtColor, ArtSource, BoxLine, Charset, LayoutMode, LineStyle, LineValue, MAX_PIECE_HEIGHT,
+    MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y, MAX_PIECES, Piece, PieceKind, STACK_COLUMNS,
+    StackAlign, Template, TextBox,
 };
 
 use crate::layout_canvas::{self, name};
@@ -156,7 +157,7 @@ fn below(settings: &Settings, template: &Template) -> u16 {
         .iter()
         .map(|p| p.rect.origin.row + p.rect.size.rows)
         .max()
-        .map_or(0, |bottom| (bottom + 1).min(screen::MAX_Y))
+        .map_or(0, |bottom| (bottom + 1).min(MAX_PIECE_Y))
 }
 
 fn new_box() -> PieceKind {
@@ -218,7 +219,7 @@ fn pieces(
             if small(ui, room, "Copy", "Copy") {
                 let copy = Piece {
                     id: new_id(template),
-                    x: (piece.x + 2).min(screen::MAX_X),
+                    x: (piece.x + 2).min(MAX_PIECE_X),
                     y: below(settings, template),
                     ..piece.clone()
                 };
@@ -284,19 +285,19 @@ fn selected_piece(
         kit::switch(ui, &mut next.visible, "Show");
         let art = matches!(piece.kind, PieceKind::Art { .. });
         ui.horizontal_wrapped(|ui| {
-            number(ui, "Column", &mut next.x, 0..=screen::MAX_X, true);
-            number(ui, "Row", &mut next.y, 0..=screen::MAX_Y, true);
+            number(ui, "Column", &mut next.x, 0..=MAX_PIECE_X, true);
+            number(ui, "Row", &mut next.y, 0..=MAX_PIECE_Y, true);
         });
         ui.horizontal_wrapped(|ui| {
             number(
                 ui,
                 "Width",
                 &mut next.width,
-                if art { 1 } else { 10 }..=screen::MAX_X,
+                if art { 1 } else { 10 }..=MAX_PIECE_WIDTH,
                 !art,
             );
             let height = if art { "Height" } else { "Min height" };
-            number(ui, height, &mut next.height, 0..=60, !art);
+            number(ui, height, &mut next.height, 0..=MAX_PIECE_HEIGHT, !art);
         });
         match &mut next.kind {
             PieceKind::Art { source, color, .. } => {

@@ -12,16 +12,13 @@ use tb_core::layout::{self, Area, Placed};
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, Screen, WIDE_REST};
 use tb_core::template::{
-    ArtSource, DESIGN_COLUMNS, Field, Fill, Layout, LayoutMode, Piece, PieceKind, Template,
+    ArtSource, DESIGN_COLUMNS, Field, Fill, Layout, LayoutMode, MAX_PIECE_X, MAX_PIECE_Y, Piece,
+    PieceKind, Template,
 };
 use tb_core::theme::Theme;
 
 use crate::kit::color;
 use crate::themes;
-
-/// The furthest column and row a piece can be saved at.
-pub const MAX_X: u16 = 170;
-pub const MAX_Y: u16 = 200;
 
 /// The width of a cell of the terminal font for each point of its size, as `tb-app` takes it.
 const CELL_PER_SIZE: f32 = 0.6;
@@ -183,13 +180,13 @@ pub fn settle(
     let relative = u32::from(col.saturating_sub(area.left));
     let guess = (relative * u32::from(DESIGN_COLUMNS) + u32::from(area.width) / 2)
         / u32::from(area.width.max(1));
-    let guess = (guess as u16).min(MAX_X);
+    let guess = (guess as u16).min(MAX_PIECE_X);
     let mut trial = with(template, piece);
     let mut sizes = Sizes::new();
     let mut best: Option<(u32, u16, u16)> = None;
-    'near: for away in 0..=MAX_X {
+    'near: for away in 0..=MAX_PIECE_X {
         for x in [guess.checked_sub(away), Some(guess + away)] {
-            let Some(x) = x.filter(|x| *x <= MAX_X) else {
+            let Some(x) = x.filter(|x| *x <= MAX_PIECE_X) else {
                 continue;
             };
             if let Some(p) = trial.pieces.iter_mut().find(|p| p.id == piece.id) {
@@ -211,7 +208,7 @@ pub fn settle(
     }
     let mut saved = piece.clone();
     if let Some((_, x, landed)) = best {
-        (saved.x, saved.y) = (x, landed.min(MAX_Y));
+        (saved.x, saved.y) = (x, landed.min(MAX_PIECE_Y));
     }
     saved
 }
