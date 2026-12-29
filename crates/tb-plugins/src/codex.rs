@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use toml_edit::{DocumentMut, Item, Table, value};
 
-use crate::catalog::parse_catalog;
+use crate::catalog::{added, change_marketplace, parse_catalog};
 use crate::{
-    Catalog, Limits, Listing, Origin, Plugin, PluginAction, PluginAdapter, PluginError, Tool,
-    change, process,
+    Catalog, Limits, Listing, Marketplace, MarketplaceAction, Marketplaces, Origin, Plugin,
+    PluginAction, PluginAdapter, PluginError, Tool, change, process,
 };
 
 pub struct Codex {
@@ -54,6 +54,47 @@ fn parse(text: String) -> Listing {
     )
 }
 
+/// What `codex plugin marketplace list --json` prints.
+#[derive(Deserialize)]
+struct Sources {
+    marketplaces: Vec<Source>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Source {
+    name: String,
+    marketplace_source: Option<From>,
+}
+
+#[derive(Deserialize)]
+struct From {
+    source: String,
+}
+
+fn parse_marketplaces(text: String) -> Marketplaces {
+    let Ok(list) = serde_json::from_str::<Sources>(&text) else {
+        return Marketplaces::Unknown(text);
+    };
+    Marketplaces::Listed(
+        list.marketplaces
+            .into_iter()
+            .map(|s| Marketplace {
+                tool: Tool::Codex,
+                name: s.name,
+                source: s.marketplace_source.map(|from| from.source),
+            })
+            .collect(),
+    )
+}
+
+/// What `codex plugin marketplace add --json` prints.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Added {
+    marketplace_name: String,
+}
+
 impl Codex {
     fn command(&self, args: &[&str]) -> Result<String, PluginError> {
         process::run(Tool::Codex, &self.program, args, &self.limits)
@@ -92,6 +133,24 @@ impl PluginAdapter for Codex {
     fn available(&self) -> Result<Catalog, PluginError> {
         self.command(&["plugin", "list", "--available", "--json"])
             .map(|text| parse_catalog(Tool::Codex, text))
+    }
+
+    fn marketplaces(&self) -> Result<Marketplaces, PluginError> {
+        self.command(&["plugin", "marketplace", "list", "--json"])
+            .map(parse_marketplaces)
+    }
+
+    fn run_marketplace(&self, action: &MarketplaceAction) -> Result<(), PluginError> {
+        change_marketplace(self, action, || match action {
+            MarketplaceAction::Add(source) => {
+                let out = self.command(&["plugin", "marketplace", "add", "--json", source])?;
+                added(&out, |a: Added| a.marketplace_name)
+            }
+            MarketplaceAction::Remove(name) => {
+                self.command(&["plugin", "marketplace", "remove", name])?;
+                Ok(name.clone())
+            }
+        })
     }
 }
 

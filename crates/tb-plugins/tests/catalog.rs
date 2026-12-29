@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use tb_plugins::{Catalog, Codex, Limits, PluginAdapter};
+use tb_plugins::{Catalog, Codex, Limits, MarketplaceAction, PluginAdapter, PluginError};
 use tempfile::TempDir;
 
 fn fake() -> (TempDir, Codex) {
@@ -49,4 +49,25 @@ fn what_codex_will_not_install_is_not_offered() {
     };
     let ids: Vec<_> = offered.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["yes@tmk"]);
+}
+
+#[test]
+fn a_marketplace_is_added_only_when_the_list_can_be_read_and_shows_it() {
+    let (dir, codex) = fake();
+    let set = |name: &str, text: &str| fs::write(dir.path().join(name), text).unwrap();
+    let ran = || fs::read_to_string(dir.path().join("calls")).unwrap();
+    let add = MarketplaceAction::Add("repo".into());
+    let failed = || matches!(codex.run_marketplace(&add), Err(PluginError::Failed(_)));
+
+    set("plugin-marketplace-list", "new format");
+    assert!(failed());
+    assert!(!ran().contains("marketplace add"));
+
+    // The tool says it added it, and the list does not show it.
+    set("plugin-marketplace-list", r#"{"marketplaces": []}"#);
+    set(
+        "plugin-marketplace-add-repo",
+        r#"{"marketplaceName": "tmk"}"#,
+    );
+    assert!(failed());
 }

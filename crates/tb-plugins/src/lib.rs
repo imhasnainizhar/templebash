@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-pub use catalog::{AvailablePlugin, Catalog};
+pub use catalog::{AvailablePlugin, Catalog, Marketplace, MarketplaceAction, Marketplaces};
 pub use claude::Claude;
 pub use codex::Codex;
 pub use find::{codex_config, search_dirs};
@@ -134,6 +134,9 @@ pub trait PluginAdapter: Send {
     fn run(&self, action: &PluginAction) -> Result<(), PluginError>;
     /// The plugins that can be added with [`PluginAction::Add`].
     fn available(&self) -> Result<Catalog, PluginError>;
+    fn marketplaces(&self) -> Result<Marketplaces, PluginError>;
+    /// `Ok` only when a new listing shows the change (BR-plug-07).
+    fn run_marketplace(&self, action: &MarketplaceAction) -> Result<(), PluginError>;
 }
 
 /// The adapters of this computer's tools.
@@ -166,12 +169,16 @@ fn short_name(id: &str) -> String {
 /// A plain `name` or `name@marketplace`: never an option, and nothing a Windows `.cmd`
 /// launcher could read as more than one word.
 fn safe_id(id: &str) -> bool {
-    let part = |p: &str| {
-        p.starts_with(|c: char| c.is_ascii_alphanumeric())
-            && p.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
-    };
-    id.len() <= 200 && id.split('@').count() <= 2 && id.split('@').all(part)
+    id.len() <= 200 && id.split('@').count() <= 2 && id.split('@').all(safe_name)
+}
+
+/// One side of a plugin's id: a marketplace's name, too.
+fn safe_name(name: &str) -> bool {
+    name.len() <= 200
+        && name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
 }
 
 /// Checks the action against the list, performs it, and lists again to confirm it.
