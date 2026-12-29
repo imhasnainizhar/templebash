@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds both architectures, joins them into templebash.app, signs it ad hoc
-# and zips it. Runs on macOS.
+# Builds both architectures, joins them into templebash.app, signs it ad hoc,
+# zips it and makes a disk image. Runs on macOS.
 #   package.sh <label> <version> <licences-dir> <out-dir>
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -34,3 +34,12 @@ cp -R "$licenses" "$work/stage/licenses"
 sed "s/@LABEL@/$label/" packaging/macos/README.txt >"$work/stage/README.txt"
 # ditto, not zip: it keeps the bundle's permissions and signature intact.
 ditto -c -k --sequesterRsrc "$work/stage" "$out/templebash-$label-macos-universal.zip"
+
+# The disk image: the app beside a link to Applications, to drag it onto.
+dmg=$work/dmg
+mkdir "$dmg"
+ditto "$app" "$dmg/templebash.app"
+ln -s /Applications "$dmg/Applications"
+cp "$work/stage/README.txt" "$dmg/"
+hdiutil create -volname templebash -srcfolder "$dmg" -fs HFS+ -format UDZO \
+    "$out/templebash-$label-macos-universal.dmg"
