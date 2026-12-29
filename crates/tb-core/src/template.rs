@@ -16,6 +16,9 @@ pub const MAX_PIECE_X: u16 = 170;
 pub const MAX_PIECE_Y: u16 = 200;
 pub const MAX_PIECE_WIDTH: u16 = 170;
 pub const MAX_PIECE_HEIGHT: u16 = 60;
+/// The smallest and the largest [`Layout::max_width_px`].
+pub const MIN_LAYOUT_WIDTH_PX: u16 = 360;
+pub const MAX_LAYOUT_WIDTH_PX: u16 = 960;
 
 /// Line styles of borders and dividers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

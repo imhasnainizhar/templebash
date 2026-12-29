@@ -47,9 +47,9 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 | `input` | `Key`, `Modifiers`, `KeyEvent`, `MouseEvent`, `MouseKind`, `MouseButton`, `CellSide`, `COMMAND` (Cmd on macOS, else Ctrl) |
 | `action` | `Action`, `Direction`, `KeyChord`, `Shortcut`, `default_shortcuts()` (Ctrl+Shift on Linux and Windows, Cmd on macOS; bash keeps its Alt keys, BR-term-16) |
 | `theme` | `Theme`, `ThemeColors` (with `ansi: [Rgb; 16]`, `role()`), `CursorStyle`, `CursorShape` |
-| `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits |
-| `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected; `library()` is the pieces built into the program |
-| `settings` | `Settings` (serde, missing keys take defaults), `CursorSettings`, `WindowSettings`, `PaneStyle`, `ShellChoice` |
+| `template` | `Template`, `Layout`, `LayoutMode`, `Piece`, `PieceKind`, `TextBox`, `BoxLine`, `Field`, `LineStyle`, `Fill`, limits (`MAX_PIECE_*`, `MIN_LAYOUT_WIDTH_PX`, `MAX_LAYOUT_WIDTH_PX`) |
+| `art` | `TextArt`, the JSON of `docs/design-system/art`, unknown keys rejected; `library()` is the pieces built into the program; `MIN_PICTURE_WIDTH`, `MAX_PICTURE_WIDTH`, `MAX_PICTURE_NAME` |
+| `settings` | `Settings` (serde, missing keys take defaults), `CursorSettings`, `WindowSettings`, `PaneStyle`, `ShellChoice`; limits `MIN_FONT_SIZE`, `MAX_FONT_SIZE`, `MIN_CURSOR_SPEED`, `MAX_CURSOR_SPEED`, `MAX_BLUR` |
 | `change` | `Change`, `ThemeEdit`, `TemplateEdit`, `ColorSlot` |
 | `builtin` | `themes()`, `templates()` |
 | `layout` | `arrange(&Template, columns) -> Vec<Placed>`, `area(&Layout, columns, cell_width) -> Area`, `place(&Template, columns, cell_width, size) -> Vec<Placed>` |

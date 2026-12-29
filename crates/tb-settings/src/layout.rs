@@ -5,9 +5,9 @@ use tb_core::change::{Change, TemplateEdit};
 use tb_core::id::PieceId;
 use tb_core::settings::Settings;
 use tb_core::template::{
-    ArtColor, ArtSource, BoxLine, Charset, LayoutMode, LineStyle, LineValue, MAX_PIECE_HEIGHT,
-    MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y, MAX_PIECES, Piece, PieceKind, STACK_COLUMNS,
-    StackAlign, Template, TextBox,
+    ArtColor, ArtSource, BoxLine, Charset, LayoutMode, LineStyle, LineValue, MAX_LAYOUT_WIDTH_PX,
+    MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y, MAX_PIECES, MIN_LAYOUT_WIDTH_PX,
+    Piece, PieceKind, STACK_COLUMNS, StackAlign, Template, TextBox,
 };
 
 use crate::layout_canvas::{self, name};
@@ -378,9 +378,12 @@ fn small_windows(ui: &mut Ui, page: &mut SettingsUi, template: &Template, out: &
                     }
                 });
                 kit::row(ui, "Maximum", |ui| {
-                    let slider = egui::Slider::new(&mut next.max_width_px, 360..=960)
-                        .step_by(20.0)
-                        .suffix(" px");
+                    let slider = egui::Slider::new(
+                        &mut next.max_width_px,
+                        MIN_LAYOUT_WIDTH_PX..=MAX_LAYOUT_WIDTH_PX,
+                    )
+                    .step_by(20.0)
+                    .suffix(" px");
                     let response = ui.add_enabled(next.mode == LayoutMode::MaxWidth, slider);
                     kit::ring(ui, &response);
                 });

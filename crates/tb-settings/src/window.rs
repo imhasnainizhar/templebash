@@ -3,7 +3,7 @@
 use egui::{FontId, Frame, Margin, Stroke, Ui, text::LayoutJob};
 use tb_core::change::Change;
 use tb_core::color::ColorRole;
-use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, PaneStyle, Settings};
+use tb_core::settings::{MAX_BLUR, MAX_FONT_SIZE, MIN_FONT_SIZE, PaneStyle, Settings};
 use tb_core::template::LineStyle;
 
 use crate::kit::{self, color};
@@ -83,7 +83,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                 }
                 if page.environment.blur {
                     kit::row(ui, "Blur", |ui| {
-                        let slider = egui::Slider::new(&mut see.blur, 0..=30).suffix(" px");
+                        let slider = egui::Slider::new(&mut see.blur, 0..=MAX_BLUR).suffix(" px");
                         let response = ui.add(slider);
                         kit::ring(ui, &response);
                     });

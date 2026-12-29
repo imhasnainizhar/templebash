@@ -3,14 +3,16 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use tb_core::art::TextArt;
+use tb_core::art::{MAX_PICTURE_NAME, TextArt};
 use tb_core::builtin;
 use tb_core::change::{Change, ColorSlot, TemplateEdit, ThemeEdit};
 use tb_core::id::{ArtId, TemplateId, ThemeId};
-use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
+use tb_core::settings::{
+    MAX_BLUR, MAX_CURSOR_SPEED, MAX_FONT_SIZE, MIN_CURSOR_SPEED, MIN_FONT_SIZE, Settings,
+};
 use tb_core::template::{
-    ArtSource, MAX_BOX_LINES, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y,
-    MAX_PIECES, PieceKind, Template,
+    ArtSource, MAX_BOX_LINES, MAX_LAYOUT_WIDTH_PX, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X,
+    MAX_PIECE_Y, MAX_PIECES, MIN_LAYOUT_WIDTH_PX, PieceKind, Template,
 };
 use tb_core::theme::Theme;
 
@@ -18,8 +20,6 @@ use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
 use crate::{Applied, StoreError};
 
 const MAX_TEMPLATE_NAME: usize = 28;
-/// As long as the name field of Text art.
-const MAX_ART_NAME: usize = 24;
 /// The built-ins that stand in for something that is gone.
 const FALLBACK_THEME: &str = "midnight";
 pub(crate) const FALLBACK_TEMPLATE: &str = "center-top";
@@ -153,7 +153,10 @@ fn repair(s: &mut Settings) {
                 text.lines.truncate(MAX_BOX_LINES);
             }
         }
-        template.layout.max_width_px = template.layout.max_width_px.clamp(360, 960);
+        template.layout.max_width_px = template
+            .layout
+            .max_width_px
+            .clamp(MIN_LAYOUT_WIDTH_PX, MAX_LAYOUT_WIDTH_PX);
     }
     let mut taken: HashSet<String> = builtin::themes().iter().map(|t| t.id.0.clone()).collect();
     for i in 0..s.own_themes.len() {
@@ -177,12 +180,12 @@ fn clamp_values(s: &mut Settings) {
     s.font_size = s.font_size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
     // NaN would be written as `null`, and the next start would call the file damaged.
     s.cursor.speed = if s.cursor.speed.is_finite() {
-        s.cursor.speed.clamp(0.5, 2.0)
+        s.cursor.speed.clamp(MIN_CURSOR_SPEED, MAX_CURSOR_SPEED)
     } else {
         1.0
     };
     s.window.transparency = s.window.transparency.min(100);
-    s.window.blur = s.window.blur.min(30);
+    s.window.blur = s.window.blur.min(MAX_BLUR);
     for piece in s.own_templates.iter_mut().flat_map(|t| &mut t.pieces) {
         piece.x = piece.x.min(MAX_PIECE_X);
         piece.y = piece.y.min(MAX_PIECE_Y);
@@ -350,7 +353,7 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             }
         }
         Change::RenamePicture(id, name) => {
-            let name = clean_name(name, MAX_ART_NAME);
+            let name = clean_name(name, MAX_PICTURE_NAME);
             if name.is_empty() {
                 return Err(StoreError::Invalid("a name cannot be empty"));
             }
@@ -497,7 +500,9 @@ fn edit_template(
         }
         TemplateEdit::Layout(layout) => {
             after.layout = *layout;
-            after.layout.max_width_px = layout.max_width_px.clamp(360, 960);
+            after.layout.max_width_px = layout
+                .max_width_px
+                .clamp(MIN_LAYOUT_WIDTH_PX, MAX_LAYOUT_WIDTH_PX);
         }
         TemplateEdit::AddPiece(piece) => {
             if before.pieces.len() >= MAX_PIECES {

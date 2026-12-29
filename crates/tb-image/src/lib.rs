@@ -8,16 +8,16 @@ mod svg;
 use std::panic;
 
 use image::RgbaImage;
-use tb_core::art::TextArt;
+use tb_core::art::{MAX_PICTURE_WIDTH, MIN_PICTURE_WIDTH, TextArt};
 use thiserror::Error;
 
 /// The largest image file that is read.
 pub const MAX_FILE_BYTES: usize = 16 * 1024 * 1024;
 /// The largest SVG file that is read.
 pub const MAX_SVG_BYTES: usize = 2 * 1024 * 1024;
-/// The widest piece that is made, in cells: the width of the library's full pieces.
-pub const MAX_WIDTH: u16 = 104;
-pub const MIN_WIDTH: u16 = 8;
+/// The widest piece that is made, in cells.
+pub const MAX_WIDTH: u16 = MAX_PICTURE_WIDTH;
+pub const MIN_WIDTH: u16 = MIN_PICTURE_WIDTH;
 /// The tallest piece that is made. A taller picture is made narrower.
 pub const MAX_ROWS: u16 = 40;
 

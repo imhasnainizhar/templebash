@@ -2,7 +2,7 @@
 
 use egui::{Color32, FontId, Frame, Margin, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 use tb_core::change::{Change, ColorSlot};
-use tb_core::settings::{CursorSettings, Settings};
+use tb_core::settings::{CursorSettings, MAX_CURSOR_SPEED, MIN_CURSOR_SPEED, Settings};
 use tb_core::theme::CursorShape;
 
 use crate::kit::{self, color};
@@ -45,9 +45,10 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                 kit::switch(ui, &mut next.style.glide, "Smooth glide between positions");
                 kit::switch(ui, &mut next.style.trail, "Trail behind the cursor");
                 kit::row(ui, "Speed", |ui| {
-                    let slider = egui::Slider::new(&mut next.speed, 0.5..=2.0)
-                        .step_by(0.25)
-                        .suffix("×");
+                    let slider =
+                        egui::Slider::new(&mut next.speed, MIN_CURSOR_SPEED..=MAX_CURSOR_SPEED)
+                            .step_by(0.25)
+                            .suffix("×");
                     let response = ui.add(slider);
                     kit::ring(ui, &response);
                 });

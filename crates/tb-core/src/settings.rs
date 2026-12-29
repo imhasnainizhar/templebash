@@ -18,12 +18,16 @@ use crate::theme::{CursorStyle, Theme};
 pub const SETTINGS_VERSION: u32 = 1;
 pub const MIN_FONT_SIZE: u16 = 11;
 pub const MAX_FONT_SIZE: u16 = 22;
+pub const MIN_CURSOR_SPEED: f32 = 0.5;
+pub const MAX_CURSOR_SPEED: f32 = 2.0;
+/// Pixels.
+pub const MAX_BLUR: u8 = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CursorSettings {
     pub style: CursorStyle,
-    /// Animation speed, 0.5 to 2.0.
+    /// Animation speed, [`MIN_CURSOR_SPEED`] to [`MAX_CURSOR_SPEED`].
     pub speed: f32,
     /// No animation when the system asks for reduced motion.
     pub respect_reduced_motion: bool,
@@ -44,7 +48,7 @@ impl Default for CursorSettings {
 pub struct WindowSettings {
     /// Percent, 0 is opaque.
     pub transparency: u8,
-    /// Pixels, 0 to 30. Only where the system can blur.
+    /// Pixels, up to [`MAX_BLUR`]. Only where the system can blur.
     pub blur: u8,
     /// Limits transparency so text stays readable.
     pub keep_text_readable: bool,

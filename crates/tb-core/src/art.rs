@@ -6,6 +6,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::id::ArtId;
 
+/// The narrowest and the widest picture that is made from an image, in cells. The widest is that of
+/// the library's full pieces.
+pub const MIN_PICTURE_WIDTH: u16 = 8;
+pub const MAX_PICTURE_WIDTH: u16 = 104;
+/// The most characters in the name of a picture of the user's.
+pub const MAX_PICTURE_NAME: usize = 24;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ArtTheme {

@@ -5,7 +5,10 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use egui::{FontId, Frame, Margin, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
-use tb_core::art::{self, ArtSize, ArtTheme, Technique, TextArt};
+use tb_core::art::{
+    self, ArtSize, ArtTheme, MAX_PICTURE_NAME, MAX_PICTURE_WIDTH, MIN_PICTURE_WIDTH, Technique,
+    TextArt,
+};
 use tb_core::change::{Change, TemplateEdit};
 use tb_core::color::ColorRole;
 use tb_core::geom::CELL_ADVANCE;
@@ -20,7 +23,6 @@ use crate::{Request, Section, SettingsUi, themes};
 
 /// Pictures waiting to be added at one time.
 const MOST_PENDING: usize = 32;
-const MAX_NAME: usize = 24;
 /// The id the program gives a picture it converts for the preview; adding renames it.
 pub const PREVIEW_ID: &str = "new";
 const GROUPS: [(ArtTheme, &str); 6] = [
@@ -129,7 +131,10 @@ impl SettingsUi {
                 break;
             }
             let stem = file.file_stem().unwrap_or_default().to_string_lossy();
-            let name = stem.chars().filter(|c| !c.is_control()).take(MAX_NAME);
+            let name = stem
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(MAX_PICTURE_NAME);
             let name = name.collect();
             self.art.pending.push(Pending { file, name });
         }
@@ -301,7 +306,8 @@ fn pending(
 ) {
     let mut next = page.art.options;
     kit::row(ui, "Width", |ui| {
-        let slider = egui::Slider::new(&mut next.width, 8..=104).suffix(" cells");
+        let slider = egui::Slider::new(&mut next.width, MIN_PICTURE_WIDTH..=MAX_PICTURE_WIDTH)
+            .suffix(" cells");
         let response = ui.add(slider);
         kit::ring(ui, &response);
     });
@@ -372,7 +378,7 @@ fn pending(
         ui.horizontal(|ui| {
             let field = format!("Name of picture {}", i + 1);
             if let Some(name) = page.typing.field(ui, &field, &waiting.name, 200.0) {
-                waiting.name = name.chars().take(MAX_NAME).collect();
+                waiting.name = name.chars().take(MAX_PICTURE_NAME).collect();
             }
             if kit::button(ui, "Leave out").clicked() {
                 dropped = Some(i);
