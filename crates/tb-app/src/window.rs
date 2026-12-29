@@ -367,6 +367,9 @@ impl Window {
             }
             return Vec::new();
         }
+        // For every way of closing that the event may be.
+        self.terminal
+            .set_plugin_job(self.settings.plugins.changing());
         match event {
             WindowEvent::CloseRequested => return self.terminal.request_close(),
             WindowEvent::RedrawRequested => return self.draw(),

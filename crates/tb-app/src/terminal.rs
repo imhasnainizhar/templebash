@@ -160,6 +160,8 @@ pub struct Terminal {
     size: GridSize,
     shortcuts: Vec<Shortcut>,
     ask: Option<Ask>,
+    /// What a plugin command of this window is changing, while it runs.
+    plugin_job: Option<String>,
     notice: Option<String>,
     hover: Hover,
     /// This view holds the mouse until the button is released.
@@ -204,6 +206,7 @@ impl Terminal {
             size,
             shortcuts,
             ask: None,
+            plugin_job: None,
             notice: None,
             hover: Hover::Away,
             grab: None,

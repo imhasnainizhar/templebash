@@ -96,11 +96,17 @@ impl Terminal {
                 "[y] close tab",
                 "[n] keep",
             ),
-            Ask::CloseWindow => (
-                vec!["A program is still running.".to_owned()],
-                "[y] close window",
-                "[n] keep",
-            ),
+            Ask::CloseWindow => {
+                let mut lines = Vec::new();
+                if self.tabs.sessions.values().any(Session::busy) {
+                    lines.push("A program is still running.".to_owned());
+                }
+                if let Some(job) = &self.plugin_job {
+                    lines.push("A plugin command is still running:".to_owned());
+                    lines.push(format!("  {job}"));
+                }
+                (lines, "[y] close window", "[n] keep")
+            }
             Ask::Paste(_, text) => {
                 // A lone CR is sent as Enter too, so it ends a line here as well.
                 let text = text.replace("\r\n", "\n").replace('\r', "\n");

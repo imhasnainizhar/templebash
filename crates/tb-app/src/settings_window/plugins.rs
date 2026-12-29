@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -48,7 +48,9 @@ impl Stop {
 struct Job {
     got: Receiver<PluginUpdate>,
     stop: Stop,
-    changes: bool,
+    /// For a job that changes something: what it does, for as long as the change is being made.
+    /// The thread holds the text until then. Settings need not be open to know.
+    change: Option<Weak<str>>,
 }
 
 #[derive(Default)]
@@ -83,6 +85,12 @@ pub fn codex_installed() -> bool {
 }
 
 impl Plugins {
+    /// What is being changed now, as the question before closing names it.
+    pub fn changing(&self) -> Option<String> {
+        let change = self.job.as_ref()?.change.as_ref()?;
+        change.upgrade().map(|text| text.to_string())
+    }
+
     /// The sign-in to run in a new view, once.
     pub fn take_sign_in(&mut self) -> Option<ShellCommand> {
         self.sign_in.take()
@@ -122,16 +130,23 @@ impl Plugins {
     ) {
         let (send, got) = mpsc::channel();
         let stop = Stop::default();
-        let changes = change.is_some();
+        let doing: Option<Arc<str>> = change.as_ref().map(|(t, c)| describe(*t, c).into());
+        let watched = doing.as_ref().map(Arc::downgrade);
         let theirs = stop.clone();
         let spawned = thread::Builder::new()
             .name("plugins".into())
             .spawn(move || {
                 // Fails only when the job was cancelled and nobody listens.
-                let _ = work(adapters(), change, &theirs, &send);
+                let _ = work(adapters(), change, doing, &theirs, &send);
             });
         match spawned {
-            Ok(_) => self.job = Some(Job { got, stop, changes }),
+            Ok(_) => {
+                self.job = Some(Job {
+                    got,
+                    stop,
+                    change: watched,
+                });
+            }
             Err(e) => {
                 ui.plugins_update(PluginUpdate::Result(Err(format!(
                     "Cannot run the tools: {e}."
@@ -146,7 +161,7 @@ impl Plugins {
             return;
         };
         job.stop.stop();
-        if job.changes {
+        if job.change.is_some() {
             let said = "Cancelled. The change may be partly made: the list is read again.";
             ui.plugins_update(PluginUpdate::Result(Err(said.into())));
             // New adapters: a cancelled one stays cancelled.
@@ -202,6 +217,21 @@ fn say(tool: PluginTool, error: &PluginError) -> String {
     }
 }
 
+/// The change in a few words, with the tool that makes it.
+fn describe(tool: PluginTool, command: &PluginCommand) -> String {
+    use PluginCommand as C;
+    let (does, what) = match command {
+        C::Add(id) => ("add", id),
+        C::Remove(id) => ("remove", id),
+        C::Enable(id) => ("turn on", id),
+        C::Disable(id) => ("turn off", id),
+        C::Update(id) => ("update", id),
+        C::AddSource(from) => ("add marketplace", from),
+        C::RemoveSource(name) => ("remove marketplace", name),
+    };
+    format!("{}: {does} {what}", tool.name())
+}
+
 fn perform(adapter: &dyn PluginAdapter, command: PluginCommand) -> Result<String, PluginError> {
     use PluginCommand as C;
     let plugin = |action, done: String| adapter.run(&action).map(|()| done);
@@ -245,6 +275,7 @@ fn unreadable<T>(raw: String) -> PluginPart<T> {
 fn work(
     adapters: Vec<Box<dyn PluginAdapter>>,
     change: Option<(PluginTool, PluginCommand)>,
+    doing: Option<Arc<str>>,
     stop: &Stop,
     send: &Sender<PluginUpdate>,
 ) -> Option<()> {
@@ -258,6 +289,8 @@ fn work(
             Some(adapter) => perform(adapter.as_ref(), command).map_err(|error| say(tool, &error)),
             None => Err(format!("{} is not installed.", tool.name())),
         };
+        // Made: what follows only reads.
+        drop(doing);
         tell(PluginUpdate::Result(result))?;
     }
     tell(PluginUpdate::Tools(
@@ -355,5 +388,7 @@ fn sign_in_command(claude: PathBuf, windows: bool) -> ShellCommand {
     }
 }
 
+#[cfg(all(test, unix))]
+mod ask_tests;
 #[cfg(all(test, unix))]
 mod tests;

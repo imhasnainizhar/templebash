@@ -194,6 +194,8 @@ impl App {
                         if let Some(window) = self.windows.get_mut(&id) {
                             // A question about a running program must be seen.
                             window.settings.ui.close();
+                            let job = window.settings.plugins.changing();
+                            window.terminal.set_plugin_job(job);
                             let effects = window.terminal.request_close();
                             self.carry_out(event_loop, id, effects);
                         }
