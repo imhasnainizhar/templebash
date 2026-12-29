@@ -25,6 +25,8 @@ const LOOK: Duration = Duration::from_millis(100);
 /// The longest that closing waits for a stopped job to end.
 const STOP_WAIT: Duration = Duration::from_secs(1);
 
+type Find = fn() -> Vec<Box<dyn PluginAdapter>>;
+
 /// Stops a job, also one whose adapters are not made yet.
 #[derive(Clone, Default)]
 struct Stop(Arc<Mutex<(bool, Vec<Cancel>)>>);
@@ -36,6 +38,10 @@ impl Stop {
             cancel.cancel();
         }
         inner.1.push(cancel);
+    }
+
+    fn asked(&self) -> bool {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).0
     }
 
     fn stop(&self) {
@@ -57,6 +63,8 @@ struct Job {
 pub struct Plugins {
     job: Option<Job>,
     sign_in: Option<ShellCommand>,
+    /// Finds the tools in place of [`tb_plugins::installed`].
+    find: Option<Find>,
 }
 
 /// A command must not outlive its window, least of all templebash: nothing would limit its time
@@ -119,7 +127,7 @@ impl Plugins {
     }
 
     fn start(&mut self, ui: &mut SettingsUi, change: Option<(PluginTool, PluginCommand)>) {
-        self.start_with(ui, change, tb_plugins::installed);
+        self.start_with(ui, change, self.find.unwrap_or(tb_plugins::installed));
     }
 
     fn start_with(
@@ -157,16 +165,13 @@ impl Plugins {
     }
 
     fn cancel(&mut self, ui: &mut SettingsUi) {
-        let Some(job) = self.job.take() else {
+        let Some(job) = &self.job else {
             return;
         };
         job.stop.stop();
-        if job.change.is_some() {
-            let said = "Cancelled. The change may be partly made: the list is read again.";
-            ui.plugins_update(PluginUpdate::Result(Err(said.into())));
-            // New adapters: a cancelled one stays cancelled.
-            self.start(ui, None);
-        } else {
+        // A change is still listened to: the tool may have finished first.
+        if job.change.is_none() {
+            self.job = None;
             let said = "Cancelled. Press Refresh to list again.";
             ui.plugins_update(PluginUpdate::Result(Err(said.into())));
             ui.plugins_update(PluginUpdate::Idle);
@@ -178,14 +183,25 @@ impl Plugins {
         let Some(job) = &self.job else {
             return;
         };
+        // Only a change stays after Cancel.
+        let stopped = job.stop.asked();
         let mut heard = false;
         loop {
             match job.got.try_recv() {
-                Ok(update) => ui.plugins_update(update),
+                // Its lists were cut short; how the change went is still true.
+                Ok(update) if !stopped || matches!(update, PluginUpdate::Result(_)) => {
+                    ui.plugins_update(update);
+                }
+                Ok(_) => {}
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    ui.plugins_update(PluginUpdate::Idle);
                     self.job = None;
+                    if stopped {
+                        // New adapters: a cancelled one stays cancelled.
+                        self.start(ui, None);
+                    } else {
+                        ui.plugins_update(PluginUpdate::Idle);
+                    }
                     break;
                 }
             }
@@ -208,6 +224,9 @@ fn say(tool: PluginTool, error: &PluginError) -> String {
     match error {
         PluginError::NotInstalled(_) => format!("{name} is not installed."),
         PluginError::Unsupported(_) => format!("{name} cannot do this."),
+        PluginError::Cancelled => {
+            "Cancelled. The change may be partly made: the list is read again.".into()
+        }
         PluginError::TimedOut(after) => format!(
             "{name} did not answer within {} seconds. The change may be partly made.",
             after.as_secs()
@@ -390,5 +409,7 @@ fn sign_in_command(claude: PathBuf, windows: bool) -> ShellCommand {
 
 #[cfg(all(test, unix))]
 mod ask_tests;
+#[cfg(all(test, unix))]
+mod cancel_tests;
 #[cfg(all(test, unix))]
 mod tests;
