@@ -105,6 +105,8 @@ fn parse(bytes: &[u8]) -> Result<State, Refused> {
 
 /// Moves a damaged file to a name that nothing else has, and returns that name.
 fn keep_aside(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    // A link stays where it is; the file it leads to is moved.
+    let path = &target(path)?;
     let base = path
         .file_name()
         .ok_or_else(|| io::Error::other("the path names no file"))?;
@@ -155,12 +157,7 @@ pub(crate) fn save(path: &Path, state: &State) -> io::Result<()> {
     bytes.push(b'\n');
 
     // Write through a symlink, so that a linked settings file stays linked.
-    let link = fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
-    let target = if link {
-        fs::canonicalize(path)?
-    } else {
-        path.to_owned()
-    };
+    let target = target(path)?;
     let folder = match target.parent() {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
@@ -180,6 +177,22 @@ pub(crate) fn save(path: &Path, state: &State) -> io::Result<()> {
             e.error
         })
     })
+}
+
+/// The file that `path` stands for: links are followed, also to a file that is not there yet.
+fn target(path: &Path) -> io::Result<PathBuf> {
+    let mut at = path.to_owned();
+    for _ in 0..40 {
+        if !fs::symlink_metadata(&at).is_ok_and(|m| m.is_symlink()) {
+            return Ok(at);
+        }
+        let to = fs::read_link(&at)?;
+        at = match at.parent() {
+            Some(folder) => folder.join(to),
+            None => to,
+        };
+    }
+    Err(io::Error::other("the settings link leads in a circle"))
 }
 
 /// Windows refuses for a moment while another process replaces or scans a file.
