@@ -168,7 +168,8 @@ fn say(tool: PluginTool, error: &PluginError) -> String {
             "{name} did not answer within {} seconds. The change may be partly made.",
             after.as_secs()
         ),
-        other => other.to_string(),
+        // The tool's own words (BR-plug-07), with a cross that Settings has a letter for.
+        other => other.to_string().replace('\u{2718}', "\u{d7}"),
     }
 }
 

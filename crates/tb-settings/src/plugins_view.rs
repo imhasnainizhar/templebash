@@ -75,7 +75,7 @@ pub(crate) fn footer(ui: &mut Ui, ui_state: &State, out: Out<'_>) -> (String, bo
 fn status(ui: &mut Ui, state: &mut State, out: Out<'_>) {
     if let Some(busy) = state.busy.clone() {
         ui.horizontal_wrapped(|ui| {
-            ui.spinner();
+            ui.add(egui::Spinner::new().size(14.0));
             ui.label(busy);
             cancel_button(ui, out);
         });
@@ -93,7 +93,8 @@ fn status(ui: &mut Ui, state: &mut State, out: Out<'_>) {
                 ui.set_width(ui.available_width());
                 ui.add(egui::Label::new(RichText::new(text).color(ink)).wrap());
             });
-        if std::mem::take(&mut state.reveal) {
+        // Only once nothing more is coming: the busy line above would move it again.
+        if state.busy.is_none() && std::mem::take(&mut state.reveal) {
             shown.response.scroll_to_me(Some(Align::Min));
         }
     }
@@ -188,6 +189,11 @@ fn installed_row(
             };
             run(state, out, tool, turn(id.clone()));
         }
+        // Part of the tool itself: it was never installed, so it cannot be updated or removed.
+        if id.ends_with("@builtin") {
+            ui.label(RichText::new("Built in").small().color(kit::DIM));
+            return;
+        }
         // Codex has no update.
         if tool == PluginTool::Claude && kit::button(ui, "Update").clicked() {
             run(state, out, tool, PluginCommand::Update(id.clone()));
@@ -210,8 +216,12 @@ fn offer_row(ui: &mut Ui, state: &mut State, out: Out<'_>, tool: PluginTool, off
             run(state, out, tool, PluginCommand::Add(offer.id.clone()));
         }
     });
+    // One line, so that the list stays short; the rest shows on hover.
     if let Some(about) = &offer.about {
-        kit::hint(ui, about);
+        let text = RichText::new(about).small().color(kit::DIM);
+        ui.vertical(|ui| ui.add(egui::Label::new(text).truncate()))
+            .inner
+            .on_hover_text(about);
     }
 }
 
