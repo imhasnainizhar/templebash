@@ -188,14 +188,18 @@ impl App {
                         window.open_setup();
                     }
                 }
+                Effect::ShowQuestion => {
+                    if let Some(window) = self.windows.get_mut(&from) {
+                        window.show_question();
+                    }
+                }
                 Effect::Quit => {
                     let ids: Vec<WindowId> = self.windows.keys().copied().collect();
                     for id in ids {
                         if let Some(window) = self.windows.get_mut(&id) {
                             // A question about a running program must be seen.
                             window.settings.ui.close();
-                            let job = window.settings.plugins.changing();
-                            window.terminal.set_plugin_job(job);
+                            window.read_plugin_job();
                             let effects = window.terminal.request_close();
                             self.carry_out(event_loop, id, effects);
                         }
@@ -266,7 +270,7 @@ impl ApplicationHandler<Wake> for App {
             let Some(window) = owner else {
                 continue;
             };
-            let (id, effects) = (window.id(), window.terminal.poll(view));
+            let (id, effects) = (window.id(), window.poll(view));
             self.carry_out(event_loop, id, effects);
         }
         let now = Instant::now();

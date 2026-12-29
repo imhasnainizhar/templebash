@@ -70,6 +70,8 @@ pub enum Effect {
     Setup,
     /// Close every window.
     Quit,
+    /// A question opened that nobody asked for with a key or a click: it must not stay covered.
+    ShowQuestion,
 }
 
 /// One grid and where it goes, back to front.
@@ -87,9 +89,11 @@ struct Session {
     program: String,
     born: Instant,
     typed: bool,
-    /// Set when the shell failed at once and the tab is kept to show why.
+    /// Set when the program ended and its view is kept: a shell that failed at once, or the last
+    /// view while a plugin command runs.
     ended: Option<u32>,
-    /// The tab runs one program and not a shell: it stays when that ends, and then says this.
+    /// The line of a view that is kept when its program ends: one that runs one program and not a
+    /// shell, or the last view while a plugin command runs.
     report: Option<Report>,
 }
 
@@ -340,7 +344,7 @@ impl Terminal {
                 self.dirty = true;
                 Vec::new()
             }
-            _ if event.key == Key::Enter => self.close(id),
+            _ if event.key == Key::Enter => self.close_view(id),
             _ => Vec::new(),
         }
     }
@@ -547,6 +551,8 @@ impl Terminal {
                 ViewEvent::Bell => {}
                 ViewEvent::CopyToClipboard(text) => effects.push(Effect::Copy(text)),
                 ViewEvent::Exit(status) => {
+                    // The window's end is the command's end, so the last view does not go alone.
+                    let asks = self.plugin_job.is_some() && self.tabs.sessions.len() == 1;
                     let Some(session) = self.tabs.sessions.get_mut(&id) else {
                         continue;
                     };
@@ -554,6 +560,12 @@ impl Terminal {
                     if session.report.is_some() || status.code != 0 && at_once {
                         session.ended = Some(status.code);
                         self.dirty = true;
+                    } else if asks {
+                        session.ended = Some(status.code);
+                        session.report = Some(Report::ExitCode);
+                        self.slash = None;
+                        effects.extend(self.request_close());
+                        effects.push(Effect::ShowQuestion);
                     } else {
                         // The shell left by itself, so there is nothing to show in its view (BR-term-06).
                         effects.extend(self.close(id));
@@ -597,6 +609,7 @@ mod tests {
     mod last_review;
     mod menu_enter;
     mod menus;
+    mod plugin_close;
     mod review;
     mod slash;
     mod splits;
