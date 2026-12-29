@@ -174,6 +174,9 @@ Options { width, style: Style::{Symbols, Blocks, Braille}, light_background, inv
   `use` copies and drawing work.
 - `ImageError`: `FileTooLarge`, `Unknown`, `PictureTooLarge`, `Damaged`, `Svg`, `Outside`,
   `TooComplex`, `Blank`.
+- `tb-settings` does not depend on it. It hands `tb-app` the files and options to convert
+  (`SettingsUi::art_job`), takes the pieces back (`images_converted`), and takes files from
+  `add_images`. `art_path` is the typed file or folder that `Request::ImportImage` asks to read.
 
 ## tb-plugins (slice 11)
 
