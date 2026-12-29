@@ -64,8 +64,13 @@ pub(crate) struct Pty {
     pending_input: Arc<AtomicUsize>,
     master: Option<Box<dyn MasterPty + Send>>,
     stop: Sender<Stop>,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
     pid: Option<u32>,
+    #[cfg(windows)]
+    program: std::path::PathBuf,
+    /// The last look for the shell's children, which new input makes old.
+    #[cfg(windows)]
+    looked: std::cell::Cell<Option<(Instant, bool)>>,
 }
 
 fn pty_size(size: GridSize) -> PtySize {
@@ -149,6 +154,10 @@ impl Pty {
             master: Some(pair.master),
             stop,
             pid,
+            #[cfg(windows)]
+            program: command.program.clone(),
+            #[cfg(windows)]
+            looked: Default::default(),
         })
     }
 
@@ -162,6 +171,8 @@ impl Pty {
         if self.shared.exit.get().is_some() {
             return Err(TermError::Exited);
         }
+        #[cfg(windows)]
+        self.looked.set(None);
         self.pending_input.fetch_add(bytes.len(), Ordering::AcqRel);
         self.input.send(bytes).map_err(|_| TermError::Exited)
     }
@@ -193,10 +204,26 @@ impl Pty {
         }
     }
 
-    /// True when the terminal belongs to a program that the shell started. Windows cannot tell.
+    /// True when the terminal belongs to a program that the shell started.
+    #[cfg(not(windows))]
     pub(crate) fn other_program_in_front(&self) -> bool {
         self.front()
             .is_some_and(|f| self.pid.is_some_and(|p| f != p))
+    }
+
+    /// True when the shell has a child process, or that cannot be told.
+    #[cfg(windows)]
+    pub(crate) fn other_program_in_front(&self) -> bool {
+        // The app may ask many times while its menu is open.
+        const FRESH: Duration = Duration::from_millis(200);
+        if let Some((at, runs)) = self.looked.get()
+            && at.elapsed() < FRESH
+        {
+            return runs;
+        }
+        let runs = crate::children::program_runs(self.pid, &self.program);
+        self.looked.set(Some((Instant::now(), runs)));
+        runs
     }
 }
 

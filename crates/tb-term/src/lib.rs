@@ -6,8 +6,14 @@
 //! a temporary startup file runs the user's own files and then adds them. Other shells, and bash or
 //! zsh that run a script, give no marks unless the user set them up. Without marks
 //! [`View::at_empty_prompt`] is false, so `/` always reaches the shell, and [`View::cwd`] is `None`.
-//! On Windows [`View::is_busy`] also depends on the marks.
+//!
+//! Any output can hold marks, so they never make a shell look less busy than the system says it is.
+//! On Unix the system knows which program is in front of the terminal. On Windows the shell's child
+//! processes are looked for, when [`View::is_busy`] or [`View::at_empty_prompt`] needs it. A shell
+//! whose programs Windows does not list, such as WSL, is always busy and never at a prompt.
 
+#[cfg(any(windows, test))]
+mod children;
 mod input;
 mod integration;
 mod marks;
@@ -426,7 +432,7 @@ impl View {
     fn type_in(&mut self, bytes: Vec<u8>) -> Result<(), TermError> {
         // Enter runs the line, for a shell that gives no marks. A bracketed paste runs nothing.
         let enter = bytes.contains(&b'\r') && !bytes.starts_with(b"\x1b");
-        if enter && !(bytes == b"\r" && self.at_empty_prompt()) {
+        if enter && self.opening.is_some() && !(bytes == b"\r" && self.at_empty_prompt()) {
             self.opening = None;
         }
         self.pty.write(bytes)?;
@@ -628,7 +634,9 @@ impl View {
 
     pub fn resize(&mut self, size: GridSize) -> Result<(), TermError> {
         let size = Size::new(size);
-        let was_empty = self.at_empty_prompt();
+        // Not `at_empty_prompt`: on Windows it lists the processes, and a resize comes often.
+        let was_empty =
+            self.empty_prompt() && (cfg!(windows) || !self.pty.other_program_in_front());
         let changed = size.0 != self.size();
         self.term.resize(size);
         // Reflow moves the prompt.
@@ -659,7 +667,14 @@ impl View {
     }
 
     /// The shell shows a prompt with nothing typed, outside a full screen program (BR-term-10).
+    ///
+    /// On Windows this can list the processes: ask when the user does something, not every frame.
     pub fn at_empty_prompt(&self) -> bool {
+        self.empty_prompt() && !self.pty.other_program_in_front()
+    }
+
+    /// What the marks and the screen say about an empty prompt. Any output can forge a mark.
+    fn empty_prompt(&self) -> bool {
         let grid = self.term.grid();
         let cursor = &grid.cursor;
         // A right prompt is far from the cursor; typed text starts at it.
@@ -671,12 +686,13 @@ impl View {
             && !self.prompt.unanswered
             && self.pty.shared.exit.get().is_none()
             && !self.term.mode().contains(TermMode::ALT_SCREEN)
-            && !self.pty.other_program_in_front()
             && self.prompt.start == self.cursor_in_history()
             && blank
     }
 
     /// A program other than the shell is running (BR-term-07).
+    ///
+    /// On Windows this can list the processes: ask when the user does something, not every frame.
     pub fn is_busy(&self) -> bool {
         self.pty.shared.exit.get().is_none()
             && (self.prompt.phase == Phase::Running
