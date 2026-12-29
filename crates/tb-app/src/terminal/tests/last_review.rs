@@ -78,3 +78,19 @@ fn closing_the_last_view_hands_its_shell_on_to_be_waited_for() {
         .unwrap();
     assert!(!alive.success(), "the shell {shell} is still there");
 }
+
+// Bug: a start screen value that failed or came too late is asked for again at every theme change,
+// which keeps the window waiting and piles up slow programs.
+#[test]
+fn a_value_the_system_did_not_give_is_not_asked_for_again() {
+    let mut known = HashMap::new();
+    let mut asked = Vec::new();
+    for _ in 0..2 {
+        let values = start::recall([Field::Gpu, Field::Host], &mut known, |fields| {
+            asked.extend(fields);
+            HashMap::from([(Field::Host, "box".to_owned())])
+        });
+        assert_eq!(values, HashMap::from([(Field::Host, "box".to_owned())]));
+    }
+    assert_eq!(asked, [Field::Gpu, Field::Host]);
+}

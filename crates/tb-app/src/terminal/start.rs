@@ -80,7 +80,7 @@ impl Terminal {
 }
 
 /// What the view opens with at a given size: nothing when the start screen is off. What the system
-/// said is kept in `known`, so that another theme does not ask it again.
+/// said, or did not, is kept in `known`, so that another theme does not ask it again.
 fn composer(
     settings: &Settings,
     size: GridSize,
@@ -176,12 +176,30 @@ fn values(
             LineValue::Field(field) => Some(field),
             LineValue::Text(_) => None,
         });
-    let unknown: Vec<Field> = fields.filter(|f| !known.contains_key(f)).collect();
-    known.extend(system::read(unknown.into_iter(), shell));
-    let mut values = known.clone();
+    let mut values = recall(fields, known, |unasked| {
+        system::read(unasked.into_iter(), shell)
+    });
     values.insert(Field::App, env!("CARGO_PKG_VERSION").into());
     values.insert(Field::ThemeName, theme.into());
     values.insert(Field::TerminalSize, size_text(size));
+    values
+}
+
+/// What is `known` of `fields`, after `read` has been asked for the others. A field that gave
+/// nothing is remembered as empty, so that it is not asked for again.
+pub(super) fn recall(
+    fields: impl IntoIterator<Item = Field>,
+    known: &mut HashMap<Field, String>,
+    read: impl FnOnce(Vec<Field>) -> HashMap<Field, String>,
+) -> HashMap<Field, String> {
+    let fields = fields.into_iter();
+    let unasked: Vec<Field> = fields.filter(|f| !known.contains_key(f)).collect();
+    let asked = unasked.clone();
+    let found = read(unasked);
+    known.extend(asked.into_iter().map(|field| (field, String::new())));
+    known.extend(found);
+    let mut values = known.clone();
+    values.retain(|_, value| !value.is_empty());
     values
 }
 
