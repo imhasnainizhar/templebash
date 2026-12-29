@@ -123,6 +123,8 @@ pub(crate) struct State {
     pub confirm: Option<(PluginTool, PluginCommand)>,
     /// The question has not had the focus yet.
     pub focus_confirm: bool,
+    /// After a removal: the rows that can take the keyboard, the nearest first.
+    pub refocus: Option<(PluginTool, Vec<PluginCommand>)>,
     /// The sign-in notice is showing (BR-plug-06).
     pub sign_in: bool,
 }
@@ -133,6 +135,7 @@ impl State {
         self.only = None;
         self.confirm = None;
         self.sign_in = false;
+        self.refocus = None;
         if self.busy.is_none() {
             self.asked = false;
             self.outcome = None;

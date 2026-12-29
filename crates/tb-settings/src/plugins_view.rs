@@ -1,7 +1,7 @@
 //! Plugins: what Claude and Codex have installed, what can be added, and the marketplaces
 //! (BH-plug-01 to BH-plug-04). Every change is made by the tool itself.
 
-use egui::{Align, Frame, Margin, RichText, Stroke, Ui};
+use egui::{Align, Frame, Layout, Margin, RichText, Stroke, Ui, vec2};
 use tb_core::settings::Settings;
 
 use crate::kit;
@@ -13,6 +13,12 @@ use crate::{Request, SettingsUi};
 
 /// The most offers of one tool that are drawn; the filter finds the rest.
 const OFFERS_SHOWN: usize = 50;
+/// The columns of a row's controls, the same in every list so that they line up.
+const SWITCH_COLUMN: f32 = 68.0;
+const UPDATE_COLUMN: f32 = 68.0;
+const REMOVE_COLUMN: f32 = 72.0;
+/// The room a name needs before the controls go under it.
+const NAME_AT_LEAST: f32 = 140.0;
 const SIGN_IN_NOTICE: &str = "This is Claude Code's own sign-in, so it also signs in Claude Code \
     on this computer. templebash never sees, stores or sends your password or token.";
 
@@ -121,9 +127,74 @@ fn rows<'a, T>(ui: &mut Ui, part: &'a PluginPart<T>) -> Option<&'a [T]> {
 }
 
 fn title(ui: &mut Ui, name: &str, more: &str) {
-    ui.label(RichText::new(name).strong());
+    ui.add(egui::Label::new(RichText::new(name).strong()).truncate());
     if !more.is_empty() {
-        ui.label(RichText::new(more).small().color(kit::DIM));
+        let more = RichText::new(more).small().color(kit::DIM);
+        ui.add(egui::Label::new(more).truncate());
+    }
+}
+
+/// One column of a row, with or without a control in it.
+fn cell(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
+    let layout = Layout::left_to_right(Align::Center);
+    ui.allocate_ui_with_layout(vec2(width, 24.0), layout, |ui| {
+        ui.set_min_width(width);
+        contents(ui);
+    });
+}
+
+/// A row: its name, and at the right the switch, update and remove columns. They go under the name
+/// where there is no room for both.
+fn line(ui: &mut Ui, name: &str, more: &str, controls: impl FnOnce(&mut Ui)) {
+    let gap = ui.spacing().item_spacing.x;
+    let columns = SWITCH_COLUMN + UPDATE_COLUMN + REMOVE_COLUMN + 2.0 * gap;
+    let room = ui.available_width() - columns - gap;
+    if room >= NAME_AT_LEAST {
+        ui.horizontal(|ui| {
+            cell(ui, room, |ui| title(ui, name, more));
+            controls(ui);
+        });
+    } else {
+        ui.horizontal_wrapped(|ui| title(ui, name, more));
+        ui.horizontal(controls);
+    }
+}
+
+/// A row's "Remove". It takes the keyboard when the row next to it has gone.
+fn remove_button(ui: &mut Ui, state: &mut State, tool: PluginTool, command: &PluginCommand) {
+    if asking(state, tool, command) {
+        return;
+    }
+    let button = kit::button(ui, "Remove");
+    let here = state.refocus.as_ref().is_some_and(|(t, rows)| {
+        // Only once the list is here again.
+        state.busy.is_none() && *t == tool && rows.first() == Some(command)
+    });
+    if here {
+        state.refocus = None;
+        button.request_focus();
+    }
+    if button.clicked() {
+        ask(state, tool, command.clone());
+    }
+}
+
+/// The rows that can take the keyboard after `row` is removed: itself in case that fails, then the
+/// ones below it, then the ones above.
+fn neighbours(rows: &[PluginCommand], row: &PluginCommand) -> Vec<PluginCommand> {
+    let at = rows.iter().position(|r| r == row).unwrap_or(0);
+    let (above, below) = rows.split_at(at);
+    below.iter().chain(above.iter().rev()).cloned().collect()
+}
+
+/// Drops the rows to focus that are gone from the plugins (`sources` false) or the marketplaces.
+fn still_listed(state: &mut State, tool: PluginTool, sources: bool, rows: &[PluginCommand]) {
+    if state.busy.is_none()
+        && let Some((of, wanted)) = &mut state.refocus
+        && *of == tool
+    {
+        wanted
+            .retain(|w| matches!(w, PluginCommand::RemoveSource(_)) != sources || rows.contains(w));
     }
 }
 
@@ -162,59 +233,79 @@ fn asking(state: &State, tool: PluginTool, command: &PluginCommand) -> bool {
         .is_some_and(|(t, c)| *t == tool && c == command)
 }
 
+/// Part of the tool itself: it was never installed, so it cannot be turned off or removed.
+fn built_in(plugin: &PluginRow) -> bool {
+    plugin.id.ends_with("@builtin")
+}
+
+/// True when the user has said yes to removing it.
 fn installed_row(
     ui: &mut Ui,
     state: &mut State,
     out: Out<'_>,
     tool: PluginTool,
     plugin: &PluginRow,
-) {
+) -> bool {
     let id = &plugin.id;
     let remove = PluginCommand::Remove(id.clone());
-    ui.horizontal_wrapped(|ui| {
-        title(ui, &plugin.name, plugin.version.as_deref().unwrap_or(""));
+    let version = plugin.version.as_deref().unwrap_or("");
+    line(ui, &plugin.name, version, |ui| {
         if plugin.account {
-            ui.label(RichText::new("Account").small().color(kit::WARN));
-            if kit::button(ui, "Manage").clicked() {
-                out.push(Request::Plugins(PluginRequest::Manage));
+            cell(ui, SWITCH_COLUMN, |ui| {
+                ui.label(RichText::new("Account").small().color(kit::WARN));
+            });
+            cell(ui, UPDATE_COLUMN, |_| {});
+            cell(ui, REMOVE_COLUMN, |ui| {
+                if kit::button(ui, "Manage").clicked() {
+                    out.push(Request::Plugins(PluginRequest::Manage));
+                }
+            });
+            return;
+        }
+        if built_in(plugin) {
+            cell(ui, SWITCH_COLUMN, |ui| {
+                ui.label(RichText::new("Built in").small().color(kit::DIM));
+            });
+            return;
+        }
+        cell(ui, SWITCH_COLUMN, |ui| {
+            let mut on = plugin.enabled;
+            if kit::switch(ui, &mut on, if plugin.enabled { "On" } else { "Off" }) {
+                let turn = if on {
+                    PluginCommand::Enable
+                } else {
+                    PluginCommand::Disable
+                };
+                run(state, out, tool, turn(id.clone()));
             }
-            return;
-        }
-        let mut on = plugin.enabled;
-        if kit::switch(ui, &mut on, if plugin.enabled { "On" } else { "Off" }) {
-            let turn = if on {
-                PluginCommand::Enable
-            } else {
-                PluginCommand::Disable
-            };
-            run(state, out, tool, turn(id.clone()));
-        }
-        // Part of the tool itself: it was never installed, so it cannot be updated or removed.
-        if id.ends_with("@builtin") {
-            ui.label(RichText::new("Built in").small().color(kit::DIM));
-            return;
-        }
-        // Codex has no update.
-        if tool == PluginTool::Claude && kit::button(ui, "Update").clicked() {
-            run(state, out, tool, PluginCommand::Update(id.clone()));
-        }
-        if !asking(state, tool, &remove) && kit::button(ui, "Remove").clicked() {
-            ask(state, tool, remove.clone());
-        }
+        });
+        cell(ui, UPDATE_COLUMN, |ui| {
+            // Codex has no update.
+            if tool == PluginTool::Claude && kit::button(ui, "Update").clicked() {
+                run(state, out, tool, PluginCommand::Update(id.clone()));
+            }
+        });
+        cell(ui, REMOVE_COLUMN, |ui| {
+            remove_button(ui, state, tool, &remove)
+        });
     });
-    if asking(state, tool, &remove)
-        && confirm(ui, state, &format!("Remove {}?", plugin.name)) == Some(true)
-    {
+    let yes = asking(state, tool, &remove)
+        && confirm(ui, state, &format!("Remove {}?", plugin.name)) == Some(true);
+    if yes {
         run(state, out, tool, remove);
     }
+    yes
 }
 
 fn offer_row(ui: &mut Ui, state: &mut State, out: Out<'_>, tool: PluginTool, offer: &PluginOffer) {
-    ui.horizontal_wrapped(|ui| {
-        title(ui, &offer.name, &offer.marketplace);
-        if kit::button(ui, "Add").clicked() {
-            run(state, out, tool, PluginCommand::Add(offer.id.clone()));
-        }
+    line(ui, &offer.name, &offer.marketplace, |ui| {
+        cell(ui, SWITCH_COLUMN, |_| {});
+        cell(ui, UPDATE_COLUMN, |_| {});
+        cell(ui, REMOVE_COLUMN, |ui| {
+            if kit::button(ui, "Add").clicked() {
+                run(state, out, tool, PluginCommand::Add(offer.id.clone()));
+            }
+        });
     });
     // One line, so that the list stays short; the rest shows on hover.
     if let Some(about) = &offer.about {
@@ -247,6 +338,7 @@ fn source_question(source: &str, installed: &PluginPart<PluginRow>) -> String {
     }
 }
 
+/// True when the user has said yes to removing it.
 fn source_row(
     ui: &mut Ui,
     state: &mut State,
@@ -254,19 +346,26 @@ fn source_row(
     tool: PluginTool,
     source: &PluginSource,
     installed: &PluginPart<PluginRow>,
-) {
+) -> bool {
     let remove = PluginCommand::RemoveSource(source.name.clone());
-    ui.horizontal_wrapped(|ui| {
-        title(ui, &source.name, source.from.as_deref().unwrap_or(""));
-        if !asking(state, tool, &remove) && kit::button(ui, "Remove").clicked() {
-            ask(state, tool, remove.clone());
-        }
-    });
-    if asking(state, tool, &remove)
-        && confirm(ui, state, &source_question(&source.name, installed)) == Some(true)
-    {
+    line(
+        ui,
+        &source.name,
+        source.from.as_deref().unwrap_or(""),
+        |ui| {
+            cell(ui, SWITCH_COLUMN, |_| {});
+            cell(ui, UPDATE_COLUMN, |_| {});
+            cell(ui, REMOVE_COLUMN, |ui| {
+                remove_button(ui, state, tool, &remove)
+            });
+        },
+    );
+    let yes = asking(state, tool, &remove)
+        && confirm(ui, state, &source_question(&source.name, installed)) == Some(true);
+    if yes {
         run(state, out, tool, remove);
     }
+    yes
 }
 
 fn tool_boxes(
@@ -291,14 +390,24 @@ fn tool_boxes(
             let Some(plugins) = rows(ui, &side.installed) else {
                 return;
             };
-            let mut shown = 0;
-            for plugin in plugins {
-                if matches(&state.filter, &[&plugin.name, &plugin.id]) {
-                    shown += 1;
-                    ui.push_id(&plugin.id, |ui| installed_row(ui, state, out, tool, plugin));
+            let found: Vec<&PluginRow> = plugins
+                .iter()
+                .filter(|p| matches(&state.filter, &[&p.name, &p.id]))
+                .collect();
+            let removable: Vec<PluginCommand> = found
+                .iter()
+                .filter(|p| !p.account && !built_in(p))
+                .map(|p| PluginCommand::Remove(p.id.clone()))
+                .collect();
+            still_listed(state, tool, false, &removable);
+            for plugin in &found {
+                let row = ui.push_id(&plugin.id, |ui| installed_row(ui, state, out, tool, plugin));
+                if row.inner {
+                    let gone = PluginCommand::Remove(plugin.id.clone());
+                    state.refocus = Some((tool, neighbours(&removable, &gone)));
                 }
             }
-            if shown == 0 {
+            if found.is_empty() {
                 let none = if plugins.is_empty() {
                     "No plugin is installed."
                 } else {
@@ -336,10 +445,19 @@ fn tool_boxes(
         });
         kit::group(ui, &format!("{name} marketplaces"), |ui| {
             if let Some(sources) = rows(ui, &side.sources) {
+                let removable: Vec<PluginCommand> = sources
+                    .iter()
+                    .map(|s| PluginCommand::RemoveSource(s.name.clone()))
+                    .collect();
+                still_listed(state, tool, true, &removable);
                 for source in sources {
-                    ui.push_id(&source.name, |ui| {
-                        source_row(ui, state, out, tool, source, &side.installed);
+                    let row = ui.push_id(&source.name, |ui| {
+                        source_row(ui, state, out, tool, source, &side.installed)
                     });
+                    if row.inner {
+                        let gone = PluginCommand::RemoveSource(source.name.clone());
+                        state.refocus = Some((tool, neighbours(&removable, &gone)));
+                    }
                 }
                 if sources.is_empty() {
                     kit::hint(ui, "No marketplace is added.");
