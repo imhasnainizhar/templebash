@@ -238,7 +238,7 @@ pub fn commands_hint(cols: u16) -> std::ops::Range<u16> {
 pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot {
     let mut grid = GridSnapshot::blank(GridSize::new(cols, 1));
     if let Some(notice) = notice {
-        let line = cut(&format!("▌ {notice}"), usize::from(cols.saturating_sub(2)));
+        let line = fit_notice(notice, usize::from(cols.saturating_sub(2)));
         put(&mut grid, 1, 0, &line, ACCENT, Attrs::empty());
         return grid;
     }
@@ -255,6 +255,25 @@ pub fn status_bar(cols: u16, folder: &str, notice: Option<&str>) -> GridSnapshot
     put(&mut grid, 1, 0, &folder, DIM, Attrs::empty());
     put(&mut grid, commands, 0, COMMANDS, DIM, Attrs::empty());
     grid
+}
+
+/// The notice in at most `room` cells. A link in it stays whole: the words before it are cut
+/// first, then everything but the link.
+fn fit_notice(notice: &str, room: usize) -> String {
+    let line = format!("▌ {notice}");
+    if usize::from(text_width(&line)) <= room {
+        return line;
+    }
+    let Some(at) = notice.find("https://") else {
+        return cut(&line, room);
+    };
+    let link = notice[at..].split_whitespace().next().unwrap_or_default();
+    // Three cells are the mark, its space and the space before the link.
+    let before = room.saturating_sub(usize::from(text_width(link)) + 3);
+    if before < 2 {
+        return cut(link, room);
+    }
+    format!("▌ {} {link}", cut(notice[..at].trim_end(), before))
 }
 
 /// One command of the `/` menu.
@@ -497,6 +516,18 @@ pub fn message(size: GridSize, lines: &[&str]) -> GridSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Bug: a narrow window cuts the end off a link in the notice, and the link leads nowhere.
+    #[test]
+    fn a_narrow_status_bar_keeps_a_link_whole() {
+        let link = "https://git-scm.com/download/win";
+        let notice = format!("Linux commands need Git for Windows: {link}");
+        for cols in [80, 60, 35] {
+            let bar = status_bar(cols, "", Some(&notice));
+            let shown: String = bar.cells().iter().map(|c| c.ch).collect();
+            assert!(shown.contains(link), "{cols}: {shown}");
+        }
+    }
 
     // Bug: the footer said "enter run" while no line was highlighted and Enter went to the shell.
     #[test]
