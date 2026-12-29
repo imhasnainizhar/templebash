@@ -103,10 +103,18 @@ pub struct Renderer {
     clock: Arc<dyn Clock>,
     size: PixelSize,
     metrics: fonts::Metrics,
+    /// How many devices were lost and replaced.
+    device_generation: u64,
+    /// Failed tries to replace the lost one.
+    failed_tries: u32,
 }
 
 /// How soon to try again when the window could not be drawn.
 const SKIPPED: Duration = Duration::from_millis(100);
+/// While a driver restarts there is no adapter for some seconds: try this often, this many times,
+/// before the error is reported.
+const RETRY: Duration = Duration::from_secs(1);
+const QUIET_TRIES: u32 = 30;
 
 impl Renderer {
     /// Draws to a window.
@@ -137,10 +145,7 @@ impl Renderer {
         style: RenderStyle,
         clock: Arc<dyn Clock>,
     ) -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let (_, device, queue) = gpu::Gpu::request(&instance, None)?;
-        let gpu = gpu::Gpu::new(device, queue, wgpu::TextureFormat::Rgba8Unorm);
-        gpu.check()?;
+        let gpu = gpu::Gpu::offscreen()?;
         let fonts = fonts::Fonts::new()?;
         Ok(Self::new(
             None,
@@ -172,7 +177,26 @@ impl Renderer {
             clock,
             size,
             metrics,
+            device_generation: 0,
+            failed_tries: 0,
         }
+    }
+
+    /// Goes up each time a lost graphics device is replaced. Whatever was made on the device that
+    /// [`Overlay`] gave, such as egui's textures and buffers, must then be made again before the
+    /// next [`Renderer::render`].
+    pub fn device_generation(&self) -> u64 {
+        self.device_generation
+    }
+
+    /// A new device, glyph atlas and, for a window, instance and surface.
+    fn replace_device(&mut self) -> Result<(), RenderError> {
+        self.gpu = match &mut self.window {
+            Some(window) => window.reopen(self.size)?,
+            None => gpu::Gpu::offscreen()?,
+        };
+        self.device_generation += 1;
+        Ok(())
     }
 
     pub fn set_style(&mut self, style: RenderStyle) {
@@ -212,7 +236,41 @@ impl Renderer {
     }
 
     /// Draws to the window. `overlay` runs after the grid, on the same surface.
+    ///
+    /// A lost device is replaced instead, with nothing drawn and `redraw_after` asking for the
+    /// next call at once, so that the caller can look at [`Renderer::device_generation`] first.
     pub fn render(
+        &mut self,
+        frame: &Frame<'_>,
+        overlay: Option<&mut dyn FnMut(Overlay<'_>)>,
+    ) -> Result<FrameStatus, RenderError> {
+        let again = |after| {
+            Ok(FrameStatus {
+                redraw_after: Some(after),
+            })
+        };
+        if self.gpu.lost() {
+            return match self.replace_device() {
+                Ok(()) => {
+                    self.failed_tries = 0;
+                    again(Duration::ZERO)
+                }
+                Err(_) if self.failed_tries < QUIET_TRIES => {
+                    self.failed_tries += 1;
+                    again(RETRY)
+                }
+                Err(error) => Err(error),
+            };
+        }
+        let drawn = self.render_window(frame, overlay);
+        // Found out while drawing: whatever else went wrong came from that.
+        if self.gpu.lost() {
+            return again(Duration::ZERO);
+        }
+        drawn
+    }
+
+    fn render_window(
         &mut self,
         frame: &Frame<'_>,
         overlay: Option<&mut dyn FnMut(Overlay<'_>)>,
@@ -237,6 +295,8 @@ impl Renderer {
                     redraw_after: Some(status.redraw_after.map_or(SKIPPED, |d| d.max(SKIPPED))),
                 });
             }
+            // The caller draws again when the window is uncovered.
+            window::Next::Hidden => return Ok(FrameStatus::default()),
         };
         let size = window.size();
         let view = texture
@@ -247,7 +307,10 @@ impl Renderer {
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         self.gpu.draw(&scene, &mut encoder, &view, size);
-        if let Some(overlay) = overlay {
+        // egui panics when a lost device gives it no buffer.
+        if let Some(overlay) = overlay
+            && !self.gpu.lost()
+        {
             overlay(Overlay {
                 device: &self.gpu.device,
                 queue: &self.gpu.queue,
@@ -271,6 +334,9 @@ impl Renderer {
                 size,
                 rgba: Vec::new(),
             });
+        }
+        if self.gpu.lost() {
+            self.replace_device()?;
         }
         let (scene, _) = self.scene(frame, false);
         let rgba = self.gpu.image(&scene, size)?;
@@ -299,5 +365,68 @@ impl Renderer {
             redraw_after: painter.next,
         };
         (painter.scene, status)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! In the crate, because only it can take the device away.
+
+    use std::io::Write;
+
+    use tb_core::builtin;
+    use tb_core::clock::ManualClock;
+
+    use super::*;
+
+    #[test]
+    fn a_lost_device_is_replaced_and_draws_the_same() {
+        let style = RenderStyle {
+            theme: builtin::themes()[1].clone(),
+            font_size: 14,
+            cursor: CursorSettings::default(),
+            window: WindowSettings::default(),
+            reduced_motion: true,
+        };
+        let size = PixelSize {
+            width: 120,
+            height: 60,
+        };
+        let clock = Arc::new(ManualClock::default());
+        let mut renderer = match Renderer::offscreen(size, 1.0, style, clock) {
+            Ok(renderer) => renderer,
+            Err(RenderError::NoAdapter) => {
+                assert!(
+                    !(cfg!(target_os = "linux") && std::env::var_os("CI").is_some()),
+                    "CI on Linux must have a graphics adapter"
+                );
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "SKIPPED: no graphics adapter, a tb-render test did not run"
+                );
+                return;
+            }
+            Err(error) => panic!("renderer: {error}"),
+        };
+        let mut grid = GridSnapshot::blank(GridSize::new(4, 2));
+        grid.cell_mut(CellPos::new(1, 0)).expect("in the grid").ch = 'a';
+        let layers = [Layer {
+            view: None,
+            origin: CellPos::new(0, 0),
+            grid: &grid,
+            focused: false,
+        }];
+        let frame = Frame {
+            size: grid.size(),
+            layers: &layers,
+        };
+        let before = renderer.render_to_image(&frame).expect("render");
+
+        renderer.gpu.device.destroy();
+        // wgpu reports the loss from a later call.
+        let _ = renderer.gpu.device.poll(wgpu::PollType::Poll);
+
+        let after = renderer.render_to_image(&frame).expect("render again");
+        assert!(after == before, "the new device draws something else");
     }
 }

@@ -17,6 +17,8 @@ use crate::{Frame, Layer, RenderStyle};
 
 /// The backdrop is unknown, so text must stay readable over the worst one. As in the preview.
 const READABLE: f64 = 4.6;
+/// The most combining marks drawn on one character. Real scripts stack only a few.
+const MARKS: usize = 32;
 
 /// How opaque the window background is, 0 to 1 (BH-term-15).
 pub fn background_alpha(style: &RenderStyle) -> f32 {
@@ -276,9 +278,18 @@ impl Painter<'_> {
             }
             return;
         }
+        // A program can print millions of marks on one character: cut them off before they are
+        // copied, shaped and cached.
+        let combining = cell.combining.as_deref().map(|marks| {
+            let end = marks
+                .char_indices()
+                .nth(MARKS)
+                .map_or(marks.len(), |(at, _)| at);
+            marks[..end].into()
+        });
         let cluster = Cluster {
             ch: cell.ch,
-            combining: cell.combining.clone(),
+            combining,
             bold: cell.attrs.contains(Attrs::BOLD),
             italic: cell.attrs.contains(Attrs::ITALIC),
             span,
