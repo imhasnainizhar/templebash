@@ -138,6 +138,7 @@ impl App {
             window.terminal.set_shortcuts(settings.shortcuts.clone());
             window.terminal.set_pane_style(settings.panes);
             window.terminal.set_theme(settings.theme.clone());
+            window.terminal.menu.set_own_themes(&settings.own_themes);
             window.settings.sync(Arc::clone(&settings), history);
             window.restyle(style.clone());
         }

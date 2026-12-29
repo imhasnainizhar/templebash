@@ -135,6 +135,7 @@ impl Window {
         let mut terminal = Terminal::new(spawner, renderer.grid_size(), settings.shortcuts.clone());
         terminal.set_pane_style(settings.panes);
         terminal.set_theme(settings.theme.clone());
+        terminal.menu.set_own_themes(&settings.own_themes);
         window.request_redraw();
         let blur = can_blur(event_loop);
         let settings = SettingsWindow::new(Arc::new(settings.clone()), blur, reduced_motion);
