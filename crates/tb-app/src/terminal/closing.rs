@@ -20,7 +20,8 @@ impl Terminal {
         }
         // Waits for the shell to die, so not on this thread.
         if let Ok(view) = session.shell {
-            thread::spawn(move || drop(view));
+            self.ending.retain(|shell| !shell.is_finished());
+            self.ending.push(thread::spawn(move || drop(view)));
         }
         let closed = self.tabs.panes.close(id);
         let tabs = self.tabs.panes.tabs();
@@ -53,13 +54,14 @@ impl Terminal {
     }
 
     /// Ends every shell of a window that is going, each on a thread of its own: one that is slow
-    /// to die takes up to a second. Join them before the program ends.
+    /// to die takes up to a second. Join them before the program ends; those of views closed just
+    /// before, such as the last one, are among them.
     pub fn shut_down(&mut self) -> Vec<JoinHandle<()>> {
         let sessions = self.tabs.sessions.drain();
         let views = sessions.filter_map(|(_, session)| session.shell.ok());
-        views
-            .map(|view| thread::spawn(move || drop(view)))
-            .collect()
+        let mut ending = std::mem::take(&mut self.ending);
+        ending.extend(views.map(|view| thread::spawn(move || drop(view))));
+        ending
     }
 
     /// Says what a plugin command is changing. It ends with the window, so closing that asks.

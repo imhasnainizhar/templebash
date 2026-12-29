@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use tb_core::action::Shortcut;
@@ -160,6 +161,8 @@ pub struct Terminal {
     size: GridSize,
     shortcuts: Vec<Shortcut>,
     ask: Option<Ask>,
+    /// Shells of closed views that may still be ending.
+    ending: Vec<JoinHandle<()>>,
     /// What a plugin command of this window is changing, while it runs.
     plugin_job: Option<String>,
     notice: Option<String>,
@@ -206,6 +209,7 @@ impl Terminal {
             size,
             shortcuts,
             ask: None,
+            ending: Vec::new(),
             plugin_job: None,
             notice: None,
             hover: Hover::Away,

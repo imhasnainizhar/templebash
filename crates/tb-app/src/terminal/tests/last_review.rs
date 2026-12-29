@@ -49,3 +49,32 @@ fn a_click_while_a_tab_is_renamed_hits_what_was_on_screen() {
         }
     }
 }
+
+// Bug: closing the last view ends its shell on a thread nobody joins, so the program can end first
+// and leave the shell running.
+#[test]
+fn closing_the_last_view_hands_its_shell_on_to_be_waited_for() {
+    let file = std::env::temp_dir().join(format!("tb-app-{}-last", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let mut window = Window::open();
+    window.run(&format!(
+        "trap '' HUP; echo $$ > '{}'; echo deaf; sleep 30",
+        file.display()
+    ));
+    window.shows("\ndeaf");
+    let shell = std::fs::read_to_string(&file).unwrap().trim().to_owned();
+
+    window.act(Action::CloseView);
+    window.press(Key::Char('y'), Modifiers::empty(), Some("y"));
+    assert_eq!(window.effects, [Effect::CloseWindow]);
+    // What the event loop does with a window that is going.
+    for ending in window.terminal.shut_down() {
+        ending.join().unwrap();
+    }
+
+    let alive = std::process::Command::new("/bin/sh")
+        .args(["-c", "kill -0 \"$1\" 2>/dev/null", "sh", &shell])
+        .status()
+        .unwrap();
+    assert!(!alive.success(), "the shell {shell} is still there");
+}
