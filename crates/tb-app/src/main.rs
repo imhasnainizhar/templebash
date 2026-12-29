@@ -5,6 +5,7 @@
 
 mod app;
 mod chrome;
+mod egui_layer;
 mod keys;
 mod menu_window;
 mod platform;

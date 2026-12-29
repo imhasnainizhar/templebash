@@ -7,18 +7,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egui_wgpu::ScreenDescriptor;
 use tb_core::action::{Action, KeyChord};
 use tb_core::change::Change;
 use tb_core::id::ThemeId;
 use tb_core::input::{KeyEvent, Modifiers};
 use tb_core::settings::Settings;
-use tb_render::{Overlay, wgpu};
+use tb_render::Overlay;
 use tb_settings::{Environment, History, Request, Section, SettingsUi, egui};
 use tb_store::{Store, StoreError};
 use winit::event::{ElementState, WindowEvent};
 use winit::window::{CursorIcon, Window};
 
+use crate::egui_layer::EguiLayer;
 use crate::keys;
 
 mod art_import;
@@ -47,21 +47,8 @@ pub enum Goes {
 
 /// What egui needs while Settings is open. All of it goes when Settings closes.
 struct Gui {
-    context: egui::Context,
     state: egui_winit::State,
-    /// Made on the first frame, on the renderer's device.
-    painter: Option<egui_wgpu::Renderer>,
-    jobs: Vec<egui::ClippedPrimitive>,
-    /// Kept until it is painted: a skipped frame must not lose the font texture.
-    textures: egui::TexturesDelta,
-    pixels_per_point: f32,
-}
-
-impl Drop for Gui {
-    fn drop(&mut self) {
-        // Closing with a frame not yet painted: egui insists this is said.
-        self.textures.clear();
-    }
+    layer: EguiLayer,
 }
 
 pub struct SettingsWindow {
@@ -246,27 +233,23 @@ impl SettingsWindow {
             state.egui_input_mut().focused = window.has_focus();
             window.set_cursor(CursorIcon::Default);
             Gui {
-                context,
                 state,
-                painter: None,
-                jobs: Vec::new(),
-                textures: egui::TexturesDelta::default(),
-                pixels_per_point: 1.0,
+                layer: EguiLayer::new(context, 1.0),
             }
         });
         let input = gui.state.take_egui_input(window);
         let (ui, settings, history) = (&mut self.ui, &self.settings, self.history);
         let requests = &mut self.requests;
-        let output = gui.context.run_ui(input, |root| {
+        let output = gui.layer.context.run_ui(input, |root| {
             requests.extend(ui.show(root, settings, history));
         });
         gui.state
             .handle_platform_output(window, output.platform_output);
-        gui.pixels_per_point = output.pixels_per_point;
-        gui.jobs = gui
-            .context
-            .tessellate(output.shapes, output.pixels_per_point);
-        gui.textures.append(output.textures_delta);
+        gui.layer.keep(
+            output.shapes,
+            output.textures_delta,
+            output.pixels_per_point,
+        );
         // Done here: the dialog belongs to this window.
         let asked = requests.len();
         requests.retain(|r| !matches!(r, Request::ChooseImages));
@@ -291,47 +274,9 @@ impl SettingsWindow {
 
     /// Draws the last [`SettingsWindow::frame`] over what is on the surface.
     pub fn paint(&mut self, over: Overlay<'_>) {
-        let Some(gui) = &mut self.gui else {
-            return;
-        };
-        let painter = gui.painter.get_or_insert_with(|| {
-            let options = egui_wgpu::RendererOptions::default();
-            egui_wgpu::Renderer::new(over.device, over.format, options)
-        });
-        let mut textures = std::mem::take(&mut gui.textures);
-        for (id, images) in &textures.set {
-            for image in images {
-                painter.update_texture(over.device, over.queue, *id, image);
-            }
+        if let Some(gui) = &mut self.gui {
+            gui.layer.paint(over, "settings");
         }
-        let screen = ScreenDescriptor {
-            size_in_pixels: [over.size.width, over.size.height],
-            pixels_per_point: gui.pixels_per_point,
-        };
-        // Only paint callbacks return command buffers, and Settings has none.
-        let _ = painter.update_buffers(over.device, over.queue, over.encoder, &gui.jobs, &screen);
-        let mut pass = over
-            .encoder
-            .begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("settings"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: over.target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            })
-            .forget_lifetime();
-        painter.render(&mut pass, &gui.jobs, &screen);
-        drop(pass);
-        for id in &textures.free {
-            painter.free_texture(id);
-        }
-        textures.clear();
     }
 }
 
