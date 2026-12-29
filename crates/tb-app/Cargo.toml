@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 tb-core.workspace = true
+tb-image.workspace = true
 tb-store.workspace = true
 tb-term.workspace = true
 tb-panes.workspace = true
