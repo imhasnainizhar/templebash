@@ -135,6 +135,13 @@ fn a_use_that_leads_back_to_itself_is_refused() {
 }
 
 #[test]
+fn a_wide_line_of_tiny_dashes_is_refused() {
+    let body = r#"<path fill="none" stroke="red" stroke-width="600" stroke-dasharray="0.05"
+        d="M0 0L200 100L0 100L200 0L0 0L200 100L0 100L200 0"/>"#;
+    refused(body, "too long to draw");
+}
+
+#[test]
 fn style_sheet_selectors_that_search_for_ever_are_refused() {
     let selector = "z * * * * * * rect{fill:red}";
     let body = format!(

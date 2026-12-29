@@ -9,7 +9,7 @@ mod css;
 use image::RgbaImage;
 use resvg::tiny_skia;
 use resvg::usvg::roxmltree::{Document, ParsingOptions};
-use resvg::usvg::{self, Group, ImageHrefResolver, Options, Resolvers, Tree};
+use resvg::usvg::{self, Group, ImageHrefResolver, Options, Paint, Resolvers, Tree};
 
 use crate::ImageError;
 
@@ -115,8 +115,8 @@ fn cost(group: &Group, spent: &mut u64) -> Result<(), ImageError> {
             usvg::Node::Group(inner) => cost(inner, spent)?,
             usvg::Node::Path(path) => {
                 let data = path.data();
-                let mut units = 1 + data.verbs().len() as u64 / 16;
-                // Each dash is a shape of its own.
+                let mut edges = data.verbs().len() as u64;
+                // Each dash is a shape of its own, with four sides.
                 if let Some(dashes) = path.stroke().and_then(|s| s.dasharray()) {
                     let period: f32 = dashes.iter().sum();
                     let length: f32 = data
@@ -124,7 +124,15 @@ fn cost(group: &Group, spent: &mut u64) -> Result<(), ImageError> {
                         .windows(2)
                         .map(|p| (p[1].x - p[0].x).hypot(p[1].y - p[0].y))
                         .sum();
-                    units = units.saturating_add((length / period.max(f32::EPSILON)) as u64 / 8);
+                    let dashes = (length / period.max(f32::EPSILON)) as u64;
+                    edges = edges.saturating_add(dashes.saturating_mul(4));
+                }
+                // Edges that cross are sorted again on every line of pixels.
+                let mut units = 1 + edges / 16 + edges.saturating_mul(edges) / 65_536;
+                let fill = path.fill().map(|f| f.paint());
+                let stroke = path.stroke().map(|s| s.paint());
+                for paint in fill.into_iter().chain(stroke) {
+                    units = units.saturating_add(shading(paint));
                 }
                 spend(spent, units)?;
             }
@@ -133,4 +141,19 @@ fn cost(group: &Group, spent: &mut u64) -> Result<(), ImageError> {
         }
     }
     Ok(())
+}
+
+/// The extra work of a gradient: its stops are searched one by one for every pixel.
+fn shading(paint: &Paint) -> u64 {
+    let gradient: &usvg::BaseGradient = match paint {
+        Paint::LinearGradient(linear) => linear,
+        Paint::RadialGradient(radial) => radial,
+        Paint::Color(_) | Paint::Pattern(_) => return 0,
+    };
+    let stops = gradient.stops().len() as u64;
+    match gradient.color_interpolation() {
+        usvg::ColorInterpolation::SRGB => stops / 2,
+        // Many more stops are put between each pair of these.
+        usvg::ColorInterpolation::LinearRGB => stops * 16,
+    }
 }
