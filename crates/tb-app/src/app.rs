@@ -118,13 +118,15 @@ impl App {
 
     /// Applies one change to the settings and shows it in every window.
     fn change(&mut self, change: Change) {
-        if let Err(error) = self.store.apply(change) {
+        let done = self.store.apply(change);
+        // A change that could not be written can still be in force, and another process's
+        // changes can have been read: show what the store holds now either way.
+        self.restyle();
+        if let Err(error) = done {
             for window in self.windows.values_mut() {
                 window.terminal.set_notice(error.to_string());
             }
-            return;
         }
-        self.restyle();
     }
 
     fn restyle(&mut self) {
