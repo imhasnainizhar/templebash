@@ -74,7 +74,7 @@ pub(crate) fn run(
         }
         thread::sleep(POLL);
     }
-    let (out, err) = (stdout.text(), stderr.text());
+    let (out, err) = (stdout.text()?, stderr.text()?);
     if status.success() {
         return Ok(out);
     }
@@ -132,9 +132,8 @@ impl Saved {
         true
     }
 
-    fn text(&self) -> String {
-        let bytes = std::fs::read(self.0.path()).unwrap_or_default();
-        String::from_utf8_lossy(&bytes).into_owned()
+    fn text(&self) -> std::io::Result<String> {
+        read_saved(self.0.path())
     }
 }
 
@@ -151,9 +150,10 @@ impl Pipe {
         self.end.try_recv() == Err(TryRecvError::Disconnected)
     }
 
-    fn text(&self) -> String {
+    /// Never fails: what was read before an error is kept.
+    fn text(&self) -> std::io::Result<String> {
         let bytes = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
-        String::from_utf8_lossy(&bytes).into_owned()
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 }
 
@@ -184,6 +184,12 @@ fn read_in_background(pipe: Option<impl Read + Send + 'static>) -> Pipe {
     Pipe { bytes, end }
 }
 
+/// What a tool wrote to the file it was given as its output.
+#[cfg(any(windows, test))]
+fn read_saved(path: &Path) -> std::io::Result<String> {
+    std::fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// Stops the tool and everything it started: the npm and Windows launchers run the real
 /// program as a child, which would otherwise carry on with the change. Returns how the tool ended.
 fn kill_tree(child: &mut Child) -> Option<ExitStatus> {
@@ -210,4 +216,17 @@ fn kill_tree(child: &mut Child) -> Option<ExitStatus> {
     // The child may have ended already, which is what was wanted.
     let _ = child.kill();
     child.wait().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Bug: output that cannot be read is taken for no output (only Windows saves it to a file).
+    #[test]
+    fn output_that_cannot_be_read_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let read = read_saved(&dir.path().join("gone"));
+        assert!(read.is_err(), "{read:?}");
+    }
 }
