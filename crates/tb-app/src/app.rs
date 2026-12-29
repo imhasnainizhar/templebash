@@ -27,6 +27,8 @@ use crate::setup;
 use crate::terminal::{Effect, Spawner};
 use crate::window::{self, Window};
 
+const NO_HOME: &str = "No home folder: running on defaults, nothing is saved.";
+
 enum Wake {
     View(ViewId),
     ReducedMotion,
@@ -292,8 +294,17 @@ pub fn run() -> ExitCode {
     };
     let settings_file = platform::settings_path();
     // Before the store, which makes and renames files.
-    let first_start = setup::is_first_start(&settings_file);
-    let (store, problem) = Store::open(settings_file, Arc::new(SystemClock::default()));
+    let first_start = settings_file.as_deref().is_some_and(setup::is_first_start);
+    let clock = Arc::new(SystemClock::default());
+    let (store, problem) = match settings_file {
+        Some(file) => {
+            let (store, problem) = Store::open(file, clock);
+            (store, problem.map(|p| p.to_string()))
+        }
+        // No system allows a NUL in a path, so this store neither reads nor writes: it holds the
+        // defaults and refuses every change.
+        None => (Store::open("\0".into(), clock).0, Some(NO_HOME.to_owned())),
+    };
     let proxy = event_loop.create_proxy();
     let ask = proxy.clone();
     thread::spawn(move || {
@@ -303,7 +314,7 @@ pub fn run() -> ExitCode {
     });
     let mut app = App {
         store,
-        problem: problem.map(|p| p.to_string()),
+        problem,
         proxy,
         windows: HashMap::new(),
         clipboard: None,

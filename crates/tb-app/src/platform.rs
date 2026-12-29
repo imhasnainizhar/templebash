@@ -20,7 +20,9 @@ pub fn home() -> Option<PathBuf> {
     folder(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
 }
 
-pub fn settings_path() -> PathBuf {
+/// `None` without a home folder: a shared place such as `/tmp` would let another user plant a
+/// shell to run.
+pub fn settings_path() -> Option<PathBuf> {
     let base = if cfg!(windows) {
         folder("APPDATA")
     } else if cfg!(target_os = "macos") {
@@ -28,9 +30,7 @@ pub fn settings_path() -> PathBuf {
     } else {
         folder("XDG_CONFIG_HOME").or_else(|| home().map(|h| h.join(".config")))
     };
-    base.unwrap_or_else(env::temp_dir)
-        .join("templebash")
-        .join("settings.json")
+    base.map(|base| base.join("templebash").join("settings.json"))
 }
 
 /// Opens `url` in the browser.

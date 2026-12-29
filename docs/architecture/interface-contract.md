@@ -139,6 +139,9 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
   "cursor": {shape, blink, glide, trail}, "colors": {background, text, dim, accent, border, cursor,
   selection, ansi: [16]}}`. `border` is `faint`; colours not in the file come from `derive`.
 
+Without a home folder `tb-app` has no settings file: it runs on the defaults, refuses every change and
+writes no log.
+
 ## tb-panes (slice 5; tabs in slice 4)
 
 ```rust
