@@ -61,7 +61,8 @@ pub enum Next {
 pub struct Window {
     instance: wgpu::Instance,
     source: Source,
-    surface: wgpu::Surface<'static>,
+    /// `None` only between a lost device and its successor.
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
     /// The last acquired picture asked for a new configuration.
     stale: bool,
@@ -72,19 +73,32 @@ impl Window {
         target: wgpu::SurfaceTarget<'static>,
         size: PixelSize,
     ) -> Result<(Self, Gpu), RenderError> {
+        let source = match target {
+            wgpu::SurfaceTarget::DisplayAndWindow(handle) => Source::Full(Arc::new(handle)),
+            wgpu::SurfaceTarget::Window(handle) => Source::Window(Arc::new(handle)),
+            _ => return Err(RenderError::Surface("unsupported target".into())),
+        };
+        Self::open(source, size)
+    }
+
+    /// Replaces everything that belongs to a lost device and returns the new one. On an error the
+    /// window has no surface and this can be called again.
+    pub fn reopen(&mut self, size: PixelSize) -> Result<Gpu, RenderError> {
+        // A window takes one surface at a time.
+        self.surface = None;
+        let (window, gpu) = Self::open(self.source.clone(), size)?;
+        *self = window;
+        Ok(gpu)
+    }
+
+    fn open(source: Source, size: PixelSize) -> Result<(Self, Gpu), RenderError> {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         // The plain DirectX swapchain cannot be see-through.
         descriptor.backend_options.dx12.presentation_system =
             wgpu::Dx12SwapchainKind::DxgiFromVisual;
-        let source = match target {
-            wgpu::SurfaceTarget::DisplayAndWindow(handle) => {
-                let handle = Arc::new(handle);
-                descriptor.display = Some(Box::new(Shared(handle.clone())));
-                Source::Full(handle)
-            }
-            wgpu::SurfaceTarget::Window(handle) => Source::Window(Arc::new(handle)),
-            _ => return Err(RenderError::Surface("unsupported target".into())),
-        };
+        if let Source::Full(handle) = &source {
+            descriptor.display = Some(Box::new(Shared(handle.clone())));
+        }
         let instance = wgpu::Instance::new(descriptor);
         let surface = source.surface(&instance)?;
         let (adapter, device, queue) = Gpu::request(&instance, Some(&surface))?;
@@ -116,7 +130,7 @@ impl Window {
         let mut window = Self {
             instance,
             source,
-            surface,
+            surface: Some(surface),
             config,
             stale: false,
         };
@@ -138,7 +152,9 @@ impl Window {
             return;
         }
         (self.config.width, self.config.height) = (size.width.min(max), size.height.min(max));
-        self.surface.configure(&gpu.device, &self.config);
+        if let Some(surface) = &self.surface {
+            surface.configure(&gpu.device, &self.config);
+        }
     }
 
     pub fn size(&self) -> PixelSize {
@@ -150,22 +166,25 @@ impl Window {
 
     /// The next picture. An outdated or lost surface is set up again and asked once more.
     pub fn acquire(&mut self, gpu: &Gpu) -> Result<Next, RenderError> {
+        let Some(surface) = &mut self.surface else {
+            return Ok(Next::Skip);
+        };
         if std::mem::take(&mut self.stale) {
-            self.surface.configure(&gpu.device, &self.config);
+            surface.configure(&gpu.device, &self.config);
         }
         for _ in 0..2 {
             use wgpu::CurrentSurfaceTexture as Current;
-            match self.surface.get_current_texture() {
+            match surface.get_current_texture() {
                 Current::Success(texture) => return Ok(Next::Draw(texture)),
                 Current::Suboptimal(texture) => {
                     self.stale = true;
                     return Ok(Next::Draw(texture));
                 }
                 Current::Timeout | Current::Occluded => return Ok(Next::Skip),
-                Current::Outdated => self.surface.configure(&gpu.device, &self.config),
+                Current::Outdated => surface.configure(&gpu.device, &self.config),
                 Current::Lost => {
-                    self.surface = self.source.surface(&self.instance)?;
-                    self.surface.configure(&gpu.device, &self.config);
+                    *surface = self.source.surface(&self.instance)?;
+                    surface.configure(&gpu.device, &self.config);
                 }
                 Current::Validation => {
                     gpu.check()?;

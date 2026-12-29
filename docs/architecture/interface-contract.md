@@ -98,6 +98,7 @@ Renderer::offscreen(size, scale_factor, style, clock)        // both -> Result<R
 r.set_style(RenderStyle), resize(PixelSize, f64), cell_metrics(), grid_size()
 r.render(&Frame, overlay: Option<&mut dyn FnMut(Overlay)>) -> Result<FrameStatus, RenderError>
 r.render_to_image(&Frame) -> Result<Image, RenderError>      // Image { size, rgba }
+r.device_generation() -> u64                                 // goes up when a lost device is replaced
 transparency_limit(&ThemeColors) -> u8   // most transparency, in percent, "keep text readable" allows
 ```
 
@@ -106,6 +107,9 @@ transparency_limit(&ThemeColors) -> u8   // most transparency, in percent, "keep
 - `RenderStyle { theme: Theme, font_size, cursor: CursorSettings, window: WindowSettings, reduced_motion }`.
   Transparency and "keep text readable" are the renderer's; window blur is `tb-app`'s.
 - All animation time comes from the `Clock`. `FrameStatus::redraw_after` schedules the next frame.
+- A lost graphics device (driver update, GPU reset) is replaced by `render`, which then draws
+  nothing and asks to be called again. When `device_generation` changes, `tb-app` drops what it
+  made on the old device (the egui painters and contexts) before the next `render`.
 - `Overlay { device, queue, encoder, target, format, size }` is where `tb-app` runs `egui-wgpu`.
 - `tb_render::wgpu` re-exports wgpu. `RenderError`: `NoAdapter`, `Device`, `Surface`, `Font`.
 - Box, block and braille characters are drawn by the renderer.

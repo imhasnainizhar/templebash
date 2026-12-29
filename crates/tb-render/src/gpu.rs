@@ -1,5 +1,6 @@
 //! The graphics device, the two pipelines and reading a frame back.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bytemuck::{Pod, Zeroable};
@@ -137,6 +138,8 @@ pub struct Gpu {
     quads: wgpu::Buffer,
     /// The first error the device reported on its own; without a handler wgpu would panic.
     failed: Arc<Mutex<Option<String>>>,
+    /// The device is gone for good: a driver update, a GPU reset, an unplugged GPU.
+    lost: Arc<AtomicBool>,
 }
 
 impl Gpu {
@@ -165,6 +168,15 @@ impl Gpu {
         Ok((adapter, device, queue))
     }
 
+    /// A device that draws to images only.
+    pub fn offscreen() -> Result<Self, RenderError> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let (_, device, queue) = Self::request(&instance, None)?;
+        let gpu = Self::new(device, queue, wgpu::TextureFormat::Rgba8Unorm);
+        gpu.check()?;
+        Ok(gpu)
+    }
+
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Self {
         let failed = Arc::new(Mutex::new(None));
         let slot = failed.clone();
@@ -172,6 +184,9 @@ impl Gpu {
             let mut slot = slot.lock().unwrap_or_else(PoisonError::into_inner);
             slot.get_or_insert_with(|| error.to_string());
         }));
+        let lost = Arc::new(AtomicBool::new(false));
+        let flag = lost.clone();
+        device.set_device_lost_callback(move |_, _| flag.store(true, Ordering::Relaxed));
         let atlas = Atlas::new(&device);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("tb-render"),
@@ -279,7 +294,13 @@ impl Gpu {
             globals_bind,
             quads,
             failed,
+            lost,
         }
+    }
+
+    /// Whether nothing can be drawn with this device any more.
+    pub fn lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
     }
 
     /// What the device reported since the last call.
