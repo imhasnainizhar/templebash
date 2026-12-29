@@ -46,3 +46,4 @@ the project uses them), constraint (scope, limits).
 | U-37 | "keep versioning and publishing each set of feature and mature it to 0.4 then directly 1.0 when i come and grants final consolidation." | working | active: publish a version per feature set, 0.1 to 0.4; 1.0.0 only after the user's own approval | docs/architecture/overview.md |
 | U-38 | "let things and steps develop first then try to publish. currently do not waste your turns in it until all steps gets finished" | working | active, supersedes the publishing time in U-36 and U-37: build all steps first, publish after; the version numbers stay | docs/architecture/overview.md |
 | U-39 | "do not deploy other steps until these gets finished" | working | active | docs/session/state.md |
+| U-40 | "Accept font licences" (answer to: Do you accept the OFL and Ubuntu font licences for the Settings fonts in templebash?) | decision | active | release licence list (OFL-1.1, Ubuntu-font-1.0) |
