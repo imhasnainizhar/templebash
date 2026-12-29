@@ -281,8 +281,10 @@ impl Terminal {
                 // With nothing highlighted, Down starts at the first line and Up at the last.
                 let from = if slash.runs_on_enter() {
                     slash.selected.min(len - 1)
+                } else if event.key == Key::Up {
+                    0
                 } else {
-                    len - by
+                    len - 1
                 };
                 slash.selected = (from + by) % len;
                 slash.chosen = true;
@@ -306,7 +308,9 @@ impl Terminal {
                 return None;
             }
             _ => {
-                let typing = !event.mods.intersects(Modifiers::CTRL | Modifiers::SUPER)
+                // An Alt chord edits the line in the shell; it types nothing there.
+                let chord = Modifiers::CTRL | Modifiers::ALT | Modifiers::SUPER;
+                let typing = !event.mods.intersects(chord)
                     && !matches!(event.key, Key::Enter | Key::Tab | Key::Escape);
                 match event.text.as_deref() {
                     Some(text) if typing && !text.chars().any(char::is_control) => {

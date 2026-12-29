@@ -276,13 +276,16 @@ impl Window {
     /// Settings covers the terminal: nothing of the menu stays behind it.
     fn cover(&mut self) {
         self.terminal.close_menu();
+        // Settings takes the input method from here on, so a half composed text would never end
+        // and would hold back every key afterwards.
+        self.terminal.set_preedit(String::new());
         self.pointer.finger = None;
     }
 
     pub fn restyle(&mut self, style: RenderStyle) {
         self.window.set_blur(blurred(&style.window));
         self.renderer.set_style(style);
-        self.terminal.resize(self.renderer.grid_size());
+        self.resize_shells(self.window.inner_size());
         self.fit();
         self.request_redraw();
     }
@@ -291,11 +294,15 @@ impl Window {
         self.renderer.resize(pixels(size), scale);
         self.terminal.close_menu();
         self.fit();
-        // A minimised window has no size; the shells keep theirs.
+        self.resize_shells(size);
+        self.request_redraw();
+    }
+
+    /// Fits the shells to a window of `size`. A minimised window has none; they keep theirs.
+    fn resize_shells(&mut self, size: PhysicalSize<u32>) {
         if size.width > 0 && size.height > 0 {
             self.terminal.resize(self.renderer.grid_size());
         }
-        self.request_redraw();
     }
 
     fn mouse(&mut self, kind: MouseKind, clicks: u8) -> Vec<Effect> {

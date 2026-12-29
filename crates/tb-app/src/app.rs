@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
 use tb_core::change::Change;
@@ -38,6 +38,8 @@ struct App {
     problem: Option<String>,
     proxy: EventLoopProxy<Wake>,
     windows: HashMap<WindowId, Window>,
+    /// Shells of closed windows that are still being ended.
+    closing: Vec<JoinHandle<()>>,
     /// egui's window state, used for its clipboard only; Settings will use the rest.
     clipboard: Option<egui_winit::State>,
     /// Views with something to poll. Polled once per turn of the loop, so that a flood of output
@@ -95,6 +97,12 @@ impl App {
         }
     }
 
+    /// Takes a window away without making the others wait for its shells.
+    fn retire(&mut self, mut window: Window) {
+        self.closing.retain(|shell| !shell.is_finished());
+        self.closing.extend(window.terminal.shut_down());
+    }
+
     fn zoom(&mut self, zoom: Zoom) {
         let size = self.store.snapshot().font_size;
         let size = match zoom {
@@ -137,7 +145,9 @@ impl App {
         for effect in effects {
             match effect {
                 Effect::CloseWindow => {
-                    self.windows.remove(&from);
+                    if let Some(window) = self.windows.remove(&from) {
+                        self.retire(window);
+                    }
                     if self.windows.is_empty() {
                         event_loop.exit();
                     }
@@ -268,7 +278,13 @@ impl ApplicationHandler<Wake> for App {
     }
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
-        self.windows.clear();
+        for window in std::mem::take(&mut self.windows).into_values() {
+            self.retire(window);
+        }
+        for shell in self.closing.drain(..) {
+            // A shell that could not be ended is the system's to clean up.
+            let _ = shell.join();
+        }
         // Its connection to the display must end before the event loop's does.
         self.clipboard = None;
     }
@@ -306,6 +322,7 @@ pub fn run() -> ExitCode {
         problem: problem.map(|p| p.to_string()),
         proxy,
         windows: HashMap::new(),
+        closing: Vec::new(),
         clipboard: None,
         woken: BTreeSet::new(),
         ids: Arc::new(AtomicU64::new(1)),
