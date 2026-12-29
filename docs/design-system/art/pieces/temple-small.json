@@ -11,31 +11,31 @@
  "fallback": null,
  "note": "",
  "lines": [
-  "│ ‖ · ‖ · ‖ · ‖ · ‖ · ‖ · ‖ · ‖ ·│",
-  "├─────\\v/────────────────────────┤",
-  "    ~v~─┐  ┌───┐**┌───┐  ┌──_v_   ",
-  "     │║│  --│║│====│║│ -- │║│     ",
-  "_----│▒│¯¯¯¯│▒│¯¯¯¯│▒│¯¯¯¯│▒│¯¯---",
+  "           __.--''--.__           ",
+  "     __.--'     ()     '--.__     ",
+  " .--'                        '--. ",
+  " ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ",
+  "  │   ‖  ··  ‖  ··  ‖  ··  ‖   │  ",
+  "    ┌───┐  ┌───┐  ┌───┐  ┌───┐    ",
   "     │║│    │║│    │║│    │║│     ",
   "     │▒│    │▒│    │▒│    │▒│     ",
   "     │║│    │║│    │║│    │║│     ",
   "    └┴─┴┘  └┴─┴┘  └┴─┴┘  └┴─┴┘    ",
-  "──────────────────────────────────",
-  "──────────────────────────────────",
-  "   .    . /  .    .    .\\   .    ."
+  "  └────────────────────────────┘  ",
+  "└────────────────────────────────┘"
  ],
  "roles": [
-  "t.d.d.d.d.d.d.d.d.d.d.d.d.d.d.d.dt",
-  "ttttttdddttttttttttttttttttttttttt",
-  "....dddtt..tttttttttttt..tttddd...",
-  ".....ttt..ddtttttttttt.dd.ttt.....",
-  "ffffftttfffftttfffftttfffftttfffff",
+  "...........tttttttttttt...........",
+  ".....tttttt.....dd.....tttttt.....",
+  ".tttt........................tttt.",
+  ".tttttttttttttttttttttttttttttttt.",
+  "..t...d..dd..d..dd..d..dd..d...t..",
+  "....ttttt..ttttt..ttttt..ttttt....",
   ".....ttt....ttt....ttt....ttt.....",
   ".....ttt....ttt....ttt....ttt.....",
   ".....ttt....ttt....ttt....ttt.....",
   "....ttttt..ttttt..ttttt..ttttt....",
-  "tttttttttttttttttttttttttttttttttt",
-  "tttttttttttttttttttttttttttttttttt",
-  "...f....f.d..f....f....fd...f....f"
+  "..tttttttttttttttttttttttttttttt..",
+  "tttttttttttttttttttttttttttttttttt"
  ]
 }
