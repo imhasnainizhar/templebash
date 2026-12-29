@@ -48,7 +48,7 @@ pub struct Shortcut {
     pub chord: KeyChord,
 }
 
-/// The preview's actions, on chords that leave bash its editing keys (BR-term-16): Ctrl+Shift on
+/// The default shortcuts, on chords that leave bash its editing keys (BR-term-16): Ctrl+Shift on
 /// Linux and Windows, and Cmd on macOS, where Option types accented characters.
 pub fn default_shortcuts() -> Vec<Shortcut> {
     shortcuts_for(cfg!(target_os = "macos"))

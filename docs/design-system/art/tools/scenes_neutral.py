@@ -119,12 +119,42 @@ def temple(W, H, cols=8, steps=3):
     return L
 
 
+def temple_small(W, H):
+    """too low for the proportions of temple(): the roof, the columns and the steps, row by row"""
+    L = Layer(W, H)
+    # pediment: one gable that climbs to the middle, and its cornice
+    L.text(11, 0, "__.--''--.__", "t")
+    L.text(5, 1, "__.--'", "t")
+    L.text(23, 1, "'--.__", "t")
+    L.text(1, 2, ".--'", "t")
+    L.text(29, 2, "'--.", "t")
+    L.text(16, 1, "()", "d")
+    L.hline(1, W - 2, 3, "━", "t")
+    # frieze
+    L.put(2, 4, "│", "t"); L.put(W - 3, 4, "│", "t")
+    for x in (6, 13, 20, 27):
+        L.put(x, 4, "‖", "d")
+    for x in (9, 16, 23):
+        L.text(x, 4, "··", "d")
+    # columns
+    for x in (4, 11, 18, 25):
+        L.text(x, 5, "┌───┐", "t")
+        for y, mark in zip((6, 7, 8), "║▒║"):
+            L.text(x + 1, y, "│" + mark + "│", "t")
+        L.text(x, 9, "└┴─┴┘", "t")
+    # steps, widest at the bottom
+    for y, x in ((10, 2), (11, 0)):
+        L.hline(x, W - 1 - x, y, "─", "t")
+        L.put(x, y, "└", "t"); L.put(W - 1 - x, y, "┘", "t")
+    return L
+
+
 piece("temple-full", "Temple", "neutral", "full", "line-drawing",
       ["line-drawing", "ascii-shading"], fallback="temple-large", bg="any")(lambda W, H: temple(W, H, 8, 3))
 piece("temple-large", "Temple", "neutral", "large", "line-drawing",
       ["line-drawing", "ascii-shading"], fallback="temple-small", bg="any")(lambda W, H: temple(W, H, 6, 3))
 piece("temple-small", "Temple", "neutral", "small", "line-drawing",
-      ["line-drawing"], bg="any")(lambda W, H: temple(W, H, 4, 2))
+      ["line-drawing"], bg="any")(temple_small)
 
 
 def ringed_planet(W, H):

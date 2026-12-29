@@ -132,19 +132,29 @@ impl Terminal {
         let under = pane_at(&layout, at);
         let target = match event.kind {
             MouseKind::Press(button) => {
+                let wants_menu = button == MouseButton::Right;
                 if let Some(d) = divider(&layout, at) {
                     if button == MouseButton::Left {
                         self.drag = Some((d.id, d.split, at.col - d.rect.origin.col));
+                    } else if wants_menu {
+                        self.open_menu(event.pos);
                     }
                     return Vec::new();
                 }
+                let double = button == MouseButton::Left && event.clicks == 2;
                 let Some(pane) = under else {
+                    if wants_menu || double {
+                        self.open_menu(event.pos);
+                    }
                     return Vec::new();
                 };
                 self.focus(pane.view);
                 // The top and bottom border only give the focus.
                 let rows = pane.inner.origin.row..pane.inner.origin.row + pane.inner.size.rows;
                 if !rows.contains(&at.row) {
+                    if wants_menu {
+                        self.open_menu(event.pos);
+                    }
                     return Vec::new();
                 }
                 self.grab = Some(pane.view);
@@ -177,12 +187,25 @@ impl Terminal {
             ..event
         };
         let session = self.tabs.sessions.get_mut(&pane.view);
-        if let Some(view) = session.and_then(|s| s.view_mut())
-            && view
-                .send_mouse(&inside)
-                .is_ok_and(|o| o != MouseOutcome::Ignored)
-        {
-            self.dirty = true;
+        let outcome = session
+            .and_then(|s| s.view_mut())
+            .map(|view| view.send_mouse(&inside));
+        // A view without a shell, or one that leaves a right click or a double click alone.
+        let free = match outcome {
+            Some(Ok(MouseOutcome::Ignored)) | None => true,
+            Some(Ok(_)) => {
+                self.dirty = true;
+                false
+            }
+            Some(Err(_)) => false,
+        };
+        let asks = match event.kind {
+            MouseKind::Press(MouseButton::Right) => true,
+            MouseKind::Press(MouseButton::Left) => event.clicks == 2,
+            _ => false,
+        };
+        if free && asks {
+            self.open_menu(event.pos);
         }
         Vec::new()
     }

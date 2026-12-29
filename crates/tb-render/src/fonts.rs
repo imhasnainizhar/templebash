@@ -8,6 +8,8 @@ use cosmic_text::{
     SwashImage, Weight, fontdb,
 };
 
+use tb_core::geom::CELL_ADVANCE;
+
 use crate::{CellMetrics, RenderError};
 
 const FAMILY: &str = "JetBrains Mono";
@@ -19,8 +21,7 @@ const FACES: [&[u8]; 4] = [
     include_bytes!("../assets/JetBrainsMono-BoldItalic.ttf"),
 ];
 
-// JetBrains Mono's metrics, in em.
-const ADVANCE: f32 = 0.6;
+// JetBrains Mono's metrics, in em. The width is `CELL_ADVANCE`, which Settings draws with too.
 const ASCENT: f32 = 1.02;
 const DESCENT: f32 = 0.3;
 
@@ -47,7 +48,7 @@ impl Metrics {
             1.0
         };
         let px = f32::from(font_size.clamp(1, 200)) * scale;
-        let width = (px * ADVANCE).round().max(1.0);
+        let width = (px * CELL_ADVANCE).round().max(1.0);
         let height = (px * (ASCENT + DESCENT)).round().max(1.0);
         Self {
             cell: CellMetrics {

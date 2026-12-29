@@ -12,15 +12,22 @@ use crate::id::{TemplateId, ThemeId};
 use crate::template::{LineStyle, Template};
 use crate::theme::{CursorStyle, Theme};
 
+/// Goes up when something in the file changes its meaning or shape, or gains a field that older
+/// versions must not drop. A new list entry or enum value needs no new number: an older version
+/// skips it and writes it back (`tb-store`).
 pub const SETTINGS_VERSION: u32 = 1;
 pub const MIN_FONT_SIZE: u16 = 11;
 pub const MAX_FONT_SIZE: u16 = 22;
+pub const MIN_CURSOR_SPEED: f32 = 0.5;
+pub const MAX_CURSOR_SPEED: f32 = 2.0;
+/// Pixels.
+pub const MAX_BLUR: u8 = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CursorSettings {
     pub style: CursorStyle,
-    /// Animation speed, 0.5 to 2.0.
+    /// Animation speed, [`MIN_CURSOR_SPEED`] to [`MAX_CURSOR_SPEED`].
     pub speed: f32,
     /// No animation when the system asks for reduced motion.
     pub respect_reduced_motion: bool,
@@ -41,7 +48,7 @@ impl Default for CursorSettings {
 pub struct WindowSettings {
     /// Percent, 0 is opaque.
     pub transparency: u8,
-    /// Pixels, 0 to 30. Only where the system can blur.
+    /// Pixels, up to [`MAX_BLUR`]. Only where the system can blur.
     pub blur: u8,
     /// Limits transparency so text stays readable.
     pub keep_text_readable: bool,
@@ -111,8 +118,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: SETTINGS_VERSION,
-            theme: ThemeId::new("midnight"),
-            template: TemplateId::new("center-top"),
+            theme: ThemeId::new(builtin::DEFAULT_THEME),
+            template: TemplateId::new(builtin::DEFAULT_TEMPLATE),
             font_size: 14,
             cursor: CursorSettings::default(),
             start_screen: true,

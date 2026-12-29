@@ -34,6 +34,8 @@ pub(crate) struct Shared {
     reaped: AtomicBool,
     /// When the grid must end a synchronized update that the program did not end.
     pub(crate) sync_deadline: Mutex<Option<Instant>>,
+    /// When the view has a new size to draw.
+    pub(crate) settle_deadline: Mutex<Option<Instant>>,
 }
 
 impl Shared {
@@ -62,8 +64,13 @@ pub(crate) struct Pty {
     pending_input: Arc<AtomicUsize>,
     master: Option<Box<dyn MasterPty + Send>>,
     stop: Sender<Stop>,
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
     pid: Option<u32>,
+    #[cfg(windows)]
+    program: std::path::PathBuf,
+    /// The last look for the shell's children, which new input makes old.
+    #[cfg(windows)]
+    looked: std::cell::Cell<Option<(Instant, bool)>>,
 }
 
 fn pty_size(size: GridSize) -> PtySize {
@@ -120,6 +127,7 @@ impl Pty {
             exit: OnceLock::new(),
             reaped: AtomicBool::new(false),
             sync_deadline: Mutex::new(None),
+            settle_deadline: Mutex::new(None),
         });
         let pid = child.process_id();
         let (output_tx, output) = mpsc::sync_channel(QUEUE);
@@ -146,6 +154,10 @@ impl Pty {
             master: Some(pair.master),
             stop,
             pid,
+            #[cfg(windows)]
+            program: command.program.clone(),
+            #[cfg(windows)]
+            looked: Default::default(),
         })
     }
 
@@ -159,6 +171,8 @@ impl Pty {
         if self.shared.exit.get().is_some() {
             return Err(TermError::Exited);
         }
+        #[cfg(windows)]
+        self.looked.set(None);
         self.pending_input.fetch_add(bytes.len(), Ordering::AcqRel);
         self.input.send(bytes).map_err(|_| TermError::Exited)
     }
@@ -177,17 +191,39 @@ impl Pty {
         }
     }
 
-    /// True when the terminal belongs to a program that the shell started. Windows cannot tell.
-    pub(crate) fn other_program_in_front(&self) -> bool {
+    /// The process group in front of the terminal. Only Unix has them.
+    pub(crate) fn front(&self) -> Option<u32> {
         #[cfg(unix)]
         {
             let front = self.master.as_ref().and_then(|m| m.process_group_leader());
-            front.is_some_and(|f| self.pid.is_some_and(|p| u32::try_from(f) != Ok(p)))
+            front.and_then(|f| u32::try_from(f).ok())
         }
         #[cfg(not(unix))]
         {
-            false
+            None
         }
+    }
+
+    /// True when the terminal belongs to a program that the shell started.
+    #[cfg(not(windows))]
+    pub(crate) fn other_program_in_front(&self) -> bool {
+        self.front()
+            .is_some_and(|f| self.pid.is_some_and(|p| f != p))
+    }
+
+    /// True when the shell has a child process, or that cannot be told.
+    #[cfg(windows)]
+    pub(crate) fn other_program_in_front(&self) -> bool {
+        // The app may ask many times while its menu is open.
+        const FRESH: Duration = Duration::from_millis(200);
+        if let Some((at, runs)) = self.looked.get()
+            && at.elapsed() < FRESH
+        {
+            return runs;
+        }
+        let runs = crate::children::program_runs(self.pid, &self.program);
+        self.looked.set(Some((Instant::now(), runs)));
+        runs
     }
 }
 
@@ -272,11 +308,13 @@ fn watch(
                 code: status.exit_code(),
             };
         }
-        let due = shared
-            .sync_deadline
-            .lock()
-            .is_ok_and(|mut d| d.take_if(|at| *at <= Instant::now()).is_some());
-        if due {
+        let due = |deadline: &Mutex<Option<Instant>>| {
+            deadline
+                .lock()
+                .is_ok_and(|mut d| d.take_if(|at| *at <= Instant::now()).is_some())
+        };
+        // Both are asked, so that neither is left behind.
+        if due(&shared.sync_deadline) | due(&shared.settle_deadline) {
             shared.wake();
         }
     };

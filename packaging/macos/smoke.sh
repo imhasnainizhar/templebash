@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Unpacks the macOS zip, checks the signature and runs both architectures.
+# Unpacks the macOS zip and disk image, checks the signature and runs both
+# architectures.
 #   smoke.sh <dist-dir> <label> <version> [expected-dir]
 # With <expected-dir> the app must hold the bundled shell, without it it must not.
 set -euo pipefail
 want="templebash $3"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+mnt=$(mktemp -d)
+trap 'hdiutil detach "$mnt" >/dev/null 2>&1 || true; rm -rf "$work"; rmdir "$mnt" 2>/dev/null || true' EXIT
 
 # A path with spaces, as a user may well have.
 unpack="$work/with space/Temple Bash"
@@ -34,3 +36,15 @@ if [[ -n ${4-} ]]; then
 else
     [[ ! -e $shell ]] || { echo "the app holds the bundled shell" >&2; exit 1; }
 fi
+
+# As a user does it: open the image, drag the app out, run it.
+dmg=$1/templebash-$2-macos-universal.dmg
+ls -l "$dmg"
+hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg"
+[[ $(readlink "$mnt/Applications") == /Applications ]]
+ditto "$mnt/templebash.app" "$work/Applications/templebash.app"
+codesign --verify --deep --strict "$work/Applications/templebash.app"
+got=$("$work/Applications/templebash.app/Contents/MacOS/templebash" --version)
+[[ $got == "$want" ]] || { echo "the copied app said '$got', not '$want'" >&2; exit 1; }
+hdiutil detach "$mnt"
+echo "ok: disk image"

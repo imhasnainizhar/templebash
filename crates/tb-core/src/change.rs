@@ -61,6 +61,12 @@ pub enum Change {
     DeleteTemplate(TemplateId),
     AddArt(TextArt),
     RemoveArt(ArtId),
+    /// The pieces of one picture, the smallest first: one undo step.
+    AddPicture(Vec<TextArt>),
+    /// A piece and its smaller versions: one undo step.
+    RemovePicture(ArtId),
+    /// Names a piece and its smaller versions.
+    RenamePicture(ArtId, String),
     SetFontSize(u16),
     SetCursor(CursorSettings),
     SetStartScreen(bool),

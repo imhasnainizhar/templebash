@@ -1,4 +1,4 @@
-//! The built-in themes and templates, with the values of the approved preview.
+//! The built-in themes and templates.
 //! They can never be changed or deleted (BR-set-05).
 
 use std::sync::LazyLock;
@@ -10,6 +10,22 @@ use crate::template::{
     Template, TextAlign, TextBox,
 };
 use crate::theme::{CursorShape, CursorStyle, Theme, ThemeColors};
+
+/// The theme and the template of new settings, which also stand in for one that is gone.
+pub const DEFAULT_THEME: &str = "midnight";
+pub const DEFAULT_TEMPLATE: &str = "center-top";
+
+pub fn default_theme() -> &'static Theme {
+    let found = themes().iter().find(|t| t.id.as_str() == DEFAULT_THEME);
+    found.expect("the default theme is built in")
+}
+
+pub fn default_template() -> &'static Template {
+    let found = templates()
+        .iter()
+        .find(|t| t.id.as_str() == DEFAULT_TEMPLATE);
+    found.expect("the default template is built in")
+}
 
 /// Daylight, Midnight, Organic, Mars, Forest.
 pub fn themes() -> &'static [Theme] {

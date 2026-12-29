@@ -1,5 +1,4 @@
-//! Theme files, and the colours that follow from other colours, as `derive`
-//! and `themeImport` in the preview do them.
+//! Theme files, and the colours that follow from other colours.
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -12,7 +11,6 @@ use tb_core::theme::{CursorShape, CursorStyle, Theme, ThemeColors};
 
 use crate::ThemeFileError;
 
-/// A theme file is under 1 KiB; the preview reads at most this much.
 const MAX_BYTES: usize = 64 * 1024;
 const VERSION: u64 = 1;
 pub(crate) const MAX_THEME_NAME: usize = 24;
@@ -83,10 +81,7 @@ pub(crate) fn follow(c: &mut ThemeColors, edited: ColorSlot) {
 fn ansi_for(background: Rgb, text: Rgb, dim: Rgb, surface_high: Rgb) -> [Rgb; 16] {
     let light = is_light(background);
     let toward = if light { BLACK } else { WHITE };
-    let hues = builtin::themes()
-        .iter()
-        .find(|t| t.id.as_str() == "midnight")
-        .map_or([text; 16], |t| t.colors.ansi);
+    let hues = builtin::default_theme().colors.ansi;
     let mut ansi = [dim; 16];
     ansi[0] = if light { text } else { surface_high };
     ansi[7] = if light { surface_high } else { text };
@@ -179,13 +174,13 @@ pub fn import_theme(text: &str) -> Result<Theme, ThemeFileError> {
         },
         description: "your theme".into(),
         colors: colors_from(colors)?,
-        template: TemplateId::new(string("template").unwrap_or("center-top")),
-        art: library_art(string("art").unwrap_or("midnight")),
+        template: TemplateId::new(string("template").unwrap_or(builtin::DEFAULT_TEMPLATE)),
+        art: library_art(string("art").unwrap_or(builtin::DEFAULT_THEME)),
         cursor: cursor_from(file.get("cursor")),
     })
 }
 
-/// The preview names drawn shapes; the app uses the library piece of each.
+/// A theme file may name a drawn shape; this is the library piece of each.
 fn library_art(name: &str) -> ArtId {
     ArtId::new(match name {
         "daylight" => "daylight-sun",

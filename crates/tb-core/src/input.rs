@@ -16,6 +16,13 @@ bitflags! {
     }
 }
 
+/// The modifier of the application's own keys, such as zoom and undo: Cmd on macOS.
+pub const COMMAND: Modifiers = if cfg!(target_os = "macos") {
+    Modifiers::SUPER
+} else {
+    Modifiers::CTRL
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Key {
     /// The unshifted character of the key, lower case for letters.

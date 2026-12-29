@@ -11,6 +11,14 @@ pub const DESIGN_COLUMNS: u16 = 112;
 pub const STACK_COLUMNS: u16 = 58;
 pub const MAX_PIECES: usize = 14;
 pub const MAX_BOX_LINES: usize = 16;
+/// The largest [`Piece::x`], `y`, `width` and `height`.
+pub const MAX_PIECE_X: u16 = 170;
+pub const MAX_PIECE_Y: u16 = 200;
+pub const MAX_PIECE_WIDTH: u16 = 170;
+pub const MAX_PIECE_HEIGHT: u16 = 60;
+/// The smallest and the largest [`Layout::max_width_px`].
+pub const MIN_LAYOUT_WIDTH_PX: u16 = 360;
+pub const MAX_LAYOUT_WIDTH_PX: u16 = 960;
 
 /// Line styles of borders and dividers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

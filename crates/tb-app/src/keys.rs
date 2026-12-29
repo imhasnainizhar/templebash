@@ -3,16 +3,12 @@
 use tb_core::action::{Action, Direction, KeyChord, Shortcut};
 use tb_core::input::{Key, KeyEvent, Modifiers};
 use tb_panes::SplitDirection;
+use tb_settings::PluginTool;
 use winit::event::KeyEvent as WinitKey;
 use winit::keyboard::{Key as Logical, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
 
-/// The modifier of zoom: Cmd on macOS.
-const COMMAND: Modifiers = if cfg!(target_os = "macos") {
-    Modifiers::SUPER
-} else {
-    Modifiers::CTRL
-};
+pub use tb_core::input::COMMAND;
 
 /// Something the window does itself, instead of the program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +31,13 @@ pub enum Command {
     Quit,
     Zoom(Zoom),
     Scroll(Scroll),
+    /// Open the right-click menu.
+    Menu,
+    /// Open the `/` menu.
+    Commands,
+    Settings,
+    /// Open the Plugins screen, for one tool or both.
+    Plugins(Option<PluginTool>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,70 +162,90 @@ pub fn key_event(event: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
     })
 }
 
+/// The keys the window acts on before the user's shortcuts, so that none can be given them: each
+/// with what it does and what Settings calls it.
+pub fn fixed() -> Vec<(KeyChord, Command, &'static str)> {
+    let shift = Modifiers::SHIFT;
+    let on = |key, mods, does, name| (KeyChord { key, mods }, does, name);
+    let zoom = Command::Zoom;
+    let scroll = Command::Scroll;
+    let mut all = vec![
+        on(Key::Char('='), COMMAND, zoom(Zoom::In), "Zoom in"),
+        on(Key::Char('='), COMMAND | shift, zoom(Zoom::In), "Zoom in"),
+        on(Key::Char('-'), COMMAND, zoom(Zoom::Out), "Zoom out"),
+        on(Key::Char('0'), COMMAND, zoom(Zoom::Reset), "Reset zoom"),
+        on(Key::Tab, Modifiers::CTRL, Command::NextTab, "Next tab"),
+        on(
+            Key::Tab,
+            Modifiers::CTRL | shift,
+            Command::PreviousTab,
+            "Previous tab",
+        ),
+        on(Key::PageUp, shift, scroll(Scroll::PageUp), "Scroll up"),
+        on(
+            Key::PageDown,
+            shift,
+            scroll(Scroll::PageDown),
+            "Scroll down",
+        ),
+        on(Key::Home, shift, scroll(Scroll::Top), "Scroll to the top"),
+        on(
+            Key::End,
+            shift,
+            scroll(Scroll::Bottom),
+            "Scroll to the bottom",
+        ),
+    ];
+    if cfg!(target_os = "macos") {
+        let cmd = Modifiers::SUPER;
+        all.extend([
+            on(Key::Char('c'), cmd, Command::Copy, "Copy"),
+            on(Key::Char('v'), cmd, Command::Paste, "Paste"),
+            on(Key::Char('q'), cmd, Command::Quit, "Quit"),
+        ]);
+    }
+    all
+}
+
 /// The window's own meaning of a key press, or `None` when it belongs to the program.
 ///
-/// Actions of later slices (menus, Settings) are not taken, so their keys reach the program.
+/// Settings takes its own chord before this.
 pub fn command(event: &KeyEvent, shortcuts: &[Shortcut], alt_screen: bool) -> Option<Command> {
     let chord = KeyChord {
         key: event.key,
         mods: event.mods,
     };
-    let is = |key, mods| chord == KeyChord { key, mods };
-    let shift = Modifiers::SHIFT;
-
-    // A full screen program has no scrollback, so it gets these keys.
-    if !alt_screen {
-        let scroll = [
-            (Key::PageUp, Scroll::PageUp),
-            (Key::PageDown, Scroll::PageDown),
-            (Key::Home, Scroll::Top),
-            (Key::End, Scroll::Bottom),
-        ];
-        if let Some(&(_, to)) = scroll.iter().find(|&&(key, _)| is(key, shift)) {
-            return Some(Command::Scroll(to));
-        }
-    }
-    if is(Key::Char('='), COMMAND) || is(Key::Char('='), COMMAND | shift) {
-        return Some(Command::Zoom(Zoom::In));
-    }
-    if is(Key::Char('-'), COMMAND) {
-        return Some(Command::Zoom(Zoom::Out));
-    }
-    if is(Key::Char('0'), COMMAND) {
-        return Some(Command::Zoom(Zoom::Reset));
-    }
-    if is(Key::Tab, Modifiers::CTRL) {
-        return Some(Command::NextTab);
-    }
-    if is(Key::Tab, Modifiers::CTRL | shift) {
-        return Some(Command::PreviousTab);
-    }
-    if cfg!(target_os = "macos") {
-        if is(Key::Char('c'), Modifiers::SUPER) {
-            return Some(Command::Copy);
-        }
-        if is(Key::Char('v'), Modifiers::SUPER) {
-            return Some(Command::Paste);
-        }
-        if is(Key::Char('q'), Modifiers::SUPER) {
-            return Some(Command::Quit);
-        }
+    // A full screen program has no scrollback, so it gets the scroll keys.
+    let own = fixed().into_iter().find(|&(keys, does, _)| {
+        keys == chord && !(alt_screen && matches!(does, Command::Scroll(_)))
+    });
+    if let Some((_, does, _)) = own {
+        return Some(does);
     }
     shortcuts
         .iter()
         .filter(|s| s.chord == chord)
-        .find_map(|s| match s.action {
-            Action::NewTab => Some(Command::NewTab),
-            Action::NewWindow => Some(Command::NewWindow),
-            Action::CloseView => Some(Command::CloseView),
-            Action::SplitRight => Some(Command::Split(SplitDirection::Right)),
-            Action::SplitDown => Some(Command::Split(SplitDirection::Down)),
-            Action::Focus(direction) => Some(Command::Focus(direction)),
-            Action::Swap(direction) => Some(Command::Swap(direction)),
-            Action::ResizeView(direction) => Some(Command::Resize(direction)),
-            Action::SelectTab(n) => Some(Command::SelectTab(usize::from(n.saturating_sub(1)))),
-            Action::Copy => Some(Command::Copy),
-            Action::Paste => Some(Command::Paste),
-            _ => None,
-        })
+        .find_map(|s| of_action(s.action))
+}
+
+/// What the window does for `action`, when it can yet.
+pub fn of_action(action: Action) -> Option<Command> {
+    match action {
+        Action::NewTab => Some(Command::NewTab),
+        Action::NewWindow => Some(Command::NewWindow),
+        Action::CloseView => Some(Command::CloseView),
+        Action::SplitRight => Some(Command::Split(SplitDirection::Right)),
+        Action::SplitDown => Some(Command::Split(SplitDirection::Down)),
+        Action::Focus(direction) => Some(Command::Focus(direction)),
+        Action::Swap(direction) => Some(Command::Swap(direction)),
+        Action::ResizeView(direction) => Some(Command::Resize(direction)),
+        Action::SelectTab(n) => Some(Command::SelectTab(usize::from(n.saturating_sub(1)))),
+        Action::Copy => Some(Command::Copy),
+        Action::Paste => Some(Command::Paste),
+        Action::OpenContextMenu => Some(Command::Menu),
+        Action::OpenCommands => Some(Command::Commands),
+        Action::OpenSettings => Some(Command::Settings),
+        Action::OpenPlugins => Some(Command::Plugins(None)),
+        _ => None,
+    }
 }

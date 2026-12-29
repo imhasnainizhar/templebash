@@ -1,5 +1,8 @@
 //! Sizes and positions on the character grid.
 
+/// The width of a cell of the bundled font (JetBrains Mono), in em.
+pub const CELL_ADVANCE: f32 = 0.6;
+
 /// A size in character cells.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct GridSize {

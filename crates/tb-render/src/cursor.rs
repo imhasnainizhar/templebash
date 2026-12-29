@@ -1,11 +1,11 @@
-//! Cursor motion: blink, glide and trail, with the values of the approved preview. All time comes
-//! from the caller's clock.
+//! Cursor motion: blink, glide and trail. All time comes from the caller's clock.
 
 use std::collections::HashMap;
 use std::time::Duration;
 
 use tb_core::geom::{CellPos, GridSize};
 use tb_core::id::ViewId;
+use tb_core::settings::{MAX_CURSOR_SPEED, MIN_CURSOR_SPEED};
 
 /// `transition: transform calc(120ms / speed) cubic-bezier(.2,.9,.25,1)`
 const GLIDE: f32 = 0.120;
@@ -192,7 +192,7 @@ impl Animator {
 
 fn clamp_speed(speed: f32) -> f32 {
     if speed.is_finite() {
-        speed.clamp(0.5, 2.0)
+        speed.clamp(MIN_CURSOR_SPEED, MAX_CURSOR_SPEED)
     } else {
         1.0
     }

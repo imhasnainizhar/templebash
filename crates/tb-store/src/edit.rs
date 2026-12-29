@@ -3,20 +3,23 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
+use tb_core::art::{MAX_PICTURE_NAME, TextArt};
 use tb_core::builtin;
 use tb_core::change::{Change, ColorSlot, TemplateEdit, ThemeEdit};
 use tb_core::id::{ArtId, TemplateId, ThemeId};
-use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
-use tb_core::template::{ArtSource, MAX_BOX_LINES, MAX_PIECES, PieceKind, Template};
+use tb_core::settings::{
+    MAX_BLUR, MAX_CURSOR_SPEED, MAX_FONT_SIZE, MIN_CURSOR_SPEED, MIN_FONT_SIZE, Settings,
+};
+use tb_core::template::{
+    ArtSource, MAX_BOX_LINES, MAX_LAYOUT_WIDTH_PX, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X,
+    MAX_PIECE_Y, MAX_PIECES, MIN_LAYOUT_WIDTH_PX, PieceKind, Template,
+};
 use tb_core::theme::Theme;
 
 use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
 use crate::{Applied, StoreError};
 
 const MAX_TEMPLATE_NAME: usize = 28;
-/// The built-ins that stand in for something that is gone.
-const FALLBACK_THEME: &str = "midnight";
-const FALLBACK_TEMPLATE: &str = "center-top";
 const FALLBACK_ART: &str = "midnight-moon";
 const OWN: &str = "your theme";
 
@@ -41,6 +44,96 @@ impl State {
             settings: Arc::new(settings),
         }
     }
+
+    /// These settings with what differs between `from` and `to` changed here too. The entries of
+    /// a list are told apart by id, so that what only someone else touched stays.
+    pub(crate) fn carry(&self, from: &Self, to: &Self) -> Self {
+        if self == from {
+            return to.clone();
+        }
+        let mut s = (*self.settings).clone();
+        let was = &*from.settings;
+        macro_rules! values {
+            ($($field:ident),*) => {
+                $(if was.$field != *$field {
+                    s.$field = $field.clone();
+                })*
+            };
+        }
+        // Every field is named, so that a new one cannot be forgotten.
+        let Settings {
+            version,
+            theme,
+            template,
+            font_size,
+            cursor,
+            start_screen,
+            window,
+            panes,
+            shell,
+            shortcuts,
+            setup_done,
+            own_themes,
+            own_templates,
+            own_art,
+        } = &*to.settings;
+        values!(version, theme, template, font_size, cursor, start_screen);
+        values!(window, panes, shell, setup_done);
+        carry_list(&mut s.shortcuts, &was.shortcuts, shortcuts, |k| k.action);
+        carry_list(&mut s.own_themes, &was.own_themes, own_themes, |t| {
+            t.id.clone()
+        });
+        carry_list(
+            &mut s.own_templates,
+            &was.own_templates,
+            own_templates,
+            |t| t.id.clone(),
+        );
+        carry_list(&mut s.own_art, &was.own_art, own_art, |a| a.id.clone());
+
+        let all = |state: &Self| state.originals.values().cloned().collect::<Vec<_>>();
+        let mut originals = all(self);
+        carry_list(&mut originals, &all(from), &all(to), |t| t.id.clone());
+        Self::loaded(s, originals)
+    }
+}
+
+/// Changes in `list` the entries that differ between `from` and `to`, found by `key`.
+fn carry_list<T: Clone + PartialEq, K: PartialEq>(
+    list: &mut Vec<T>,
+    from: &[T],
+    to: &[T],
+    key: impl Fn(&T) -> K,
+) {
+    let mut keys: Vec<K> = Vec::new();
+    for k in from.iter().chain(to).map(&key) {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    for k in keys {
+        let of = |items: &[T]| {
+            let found = items.iter().filter(|i| key(i) == k);
+            found.cloned().collect::<Vec<_>>()
+        };
+        let (was, now) = (of(from), of(to));
+        if was == now {
+            continue;
+        }
+        let at = match list.iter().position(|i| key(i) == k) {
+            // Someone else took this key while it was free: theirs stays.
+            Some(_) if was.is_empty() => continue,
+            Some(at) => at,
+            // Someone else removed what was only changed here.
+            None if !was.is_empty() && !now.is_empty() => continue,
+            None => {
+                let at = to.iter().position(|i| key(i) == k);
+                at.unwrap_or(list.len()).min(list.len())
+            }
+        };
+        list.retain(|i| key(i) != k);
+        list.splice(at..at, now);
+    }
 }
 
 fn repair(s: &mut Settings) {
@@ -57,7 +150,10 @@ fn repair(s: &mut Settings) {
                 text.lines.truncate(MAX_BOX_LINES);
             }
         }
-        template.layout.max_width_px = template.layout.max_width_px.clamp(360, 960);
+        template.layout.max_width_px = template
+            .layout
+            .max_width_px
+            .clamp(MIN_LAYOUT_WIDTH_PX, MAX_LAYOUT_WIDTH_PX);
     }
     let mut taken: HashSet<String> = builtin::themes().iter().map(|t| t.id.0.clone()).collect();
     for i in 0..s.own_themes.len() {
@@ -65,14 +161,14 @@ fn repair(s: &mut Settings) {
         taken.insert(id.clone());
         s.own_themes[i].id.0 = id;
         if s.find_template(&s.own_themes[i].template).is_none() {
-            s.own_themes[i].template = TemplateId::new(FALLBACK_TEMPLATE);
+            s.own_themes[i].template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
         }
     }
     if s.find_theme(&s.theme).is_none() {
-        s.theme = ThemeId::new(FALLBACK_THEME);
+        s.theme = ThemeId::new(builtin::DEFAULT_THEME);
     }
     if s.find_template(&s.template).is_none() {
-        s.template = TemplateId::new(FALLBACK_TEMPLATE);
+        s.template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
     }
     clamp_values(s);
 }
@@ -81,12 +177,18 @@ fn clamp_values(s: &mut Settings) {
     s.font_size = s.font_size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
     // NaN would be written as `null`, and the next start would call the file damaged.
     s.cursor.speed = if s.cursor.speed.is_finite() {
-        s.cursor.speed.clamp(0.5, 2.0)
+        s.cursor.speed.clamp(MIN_CURSOR_SPEED, MAX_CURSOR_SPEED)
     } else {
         1.0
     };
     s.window.transparency = s.window.transparency.min(100);
-    s.window.blur = s.window.blur.min(30);
+    s.window.blur = s.window.blur.min(MAX_BLUR);
+    for piece in s.own_templates.iter_mut().flat_map(|t| &mut t.pieces) {
+        piece.x = piece.x.min(MAX_PIECE_X);
+        piece.y = piece.y.min(MAX_PIECE_Y);
+        piece.width = piece.width.min(MAX_PIECE_WIDTH);
+        piece.height = piece.height.min(MAX_PIECE_HEIGHT);
+    }
 }
 
 fn free_id(wanted: &str, taken: impl Fn(&str) -> bool) -> String {
@@ -180,7 +282,7 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             new.id = new_theme_id(s, &given.id.0);
             new.name = theme_name(s, &given.name);
             if s.find_template(&new.template).is_none() {
-                new.template = TemplateId::new(FALLBACK_TEMPLATE);
+                new.template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
             }
             applied.new_theme = Some(new.id.clone());
             originals.insert(new.id.clone(), new.clone());
@@ -195,8 +297,19 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             {
                 // The name stays: the first one may be in use again.
                 let name = std::mem::take(&mut own.name);
-                *own = original.clone();
+                let before = std::mem::replace(own, original.clone());
                 own.name = name;
+                // The theme in use takes what it sets back with it.
+                if &s.theme == id {
+                    if before.cursor != original.cursor {
+                        s.cursor.style = original.cursor;
+                    }
+                    if before.template != original.template
+                        && s.find_template(&original.template).is_some()
+                    {
+                        s.template = original.template.clone();
+                    }
+                }
             }
         }
         Change::DeleteTheme(id) => {
@@ -207,7 +320,7 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
             s.own_themes.retain(|t| &t.id != id);
             originals.remove(id);
             if &s.theme == id {
-                select_theme(s, &ThemeId::new(FALLBACK_THEME))?;
+                select_theme(s, &ThemeId::new(builtin::DEFAULT_THEME))?;
             }
         }
         Change::SelectTemplate(id) => {
@@ -224,13 +337,28 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
         }
         Change::EditTemplate(id, edit) => applied.new_template = edit_template(s, id, edit)?,
         Change::DeleteTemplate(id) => delete_template(s, originals, id)?,
-        Change::AddArt(art) => {
-            if s.own_art.iter().any(|a| a.id == art.id) {
-                return Err(StoreError::Invalid("there is art with that id already"));
-            }
-            s.own_art.push(art.clone());
-        }
+        Change::AddArt(art) => add_art(s, art)?,
         Change::RemoveArt(id) => remove_art(s, originals, id)?,
+        Change::AddPicture(pieces) => {
+            for piece in pieces {
+                add_art(s, piece)?;
+            }
+        }
+        Change::RemovePicture(id) => {
+            for id in picture(s, id)? {
+                remove_art(s, originals, &id)?;
+            }
+        }
+        Change::RenamePicture(id, name) => {
+            let name = clean_name(name, MAX_PICTURE_NAME);
+            if name.is_empty() {
+                return Err(StoreError::Invalid("a name cannot be empty"));
+            }
+            let ids = picture(s, id)?;
+            for art in s.own_art.iter_mut().filter(|a| ids.contains(&a.id)) {
+                art.name.clone_from(&name);
+            }
+        }
         Change::SetFontSize(size) => s.font_size = *size,
         Change::SetCursor(cursor) => s.cursor = *cursor,
         Change::SetStartScreen(on) => s.start_screen = *on,
@@ -369,7 +497,9 @@ fn edit_template(
         }
         TemplateEdit::Layout(layout) => {
             after.layout = *layout;
-            after.layout.max_width_px = layout.max_width_px.clamp(360, 960);
+            after.layout.max_width_px = layout
+                .max_width_px
+                .clamp(MIN_LAYOUT_WIDTH_PX, MAX_LAYOUT_WIDTH_PX);
         }
         TemplateEdit::AddPiece(piece) => {
             if before.pieces.len() >= MAX_PIECES {
@@ -430,15 +560,41 @@ fn delete_template(
         s.template = of_theme
             .filter(|t| is_builtin_template(t))
             .cloned()
-            .unwrap_or_else(|| TemplateId::new(FALLBACK_TEMPLATE));
+            .unwrap_or_else(|| TemplateId::new(builtin::DEFAULT_TEMPLATE));
     }
     s.own_templates.retain(|t| &t.id != id);
     for theme in s.own_themes.iter_mut().chain(originals.values_mut()) {
         if &theme.template == id {
-            theme.template = TemplateId::new(FALLBACK_TEMPLATE);
+            theme.template = TemplateId::new(builtin::DEFAULT_TEMPLATE);
         }
     }
     Ok(())
+}
+
+fn add_art(s: &mut Settings, art: &TextArt) -> Result<(), StoreError> {
+    if s.own_art.iter().any(|a| a.id == art.id) {
+        return Err(StoreError::Invalid("there is art with that id already"));
+    }
+    s.own_art.push(art.clone());
+    Ok(())
+}
+
+/// The id of the user's piece `id` and of its smaller versions.
+fn picture(s: &Settings, id: &ArtId) -> Result<Vec<ArtId>, StoreError> {
+    let mut ids: Vec<ArtId> = Vec::new();
+    let mut next = Some(id);
+    // Stops at a repeat, so that two pieces that name each other cannot loop.
+    while let Some(art) = next
+        .filter(|id| !ids.contains(id))
+        .and_then(|id| s.own_art.iter().find(|a| &a.id == id))
+    {
+        ids.push(art.id.clone());
+        next = art.fallback.as_ref();
+    }
+    if ids.is_empty() {
+        return Err(StoreError::Invalid("there is no such art of yours"));
+    }
+    Ok(ids)
 }
 
 fn remove_art(
@@ -492,6 +648,7 @@ pub(crate) fn merge_key(change: &Change, applied: &Applied) -> Option<String> {
         }
         Change::SelectTheme(_) => "select theme".into(),
         Change::SelectTemplate(_) => "select template".into(),
+        Change::RenamePicture(id, _) => format!("picture {id:?} name"),
         Change::SetFontSize(_) => "font size".into(),
         Change::SetCursor(_) => "cursor".into(),
         Change::SetStartScreen(_) => "start screen".into(),
@@ -506,6 +663,8 @@ pub(crate) fn merge_key(change: &Change, applied: &Applied) -> Option<String> {
         | Change::DeleteTemplate(_)
         | Change::AddArt(_)
         | Change::RemoveArt(_)
+        | Change::AddPicture(_)
+        | Change::RemovePicture(_)
         | Change::SetSetupDone(_) => return None,
     })
 }
