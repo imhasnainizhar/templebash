@@ -1,7 +1,7 @@
 //! Closing views, tabs and the window, and the question before a program is killed or a paste
 //! runs.
 
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use tb_core::id::ViewId;
 use tb_panes::{Closed, TabId};
@@ -40,6 +40,16 @@ impl Terminal {
         self.drag = None;
         self.relayout();
         Vec::new()
+    }
+
+    /// Ends every shell of a window that is going, each on a thread of its own: one that is slow
+    /// to die takes up to a second. Join them before the program ends.
+    pub fn shut_down(&mut self) -> Vec<JoinHandle<()>> {
+        let sessions = self.tabs.sessions.drain();
+        let views = sessions.filter_map(|(_, session)| session.shell.ok());
+        views
+            .map(|view| thread::spawn(move || drop(view)))
+            .collect()
     }
 
     /// Closes the view, or asks first when it runs a program (BR-term-07).

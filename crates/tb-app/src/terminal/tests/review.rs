@@ -129,3 +129,36 @@ fn a_window_title_holds_no_control_characters_and_has_a_limit() {
         title.len()
     );
 }
+
+// Bug: closing a window waits for its shells one after another on the thread that draws, so every
+// window freezes for seconds.
+#[test]
+fn closing_a_window_does_not_wait_for_its_shells() {
+    let mut window = Window::open();
+    for tab in 0..3 {
+        if tab > 0 {
+            window.act(Action::NewTab);
+        }
+        window.run("trap '' HUP; echo deaf; sleep 30");
+        window.shows("\ndeaf");
+    }
+
+    let started = Instant::now();
+    let closing = window.terminal.shut_down();
+    drop(window.terminal);
+    assert!(
+        started.elapsed() < Duration::from_millis(300),
+        "{:?}",
+        started.elapsed()
+    );
+
+    // And the program can wait for them all before it ends, without waiting long.
+    for shell in closing {
+        shell.join().unwrap();
+    }
+    assert!(
+        started.elapsed() < Duration::from_millis(2500),
+        "{:?}",
+        started.elapsed()
+    );
+}
