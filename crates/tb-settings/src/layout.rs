@@ -188,7 +188,8 @@ fn pieces(
             ui.spacing_mut().button_padding.x = 6.0;
             let picked = page.layout.selected.as_ref() == Some(&piece.id);
             let hidden = if piece.visible { "" } else { " (hidden)" };
-            let wide = (ui.available_width() - 4.0 * 28.0).max(60.0);
+            // What is left of the row after the four buttons beside the name.
+            let wide = (ui.available_width() - 3.0 * 28.0 - 56.0).max(60.0);
             let mut button = egui::Button::new(format!("{called}{hidden}"))
                 .selected(picked)
                 .truncate()
@@ -214,7 +215,7 @@ fn pieces(
             if small(ui, i + 1 < count, "↓", "Move down") {
                 change = order(i + 1);
             }
-            if small(ui, room, "⧉", "Copy") {
+            if small(ui, room, "Copy", "Copy") {
                 let copy = Piece {
                     id: new_id(template),
                     x: (piece.x + 2).min(screen::MAX_X),

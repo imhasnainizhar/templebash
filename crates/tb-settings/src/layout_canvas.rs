@@ -229,7 +229,7 @@ pub fn show(
                 } else {
                     Stroke::new(1.0, Color32::from_gray(0x55))
                 };
-                painter.rect_stroke(rect, 0.0, edge, StrokeKind::Outside);
+                painter.rect_stroke(rect, 0.0, edge, StrokeKind::Inside);
                 kit::ring(ui, &response);
                 if !stacked {
                     let response = response.on_hover_cursor(CursorIcon::Grab);
@@ -280,8 +280,8 @@ pub fn show(
                     (Handle::Corner, rect.right_bottom(), CursorIcon::ResizeNwSe),
                 ] {
                     let size = match handle {
-                        Handle::Right => vec2(7.0, (rect.height() / 2.0).max(10.0)),
-                        Handle::Bottom => vec2((rect.width() / 3.0).max(16.0), 7.0),
+                        Handle::Right => vec2(7.0, (rect.height() / 2.0).clamp(10.0, 32.0)),
+                        Handle::Bottom => vec2((rect.width() / 3.0).clamp(16.0, 48.0), 7.0),
                         _ => Vec2::splat(10.0),
                     };
                     let grip = Rect::from_center_size(at, size);

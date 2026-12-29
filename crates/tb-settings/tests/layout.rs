@@ -104,7 +104,10 @@ fn drag(settings: &mut Settings, label: &str, (cols, rows): (u16, u16), (dcol, d
     }
     let (_, rect) = frame(&context, &mut ui, settings, Vec::new(), label);
     let rect = rect.expect("the piece on the canvas");
-    let cell = vec2(rect.width() / f32::from(cols), rect.height() / f32::from(rows));
+    let cell = vec2(
+        rect.width() / f32::from(cols),
+        rect.height() / f32::from(rows),
+    );
     let from = rect.min + cell * 0.5;
     let to = from + vec2(f32::from(dcol) * cell.x, f32::from(drow) * cell.y);
     let button = |pos, pressed| Event::PointerButton {
@@ -130,7 +133,10 @@ fn drag(settings: &mut Settings, label: &str, (cols, rows): (u16, u16), (dcol, d
         panic!("one edit for one drag, not {asked:?}");
     };
     let saved = &mut settings.own_templates[0].pieces;
-    *saved.iter_mut().find(|p| p.id == piece.id).expect("the piece") = piece.clone();
+    *saved
+        .iter_mut()
+        .find(|p| p.id == piece.id)
+        .expect("the piece") = piece.clone();
 }
 
 /// The first column and row where the start screen shows any of `chars`, within `rows`.
@@ -144,9 +150,12 @@ fn drawn(settings: &Settings, first_row: usize, chars: impl Fn(char) -> bool) ->
         own_art: &[],
         values: &HashMap::new(),
     });
-    let found = canvas.rows().iter().enumerate().skip(first_row).find_map(|(row, cells)| {
-        cells.iter().position(|c| chars(c.ch)).map(|col| (col, row))
-    });
+    let found = canvas
+        .rows()
+        .iter()
+        .enumerate()
+        .skip(first_row)
+        .find_map(|(row, cells)| cells.iter().position(|c| chars(c.ch)).map(|col| (col, row)));
     found.expect("something drawn")
 }
 
