@@ -1,5 +1,7 @@
 //! Tab through Settings and setup: every stop shows where the keyboard is.
 
+use tb_core::color::Rgb;
+use tb_core::id::ThemeId;
 use tb_core::settings::Settings;
 use tb_settings::egui::{
     self, Color32, Event, Id, Key, Modifiers, Pos2, RawInput, Rect, Shape, epaint::ClippedShape,
@@ -10,8 +12,24 @@ use tb_settings::{
     PluginUpdate, Section, SettingsUi,
 };
 
-/// The colour and width of the ring round the control that has the keyboard.
-const RING: (Color32, f32) = (Color32::from_rgb(0xf0, 0xf0, 0xf0), 2.0);
+/// The width of the ring round the control that has the keyboard.
+const RING: f32 = 2.0;
+/// The background of Settings. The Layout canvas has the theme's.
+const BACKGROUND: Rgb = Rgb {
+    r: 0x16,
+    g: 0x16,
+    b: 0x16,
+};
+
+/// A ring is seen when it stands out from what is behind it.
+fn seen_on(ink: Color32, behind: Rgb) -> bool {
+    let ink = Rgb {
+        r: ink.r(),
+        g: ink.g(),
+        b: ink.b(),
+    };
+    ink.contrast_ratio(behind) >= 3.0
+}
 
 struct Screen {
     context: egui::Context,
@@ -97,10 +115,17 @@ impl Screen {
             }
             seen.push(id);
             let rect = self.context.read_response(id).expect("the focused").rect;
+            let theme = self.settings.find_theme(&self.settings.theme);
+            let behind = if label.ends_with(" on the canvas") {
+                theme.expect("the theme in use").colors.background
+            } else {
+                BACKGROUND
+            };
             // A slider's ring goes round its rail and its number together.
             let ring = shapes.iter().any(|c| match &c.shape {
                 Shape::Rect(r) => {
-                    (r.stroke.color, r.stroke.width) == RING
+                    r.stroke.width == RING
+                        && seen_on(r.stroke.color, behind)
                         && r.rect.contains_rect(rect)
                         && c.clip_rect.contains(rect.center())
                 }
@@ -201,4 +226,15 @@ fn every_tab_stop_in_setup_has_a_ring() {
         }
     }
     assert!(lost.is_empty(), "stops with no ring:\n{}", lost.join("\n"));
+}
+
+#[test]
+fn the_ring_on_the_canvas_of_a_light_theme_is_seen() {
+    for theme in ["daylight", "organic"] {
+        let mut screen = Screen::new(vec2(1000.0, 700.0));
+        screen.settings.theme = ThemeId::new(theme);
+        screen.ui.open(Section::Layout);
+        let (_, unmarked) = screen.walk();
+        assert!(unmarked.is_empty(), "{theme}: {unmarked:?}");
+    }
 }

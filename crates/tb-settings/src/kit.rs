@@ -129,6 +129,11 @@ pub fn sideways(ui: &mut Ui, salt: &str, contents: impl FnOnce(&mut Ui)) {
 /// The ring round the control that has the keyboard. A control reached with Tab is scrolled into
 /// view.
 pub fn ring(ui: &Ui, response: &Response) {
+    ring_in(ui, response, FOCUS);
+}
+
+/// [`ring`] in another colour, for a control on a background that is not Settings' own.
+pub fn ring_in(ui: &Ui, response: &Response, ink: Color32) {
     if response.gained_focus() {
         response.scroll_to_me(None);
         ui.data_mut(|d| d.insert_temp(gained(), Some(response.rect)));
@@ -137,7 +142,7 @@ pub fn ring(ui: &Ui, response: &Response) {
         ui.painter().rect_stroke(
             response.rect.expand(2.0),
             0.0,
-            Stroke::new(2.0, FOCUS),
+            Stroke::new(2.0, ink),
             StrokeKind::Outside,
         );
     }

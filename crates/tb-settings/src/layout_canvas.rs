@@ -2,8 +2,8 @@
 //! pick, drag and resize, by mouse and keyboard.
 
 use egui::{
-    Color32, CursorIcon, Id, Key, Modifiers, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind,
-    Ui, Vec2, WidgetInfo, pos2, vec2,
+    CursorIcon, Id, Key, Modifiers, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
+    Vec2, WidgetInfo, pos2, vec2,
 };
 use tb_core::change::TemplateEdit;
 use tb_core::geom::CellRect;
@@ -188,6 +188,10 @@ pub fn show(
             }
         }
         screen::paint(&painter, area.min, &canvas, cell, theme);
+        // What is drawn over the canvas is in the theme's text colour, so that it shows on a
+        // light background and a dark one.
+        let ink = color(theme.colors.text);
+        let behind = color(theme.colors.background);
 
         let on_screen = |rect: CellRect| {
             Rect::from_min_size(
@@ -224,14 +228,14 @@ pub fn show(
             }
             let picked = selected.as_ref() == Some(&piece.id);
             let edge = if picked {
-                Stroke::new(1.5, Color32::from_gray(0xf0))
+                Stroke::new(1.5, ink)
             } else if response.hovered() {
-                Stroke::new(1.0, Color32::from_gray(0x9a))
+                Stroke::new(1.0, ink)
             } else {
-                Stroke::new(1.0, Color32::from_gray(0x55))
+                Stroke::new(1.0, ink.gamma_multiply(0.55))
             };
             painter.rect_stroke(rect, 0.0, edge, StrokeKind::Inside);
-            kit::ring(ui, &response);
+            kit::ring_in(ui, &response, ink);
             if !stacked {
                 let response = response.on_hover_cursor(CursorIcon::Grab);
                 follow(
@@ -293,7 +297,8 @@ pub fn show(
                     let label = format!("Resize {} ({handle:?})", name(&shown, piece));
                     WidgetInfo::labeled(Role::Button, true, label)
                 });
-                painter.rect_filled(grip.shrink(1.0), 0.0, Color32::from_gray(0xd8));
+                let edge = Stroke::new(1.0, behind);
+                painter.rect(grip.shrink(1.0), 0.0, ink, edge, StrokeKind::Outside);
                 follow(ui, &response, handle, area, cell, drag, piece, from);
             }
         }
