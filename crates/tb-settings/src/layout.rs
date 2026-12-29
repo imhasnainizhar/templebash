@@ -107,6 +107,8 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         }
     }
     small_windows(ui, page, template, out);
+    // Last: the list of art scrolls by itself.
+    layout_canvas::follow_down(ui, page.layout.drag.as_ref());
 }
 
 fn top(

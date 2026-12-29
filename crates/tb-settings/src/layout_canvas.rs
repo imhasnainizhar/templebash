@@ -3,7 +3,7 @@
 
 use egui::{
     CursorIcon, Id, Key, Modifiers, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
-    Vec2, WidgetInfo, pos2, vec2,
+    Vec2, WidgetInfo, pos2, style::ScrollAnimation, vec2,
 };
 use tb_core::change::TemplateEdit;
 use tb_core::geom::CellRect;
@@ -36,6 +36,8 @@ pub struct Drag {
     from: CellRect,
     original: Piece,
     now: Piece,
+    /// Round the pointer, for [`follow_down`].
+    around: Option<Rect>,
 }
 
 /// The piece after `dcol` and `drow` cells of dragging `handle`, from where it was drawn.
@@ -322,8 +324,9 @@ pub fn show(
                     dcol,
                     drow,
                 );
-                // The page follows a drag that leaves what is in view.
-                ui.scroll_to_rect(Rect::from_center_size(at, vec2(1.0, 2.0 * cell.y)), None);
+                let followed = Rect::from_center_size(at, vec2(1.0, 2.0 * cell.y));
+                ui.scroll_to_rect(followed, None);
+                d.around = Some(followed);
                 ui.ctx().request_repaint();
             }
             if !ui.input(|i| i.pointer.primary_down()) {
@@ -335,6 +338,21 @@ pub fn show(
         }
     });
     edit
+}
+
+/// Scrolls the page up or down while the pointer of a drag is out of the view: faster the further
+/// out, and by the clock, so that the drag can be stopped where it is wanted. Call it after the
+/// parts of the page that scroll by themselves: they would swallow the request.
+pub fn follow_down(ui: &Ui, drag: Option<&Drag>) {
+    let Some(rect) = drag.and_then(|d| d.around) else {
+        return;
+    };
+    let view = ui.clip_rect();
+    let past = (rect.bottom() - view.bottom()).max(0.0) - (view.top() - rect.top()).max(0.0);
+    if past != 0.0 {
+        let step = (past * 8.0).clamp(-600.0, 600.0) * ui.input(|i| i.stable_dt).min(0.1);
+        ui.scroll_with_delta_animation(vec2(0.0, -step), ScrollAnimation::none());
+    }
 }
 
 /// Starts a drag when `response` was taken hold of.
@@ -360,6 +378,7 @@ fn follow(
         from,
         original: piece.clone(),
         now: piece.clone(),
+        around: None,
     });
 }
 
