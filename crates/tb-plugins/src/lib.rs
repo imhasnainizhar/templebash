@@ -1,10 +1,25 @@
 //! Claude and Codex plugins, through each tool's command line.
+//!
+//! Every call blocks until the tool answers, so run it off the event loop. Keep the
+//! adapter's [`Cancel`] to stop it from the UI thread.
 
-// Stubs: the slice that implements this crate removes this line.
-#![allow(unused_variables)]
+mod claude;
+mod codex;
+mod find;
+mod process;
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+pub use claude::Claude;
+pub use codex::Codex;
+pub use find::{codex_config, search_dirs};
+
+/// Where account plugins are changed (BH-plug-04).
+pub const ACCOUNT_PLUGINS_URL: &str = "https://claude.ai/customize/plugins/yours";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tool {
@@ -37,6 +52,7 @@ pub enum Listing {
     Unknown(String),
 }
 
+/// Each holds a plugin's id. `Add` takes `name@marketplace`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PluginAction {
     Add(String),
@@ -46,65 +62,157 @@ pub enum PluginAction {
     Update(String),
 }
 
+impl PluginAction {
+    fn id(&self) -> &str {
+        match self {
+            Self::Add(id)
+            | Self::Remove(id)
+            | Self::Enable(id)
+            | Self::Disable(id)
+            | Self::Update(id) => id,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum PluginError {
     #[error("{0:?} is not installed")]
     NotInstalled(Tool),
-    /// The tool's own error text (BR-plug-07).
+    /// The tool's own error text (BR-plug-07), or why the change was not made.
     #[error("{0}")]
     Failed(String),
     #[error("{0:?} cannot do this")]
     Unsupported(Tool),
-    #[error("input or output failed")]
+    /// The change may be partly made: list again.
+    #[error("no answer within {} seconds", .0.as_secs())]
+    TimedOut(Duration),
+    #[error("cancelled")]
+    Cancelled,
+    #[error("input or output failed: {0}")]
     Io(#[from] io::Error),
 }
 
-/// One tool's plugins. Calls block, so run them off the event loop.
+/// Stops an adapter's running and later calls. Make a new adapter to go on.
+#[derive(Debug, Clone, Default)]
+pub struct Cancel(Arc<AtomicBool>);
+
+impl Cancel {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Limits {
+    /// How long one command of the tool may take.
+    pub timeout: Duration,
+    pub cancel: Cancel,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            // Adding a plugin downloads it.
+            timeout: Duration::from_secs(120),
+            cancel: Cancel::default(),
+        }
+    }
+}
+
+/// One tool's plugins.
 pub trait PluginAdapter: Send {
     fn tool(&self) -> Tool;
+    fn canceller(&self) -> Cancel;
     fn list(&self) -> Result<Listing, PluginError>;
+    /// `Ok` only when a new listing shows the change (BR-plug-07).
     fn run(&self, action: &PluginAction) -> Result<(), PluginError>;
 }
 
-pub struct Claude {
-    pub program: PathBuf,
-}
-
-impl PluginAdapter for Claude {
-    fn tool(&self) -> Tool {
-        todo!()
-    }
-
-    fn list(&self) -> Result<Listing, PluginError> {
-        todo!()
-    }
-
-    fn run(&self, action: &PluginAction) -> Result<(), PluginError> {
-        todo!()
-    }
-}
-
-pub struct Codex {
-    pub program: PathBuf,
-    /// `~/.codex/config.toml`, where plugins are turned on and off.
-    pub config: PathBuf,
-}
-
-impl PluginAdapter for Codex {
-    fn tool(&self) -> Tool {
-        todo!()
-    }
-
-    fn list(&self) -> Result<Listing, PluginError> {
-        todo!()
-    }
-
-    fn run(&self, action: &PluginAction) -> Result<(), PluginError> {
-        todo!()
-    }
-}
-
-/// The adapter of each installed tool. Codex only when installed (BR-plug-02).
+/// The adapters of this computer's tools.
 pub fn installed() -> Vec<Box<dyn PluginAdapter>> {
-    todo!()
+    installed_in(&search_dirs(), codex_config())
+}
+
+/// Claude is always there, and says `NotInstalled` when it is missing. Codex is there only
+/// when installed (BR-plug-02).
+pub fn installed_in(dirs: &[PathBuf], codex_config: PathBuf) -> Vec<Box<dyn PluginAdapter>> {
+    let mut adapters: Vec<Box<dyn PluginAdapter>> = vec![Box::new(Claude {
+        program: find::find("claude", dirs).unwrap_or_default(),
+        limits: Limits::default(),
+    })];
+    if let Some(program) = find::find("codex", dirs) {
+        adapters.push(Box::new(Codex {
+            program,
+            config: codex_config,
+            limits: Limits::default(),
+        }));
+    }
+    adapters
+}
+
+/// `name@marketplace` without the marketplace.
+fn short_name(id: &str) -> String {
+    id.split('@').next().unwrap_or(id).to_owned()
+}
+
+/// A plain `name` or `name@marketplace`: never an option, and nothing a Windows `.cmd`
+/// launcher could read as more than one word.
+fn safe_id(id: &str) -> bool {
+    let part = |p: &str| {
+        p.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    };
+    id.len() <= 200 && id.split('@').count() <= 2 && id.split('@').all(part)
+}
+
+/// Checks the action against the list, performs it, and lists again to confirm it.
+fn change(
+    adapter: &impl PluginAdapter,
+    action: &PluginAction,
+    perform: impl FnOnce(&str) -> Result<(), PluginError>,
+) -> Result<(), PluginError> {
+    let id = action.id();
+    let adding = matches!(action, PluginAction::Add(_));
+    if !safe_id(id) || (adding && !id.contains('@')) {
+        return Err(PluginError::Failed(format!("{id:?} is not a plugin name")));
+    }
+    let entries = || match adapter.list()? {
+        Listing::Plugins(all) => Ok(all.into_iter().filter(|p| p.id == id).collect::<Vec<_>>()),
+        Listing::Unknown(raw) => Err(PluginError::Failed(format!(
+            "the list of plugins is in an unknown format:\n{raw}"
+        ))),
+    };
+
+    let before = entries()?;
+    if !adding {
+        if before.is_empty() {
+            return Err(PluginError::Failed(format!("{id} is not installed")));
+        }
+        if before.iter().all(|p| p.origin == Origin::Account) {
+            return Err(PluginError::Unsupported(adapter.tool()));
+        }
+    }
+
+    perform(id)?;
+
+    let mut after = entries()?;
+    after.retain(|p| adding || p.origin == Origin::Local);
+    let confirmed = match action {
+        PluginAction::Remove(_) => after.is_empty(),
+        PluginAction::Enable(_) => !after.is_empty() && after.iter().all(|p| p.enabled),
+        PluginAction::Disable(_) => !after.is_empty() && after.iter().all(|p| !p.enabled),
+        PluginAction::Add(_) | PluginAction::Update(_) => !after.is_empty(),
+    };
+    if confirmed {
+        Ok(())
+    } else {
+        Err(PluginError::Failed(format!(
+            "no error was reported, but the list does not show the change to {id}"
+        )))
+    }
 }
