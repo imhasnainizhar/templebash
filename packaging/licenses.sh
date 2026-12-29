@@ -9,10 +9,5 @@ mkdir -p "$out"
 cargo about generate --fail --locked -c packaging/about.toml \
     -m crates/tb-app/Cargo.toml -o "$out/THIRD-PARTY-LICENSES.txt" packaging/about.hbs
 
-# The bundled font. When the renderer's copy of the licence is in the tree, the
-# two must not drift apart.
-renderer=crates/tb-render/assets/OFL.txt
-if [[ -e $renderer ]]; then
-    cmp "$renderer" packaging/licenses/JetBrainsMono-OFL.txt
-fi
+cmp crates/tb-render/assets/OFL.txt packaging/licenses/JetBrainsMono-OFL.txt
 cp packaging/licenses/JetBrainsMono-OFL.txt "$out/"
