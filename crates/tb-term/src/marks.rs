@@ -114,10 +114,36 @@ fn folder(url: &[u8]) -> Option<PathBuf> {
     if path.len() > FOLDER_MAX
         || path.iter().take_while(|b| separator(b)).count() > 1
         || String::from_utf8_lossy(&path).chars().any(char::is_control)
+        || automounted(&path)
     {
         return None;
     }
     native(path)
+}
+
+/// True when `path` leads through a folder where looking at a name connects to that machine
+/// (BR-scope-01). Read from the text alone: the disk is not touched.
+fn automounted(path: &[u8]) -> bool {
+    let root = |name: &[u8]| {
+        if cfg!(target_os = "macos") {
+            // Names that differ only in letter case are one folder there.
+            let name = String::from_utf8_lossy(name).to_lowercase();
+            name == "net" || name == "network"
+        } else {
+            matches!(name, b"net" | b"Network")
+        }
+    };
+    let mut at: Vec<&[u8]> = Vec::new();
+    path.split(|&b| b == b'/').any(|part| {
+        match part {
+            b"" | b"." => {}
+            b".." => {
+                at.pop();
+            }
+            name => at.push(name),
+        }
+        matches!(at[..], [first, _, ..] if root(first))
+    })
 }
 
 fn this_machine(host: &[u8]) -> bool {
@@ -293,5 +319,29 @@ mod tests {
         for path in ["/tmp", "/??/UNC/host/share", "/C:", "/C:Users", "/::/x"] {
             assert_eq!(drive_path(path), None, "{path}");
         }
+    }
+
+    // Bug: opening a tab in such a folder mounts, and so connects to, a machine the output named.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_under_an_automount_root_is_not_kept() {
+        for path in [
+            "/net/host/x",
+            "/Network/Servers/host",
+            "/.//net//host",
+            "/tmp/..//net/host",
+            "/net/host/..",
+            "/%6Eet/host",
+        ] {
+            assert_eq!(folder(format!("file://{path}").as_bytes()), None, "{path}");
+        }
+        for path in ["/net", "/tmp/net/x", "/netx/y", "/net/../tmp"] {
+            assert!(
+                folder(format!("file://{path}").as_bytes()).is_some(),
+                "{path}"
+            );
+        }
+        let upper = folder(b"file:///NET/host").is_none();
+        assert_eq!(upper, cfg!(target_os = "macos"));
     }
 }
