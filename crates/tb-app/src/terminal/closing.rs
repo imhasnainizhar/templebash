@@ -23,6 +23,16 @@ impl Terminal {
             thread::spawn(move || drop(view));
         }
         let closed = self.tabs.panes.close(id);
+        let tabs = self.tabs.panes.tabs();
+        self.tabs.names.retain(|tab, _| tabs.contains(tab));
+        // The bar that holds the field goes with the second tab.
+        if self
+            .renaming
+            .as_ref()
+            .is_some_and(|r| tabs.len() < 2 || !tabs.contains(&r.tab))
+        {
+            self.renaming = None;
+        }
         let gone = match self.ask {
             Some(Ask::CloseView(a) | Ask::Paste(a, _)) => a == id,
             Some(Ask::CloseTab(tab)) => self.tabs.views(tab).is_empty(),
@@ -92,6 +102,7 @@ impl Terminal {
     pub fn request_close(&mut self) -> Vec<Effect> {
         // The question must be seen.
         self.close_menu();
+        self.renaming = None;
         if self.tabs.sessions.values().any(Session::busy) {
             self.ask = Some(Ask::CloseWindow);
             self.dirty = true;

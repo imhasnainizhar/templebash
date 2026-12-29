@@ -1,4 +1,4 @@
-Rev: 4 | Updated: 2026-12-29
+Rev: 5 | Updated: 2026-12-29
 
 # Interface contract
 
@@ -196,7 +196,12 @@ Environment { file_picker, blur, reduced_motion, reserved: Vec<(KeyChord, &str)>
 ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), show(&mut egui::Ui) -> Option<Action>
   offer(Offer), key(&KeyEvent) -> Option<Action>, contains(egui::Pos2), take_theme() -> Option<ThemeId>
   set_own_themes(&[Theme])                  // listed under "Theme" after the built-in ones
+  take_tab_choice() -> Option<TabChoice>    // Rename or Close
 ```
+
+With `Offer::tab` the menu is a tab's: "Rename tab" and "Close tab" come first. A choice of one
+returns some `Action` and leaves the `TabChoice`, so look for that first. The name is typed in the
+top bar and `tb-app` keeps it for as long as the tab.
 
 `Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`,
 `ChooseImages` (the system's file dialog; `tb-app` uses `rfd`, without GTK), `RunSetup`, `InstallClaude`, `OpenInstallPage`. `tb-app` carries them out. `tb_settings::egui` re-exports egui.

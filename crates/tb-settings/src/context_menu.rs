@@ -60,6 +60,15 @@ pub struct Offer {
     /// The theme in use.
     pub theme: Option<ThemeId>,
     pub shortcuts: Vec<Shortcut>,
+    /// The menu is a tab's: its own lines come first.
+    pub tab: bool,
+}
+
+/// What was chosen for the tab the menu is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabChoice {
+    Rename,
+    Close,
 }
 
 struct Item {
@@ -68,6 +77,7 @@ struct Item {
     /// `OpenThemes` opens the list of themes.
     action: Action,
     enabled: bool,
+    tab: Option<TabChoice>,
 }
 
 /// The menu. It changes nothing itself: it says what was chosen.
@@ -83,6 +93,7 @@ pub struct ContextMenu {
     /// The user's themes, listed after the built-in ones.
     own_themes: Vec<(ThemeId, String)>,
     chosen_theme: Option<ThemeId>,
+    chosen_tab: Option<TabChoice>,
     /// Where the menu and the list of themes were last drawn.
     drawn: [Option<Rect>; 2],
 }
@@ -136,6 +147,12 @@ impl ContextMenu {
         self.chosen_theme.take()
     }
 
+    /// The line for the tab behind the last choice, once. When there is one, the action that came
+    /// with it says only that something was chosen.
+    pub fn take_tab_choice(&mut self) -> Option<TabChoice> {
+        self.chosen_tab.take()
+    }
+
     /// The groups of the menu, top to bottom.
     fn items(&self) -> Vec<Vec<Item>> {
         let item = |label, action, enabled| Item {
@@ -143,6 +160,14 @@ impl ContextMenu {
             keys: chord_label(&self.offer.shortcuts, action),
             action,
             enabled,
+            tab: None,
+        };
+        let of_tab = |label, choice| Item {
+            label,
+            keys: String::new(),
+            action: Action::CloseView,
+            enabled: true,
+            tab: Some(choice),
         };
         let offer = &self.offer;
         let mut last = vec![
@@ -156,7 +181,7 @@ impl ContextMenu {
             last.push(item("Plugins", Action::OpenPlugins, true));
         }
         last.push(item("Settings", Action::OpenSettings, true));
-        vec![
+        let mut groups = vec![
             vec![
                 item("Copy", Action::Copy, self.has_selection),
                 item("Paste", Action::Paste, true),
@@ -169,7 +194,15 @@ impl ContextMenu {
                 item("Close", Action::CloseView, true),
             ],
             last,
-        ]
+        ];
+        if offer.tab {
+            let tab = vec![
+                of_tab("Rename tab", TabChoice::Rename),
+                of_tab("Close tab", TabChoice::Close),
+            ];
+            groups.insert(0, tab);
+        }
+        groups
     }
 
     /// Takes the line `index`: a choice, or the list of themes.
@@ -185,6 +218,7 @@ impl ContextMenu {
             self.themes = Some(current.unwrap_or(0));
             return None;
         }
+        self.chosen_tab = item.tab;
         self.close();
         Some(item.action)
     }

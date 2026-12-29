@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use tb_core::geom::CellPos;
+use tb_panes::TabId;
 use tb_term::View;
 
 use super::{Ask, Pane, Session, Terminal};
@@ -20,18 +21,32 @@ fn clean(name: &str) -> String {
 
 impl Terminal {
     pub(super) fn slots(&self) -> Vec<Slot> {
-        let titles: Vec<String> = self
-            .tabs
-            .panes
-            .tabs()
+        let tabs = self.tabs.panes.tabs();
+        let mut anchor = self.tabs.active_index();
+        let titles: Vec<String> = tabs
             .into_iter()
-            .map(|tab| {
-                let view = self.tabs.panes.focused_in(tab).ok();
-                let session = view.and_then(|id| self.tabs.sessions.get(&id));
-                session.map_or_else(String::new, |s| self.title_of(s))
+            .enumerate()
+            .map(|(index, tab)| match self.name_field(tab) {
+                Some(field) => {
+                    // The row scrolls to the field.
+                    anchor = index;
+                    // One cell more, for the cursor.
+                    format!("{} ", field.text)
+                }
+                None => self.tab_title(tab),
             })
             .collect();
-        chrome::tab_slots(&titles, self.tabs.active_index(), self.size.cols)
+        chrome::tab_slots(&titles, anchor, self.size.cols)
+    }
+
+    /// The name the user gave the tab, else the one of its view that has the focus.
+    pub(super) fn tab_title(&self, tab: TabId) -> String {
+        if let Some(name) = self.tabs.names.get(&tab) {
+            return name.clone();
+        }
+        let view = self.tabs.panes.focused_in(tab).ok();
+        let session = view.and_then(|id| self.tabs.sessions.get(&id));
+        session.map_or_else(String::new, |s| self.title_of(s))
     }
 
     pub(super) fn folder_name(&self, path: &Path) -> String {
@@ -59,9 +74,7 @@ impl Terminal {
 
     /// The active tab's name, for the window.
     pub fn title(&self) -> String {
-        self.tabs
-            .active()
-            .map_or_else(String::new, |s| self.title_of(s))
+        self.tab_title(self.tabs.panes.active_tab())
     }
 
     /// The open question and where it stands.
@@ -113,10 +126,17 @@ impl Terminal {
         let Some(session) = self.tabs.active() else {
             return Vec::new();
         };
-        let mut panes = self.view_panes(focused && self.ask.is_none() && !self.menu.is_open());
+        let typed_here = self.ask.is_none() && !self.menu.is_open() && self.renaming.is_none();
+        let mut panes = self.view_panes(focused && typed_here);
         if self.top() == 1 {
             let active = self.tabs.active_index();
-            let bar = chrome::tab_bar(self.size.cols, &self.slots(), active, self.hover);
+            let tabs = self.tabs.panes.tabs();
+            let field = tabs
+                .iter()
+                .enumerate()
+                .find_map(|(index, &tab)| Some((index, self.name_field(tab)?)));
+            let slots = self.slots();
+            let bar = chrome::tab_bar(self.size.cols, &slots, active, self.hover, field.as_ref());
             panes.push(Pane::chrome(CellPos::new(0, 0), bar));
         }
         let folder = session.view().and_then(View::cwd);

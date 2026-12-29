@@ -206,10 +206,64 @@ pub fn bar_hit(slots: &[Slot], col: u16) -> BarHit {
     }
 }
 
-/// The top bar: tab names only (BH-term-02).
-pub fn tab_bar(cols: u16, slots: &[Slot], active: usize, hover: Hover) -> GridSnapshot {
+/// The name of a tab while it is typed in the top bar.
+pub struct NameField {
+    pub text: String,
+    /// The name it had is still there, selected: typing replaces it.
+    pub selected: bool,
+}
+
+/// The end of `text` in at most `max` cells, with an ellipsis where the start is missing.
+fn tail(text: &str, max: usize) -> String {
+    if usize::from(text_width(text)) <= max {
+        return text.to_owned();
+    }
+    let mut used = 1;
+    let kept: Vec<char> = text
+        .chars()
+        .rev()
+        .take_while(|&c| {
+            used += usize::from(width(c));
+            used <= max
+        })
+        .collect();
+    std::iter::once('…').chain(kept.into_iter().rev()).collect()
+}
+
+/// A name being typed, underlined in its tab's place, with a block for the cursor.
+fn name_field(grid: &mut GridSnapshot, slot: &Slot, field: &NameField) {
+    let room = usize::from(text_width(&slot.label).saturating_sub(1));
+    let shown = tail(&field.text, room);
+    let picked = if field.selected {
+        Attrs::INVERSE
+    } else {
+        Attrs::empty()
+    };
+    let end = put(grid, slot.col, 0, &shown, TEXT, picked);
+    if !field.selected {
+        put(grid, end, 0, " ", TEXT, Attrs::INVERSE);
+    }
+    for col in slot.col..=end {
+        if let Some(cell) = grid.cell_mut(CellPos::new(col, 0)) {
+            cell.underline = Underline::Single;
+        }
+    }
+}
+
+/// The top bar: tab names only (BH-term-02). `field` is the tab whose name is being typed.
+pub fn tab_bar(
+    cols: u16,
+    slots: &[Slot],
+    active: usize,
+    hover: Hover,
+    field: Option<&(usize, NameField)>,
+) -> GridSnapshot {
     let mut grid = GridSnapshot::blank(GridSize::new(cols, 1));
     for slot in slots {
+        if let Some((_, field)) = field.filter(|(tab, _)| *tab == slot.tab) {
+            name_field(&mut grid, slot, field);
+            continue;
+        }
         let (fg, attrs) = if slot.tab == active {
             (TEXT, Attrs::BOLD)
         } else {

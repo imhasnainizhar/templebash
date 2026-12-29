@@ -16,7 +16,9 @@ impl Terminal {
     /// Gives every shell, in every tab, the size of its view.
     pub(super) fn relayout(&mut self) {
         let area = area(self.size, self.tabs.len() > 1);
-        let Tabs { panes, sessions } = &mut self.tabs;
+        let Tabs {
+            panes, sessions, ..
+        } = &mut self.tabs;
         panes.resize(area);
         let front = panes.active_tab();
         for tab in panes.tabs() {
@@ -39,6 +41,7 @@ impl Terminal {
         self.grab = None;
         self.drag = None;
         self.slash = None;
+        self.renaming = None;
         self.menu.close();
         self.preedit.clear();
         self.dirty = true;

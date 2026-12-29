@@ -4,6 +4,7 @@
 mod closing;
 mod draw;
 mod menu;
+mod rename;
 mod slash;
 mod splits;
 mod start;
@@ -110,6 +111,8 @@ struct Tabs {
     panes: Workspace,
     /// Empty once the last view closed; the window goes then.
     sessions: HashMap<ViewId, Session>,
+    /// The names the user gave. A tab without one is named after its shell.
+    names: HashMap<TabId, String>,
 }
 
 impl Tabs {
@@ -169,6 +172,10 @@ pub struct Terminal {
     slash: Option<slash::Slash>,
     /// The right-click menu.
     pub menu: ContextMenu,
+    /// The tab the open menu is about.
+    menu_tab: Option<TabId>,
+    /// The tab whose name is being typed in the top bar.
+    renaming: Option<rename::Rename>,
     /// The button that closed or used a menu is still down: its release is nobody's.
     swallow: bool,
     /// A cell in the right-click menu's units.
@@ -185,6 +192,7 @@ impl Terminal {
             tabs: Tabs {
                 panes: Workspace::new(id, area(size, false)),
                 sessions: HashMap::new(),
+                names: HashMap::new(),
             },
             spawner,
             size,
@@ -199,6 +207,8 @@ impl Terminal {
             theme: tb_core::builtin::themes()[1].id.clone(),
             slash: None,
             menu: ContextMenu::default(),
+            menu_tab: None,
+            renaming: None,
             swallow: false,
             cell: vec2(8.0, 16.0),
             dirty: true,
@@ -269,6 +279,9 @@ impl Terminal {
         }
         if self.menu.is_open() {
             return self.menu_key(event);
+        }
+        if self.renaming.is_some() {
+            return self.rename_key(event);
         }
         if self.notice.take().is_some() {
             self.dirty = true;
@@ -399,6 +412,10 @@ impl Terminal {
         if self.ask.is_some() || text.is_empty() {
             return;
         }
+        if self.renaming.is_some() {
+            self.type_name(text.lines().next().unwrap_or_default());
+            return;
+        }
         self.slash = None;
         let Some(session) = self.tabs.active_mut() else {
             return;
@@ -452,6 +469,10 @@ impl Terminal {
             return Vec::new();
         }
         self.swallow = false;
+        // Only Enter keeps a name that is being typed.
+        if pressed.is_some() && self.renaming.take().is_some() {
+            self.dirty = true;
+        }
         if let Some(effects) = self.command_menu_mouse(&event) {
             return effects;
         }
@@ -560,6 +581,7 @@ mod tests {
     mod menus;
     mod review;
     mod splits;
+    mod tabs;
 
     use std::sync::mpsc::{self, Receiver};
 
