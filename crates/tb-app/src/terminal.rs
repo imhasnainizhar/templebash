@@ -154,7 +154,10 @@ impl Tabs {
 enum Ask {
     CloseView(ViewId),
     CloseTab(TabId),
-    CloseWindow,
+    /// `plugin`: it names a running plugin command.
+    CloseWindow {
+        plugin: bool,
+    },
     Paste(ViewId, String),
 }
 

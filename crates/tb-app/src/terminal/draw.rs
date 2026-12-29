@@ -141,7 +141,7 @@ impl Terminal {
                 "[y] close tab",
                 "[n] keep",
             ),
-            Ask::CloseWindow => {
+            Ask::CloseWindow { .. } => {
                 let mut lines = Vec::new();
                 if self.tabs.sessions.values().any(Session::busy) {
                     lines.push("A program is still running.".to_owned());
