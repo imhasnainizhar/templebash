@@ -1,0 +1,34 @@
+//! Closing while a plugin command runs, when a view ends by itself.
+
+use super::*;
+
+const YES: &str = "[y] close window";
+
+// Bug: the last shell exits, or Enter closes an ended view, and the running plugin command is
+// killed unasked.
+#[test]
+fn a_last_view_that_ends_while_a_plugin_runs_asks_first() {
+    let mut window = Window::open();
+    window
+        .terminal
+        .set_plugin_job(Some("Claude: add a@b".into()));
+    window.run("echo kept; exit");
+    window.wait("question or closed window", |w| {
+        w.effects.contains(&Effect::CloseWindow) || w.screen().contains(YES)
+    });
+    assert!(
+        !window.effects.contains(&Effect::CloseWindow),
+        "{:?}",
+        window.effects
+    );
+
+    window.press(Key::Char('n'), Modifiers::empty(), Some("n"));
+    let seen = window.screen();
+    assert!(seen.contains("kept") && !seen.contains(YES), "{seen}");
+
+    // The ended view that stayed: Enter closes it, so it asks again.
+    window.effects.clear();
+    window.press(Key::Enter, Modifiers::empty(), None);
+    assert!(window.effects.is_empty(), "{:?}", window.effects);
+    assert!(window.screen().contains(YES), "{}", window.screen());
+}

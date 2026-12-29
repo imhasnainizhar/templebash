@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use tb_core::clock::SystemClock;
 use tb_core::geom::{CellPos, PixelSize};
+use tb_core::id::ViewId;
 use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::{Settings, WindowSettings};
 use tb_panes::SplitDirection;
@@ -239,6 +240,25 @@ impl Window {
         self.pointer.finger.map(|(_, due, _)| due)
     }
 
+    /// Takes in what a view of this window has to say.
+    pub fn poll(&mut self, view: ViewId) -> Vec<Effect> {
+        self.read_plugin_job();
+        self.terminal.poll(view)
+    }
+
+    /// Tells the terminal what a plugin command is changing now.
+    pub fn read_plugin_job(&mut self) {
+        let job = self.settings.plugins.changing();
+        self.terminal.set_plugin_job(job);
+    }
+
+    /// Takes Settings out of the way of a question.
+    pub fn show_question(&mut self) {
+        self.settings.ui.close();
+        self.cover();
+        self.request_redraw();
+    }
+
     pub fn tick(&mut self, now: Instant) {
         if let Some((_, due, at)) = self.pointer.finger
             && due <= now
@@ -368,8 +388,7 @@ impl Window {
             return Vec::new();
         }
         // For every way of closing that the event may be.
-        self.terminal
-            .set_plugin_job(self.settings.plugins.changing());
+        self.read_plugin_job();
         match event {
             WindowEvent::CloseRequested => return self.terminal.request_close(),
             WindowEvent::RedrawRequested => return self.draw(),
