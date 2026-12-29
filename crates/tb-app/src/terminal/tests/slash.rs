@@ -83,3 +83,31 @@ fn a_small_window_shortens_the_list_and_keeps_the_typed_line_in_sight() {
     type_text(&mut window, "/");
     check(&window);
 }
+
+// Bugs: the footer offers "tab fill" and Tab only closes the menu; or Tab on a bare `/`, where no
+// line is picked, stops being the shell's.
+#[test]
+fn tab_fills_in_the_highlighted_command() {
+    let mut window = bash(80, 24);
+    let footer = |w: &Window| {
+        let (_, menu) = w.terminal.command_menu().expect("the menu");
+        let cols = usize::from(menu.size().cols);
+        let rows: Vec<String> = menu
+            .cells()
+            .chunks(cols)
+            .map(|row| row.iter().map(|c| c.ch).collect())
+            .collect();
+        rows[rows.len() - 2].clone()
+    };
+    type_text(&mut window, "/");
+    assert!(!footer(&window).contains("tab"), "{}", footer(&window));
+    type_text(&mut window, "ew");
+    assert!(footer(&window).contains("tab fill"), "{}", footer(&window));
+
+    window.press(Key::Tab, Modifiers::empty(), None);
+    window.wait("filled line", |w| {
+        w.view_text().contains("# /new") || w.view_text().contains("$ /new")
+    });
+    window.press(Key::Enter, Modifiers::empty(), None);
+    assert_eq!(window.terminal.tabs.len(), 2, "{}", window.screen());
+}

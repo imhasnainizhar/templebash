@@ -388,9 +388,13 @@ pub fn command_menu(cols: u16, rows: &[MenuRow], selected: usize) -> GridSnapsho
         }
     }
     let mut col = 2;
-    // With no line highlighted, Enter goes to the shell.
-    let enter = (selected < rows.len()).then_some(("enter", " run  "));
-    for (key, does) in enter.into_iter().chain([("esc", " close")]) {
+    // With no line highlighted, Enter and Tab go to the shell.
+    let picked: &[_] = if selected < rows.len() {
+        &[("enter", " run  "), ("tab", " fill  ")]
+    } else {
+        &[]
+    };
+    for &(key, does) in picked.iter().chain(&[("esc", " close")]) {
         col = put(
             &mut grid,
             col,

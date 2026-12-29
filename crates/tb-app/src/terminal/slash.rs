@@ -2,7 +2,7 @@
 //!
 //! Everything typed goes to the shell as usual, so a path arrives exactly as typed. The menu only
 //! keeps a copy of the line. When a command is picked, that many characters are erased first.
-//! Enter is the shell's too until two letters are typed or a line is chosen.
+//! Enter and Tab are the shell's too until two letters are typed or a line is chosen.
 
 use std::path::Path;
 
@@ -298,6 +298,11 @@ impl Terminal {
                     self.pick(selected)
                 });
             }
+            // Only for a highlighted line: else Tab is the shell's, to complete a path.
+            Key::Tab if event.mods.is_empty() && shown && slash.runs_on_enter() => {
+                let selected = slash.selected.min(entries.len() - 1);
+                self.fill(selected);
+            }
             Key::Backspace if plain => {
                 slash.themes = false;
                 slash.selected = 0;
@@ -329,6 +334,45 @@ impl Terminal {
         Some(Vec::new())
     }
 
+    /// Writes the command in line `index` on the prompt line, to be run or added to.
+    fn fill(&mut self, index: usize) {
+        let Some(slash) = &mut self.slash else {
+            return;
+        };
+        let Some(entry) = slash.entries(&self.theme).into_iter().nth(index) else {
+            return;
+        };
+        let line = format!("/{}", entry.name);
+        let same = slash.typed.chars().zip(line.chars());
+        let kept = same.take_while(|(typed, new)| typed == new).count();
+        let erased = slash.typed.chars().count() - kept;
+        let view = slash.view;
+        slash.typed.clone_from(&line);
+        slash.themes = false;
+        slash.selected = 0;
+        slash.chosen = false;
+        self.edit_line(view, erased, line.chars().skip(kept));
+    }
+
+    /// Erases the last `erased` characters of the line in `view`, then types `added`.
+    fn edit_line(&mut self, view: ViewId, erased: usize, added: impl Iterator<Item = char>) {
+        let session = self.tabs.sessions.get_mut(&view);
+        let Some(view) = session.and_then(Session::view_mut) else {
+            return;
+        };
+        let key = |key, text: Option<String>| KeyEvent {
+            key,
+            mods: Modifiers::empty(),
+            text: text.map(Into::into),
+            repeat: false,
+        };
+        let backspaces = std::iter::repeat_with(|| key(Key::Backspace, None)).take(erased);
+        for event in backspaces.chain(added.map(|c| key(Key::Char(c), Some(c.to_string())))) {
+            // Fails only for a shell that just exited.
+            let _ = view.send_key(&event);
+        }
+    }
+
     /// Runs the command in line `index` of the menu.
     fn pick(&mut self, index: usize) -> Vec<Effect> {
         let Some(slash) = &mut self.slash else {
@@ -346,19 +390,7 @@ impl Terminal {
         let Some(slash) = self.slash.take() else {
             return Vec::new();
         };
-        let session = self.tabs.sessions.get_mut(&slash.view);
-        if let Some(view) = session.and_then(Session::view_mut) {
-            let erase = KeyEvent {
-                key: Key::Backspace,
-                mods: Modifiers::empty(),
-                text: None,
-                repeat: false,
-            };
-            for _ in slash.typed.chars() {
-                // Fails only for a shell that just exited.
-                let _ = view.send_key(&erase);
-            }
-        }
+        self.edit_line(slash.view, slash.typed.chars().count(), std::iter::empty());
         match entry.pick {
             Pick::Run(Command::Copy) => slash.copy.map(Effect::Copy).into_iter().collect(),
             Pick::Run(command) => self.command(command),
