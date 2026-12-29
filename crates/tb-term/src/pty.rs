@@ -34,6 +34,8 @@ pub(crate) struct Shared {
     reaped: AtomicBool,
     /// When the grid must end a synchronized update that the program did not end.
     pub(crate) sync_deadline: Mutex<Option<Instant>>,
+    /// When the view has a new size to draw.
+    pub(crate) settle_deadline: Mutex<Option<Instant>>,
 }
 
 impl Shared {
@@ -120,6 +122,7 @@ impl Pty {
             exit: OnceLock::new(),
             reaped: AtomicBool::new(false),
             sync_deadline: Mutex::new(None),
+            settle_deadline: Mutex::new(None),
         });
         let pid = child.process_id();
         let (output_tx, output) = mpsc::sync_channel(QUEUE);
@@ -272,11 +275,13 @@ fn watch(
                 code: status.exit_code(),
             };
         }
-        let due = shared
-            .sync_deadline
-            .lock()
-            .is_ok_and(|mut d| d.take_if(|at| *at <= Instant::now()).is_some());
-        if due {
+        let due = |deadline: &Mutex<Option<Instant>>| {
+            deadline
+                .lock()
+                .is_ok_and(|mut d| d.take_if(|at| *at <= Instant::now()).is_some())
+        };
+        // Both are asked, so that neither is left behind.
+        if due(&shared.sync_deadline) | due(&shared.settle_deadline) {
             shared.wake();
         }
     };

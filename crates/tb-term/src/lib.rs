@@ -11,6 +11,7 @@
 mod input;
 mod integration;
 mod marks;
+mod opening;
 mod pty;
 mod snapshot;
 
@@ -33,6 +34,7 @@ use tb_core::id::ViewId;
 use tb_core::input::{CellSide, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 
 use crate::marks::{Mark, Phase, Prompt, Scanner};
+use crate::opening::Opening;
 use crate::pty::Pty;
 
 /// The longest one `poll_events` draws output, so that input stays quick in a flood (NF-scope-05).
@@ -188,6 +190,8 @@ pub struct View {
     grab: Option<Grab>,
     last_motion: Option<CellPos>,
     exit_sent: bool,
+    /// Set until a command runs.
+    opening: Option<Opening>,
     _integration: Option<tempfile::TempDir>,
 }
 
@@ -226,6 +230,7 @@ impl View {
             grab: None,
             last_motion: None,
             exit_sent: false,
+            opening: None,
             _integration: integration,
         })
     }
@@ -268,6 +273,7 @@ impl View {
         if !drained {
             self.pty.shared.wake();
         }
+        drew |= self.settle_opening(drew || !drained);
 
         let mut events = Vec::new();
         if drew {
@@ -302,8 +308,14 @@ impl View {
                     self.pending.cwd = true;
                 }
                 Some(mark) => {
+                    if matches!(mark, Mark::Running) {
+                        self.opening = None;
+                    }
                     let cursor = self.cursor_in_history();
                     self.prompt.mark(&mark, cursor);
+                    if matches!(mark, Mark::Input) {
+                        self.prompt_marked();
+                    }
                 }
                 None => {}
             }
@@ -354,6 +366,11 @@ impl View {
 
     /// Input that the user made: the view jumps back to the program and drops the selection.
     fn type_in(&mut self, bytes: Vec<u8>) -> Result<(), TermError> {
+        // Enter runs the line, for a shell that gives no marks. A bracketed paste runs nothing.
+        let enter = bytes.contains(&b'\r') && !bytes.starts_with(b"\x1b");
+        if enter && !(bytes == b"\r" && self.at_empty_prompt()) {
+            self.opening = None;
+        }
         self.pty.write(bytes)?;
         self.prompt.sent();
         self.term.selection = None;
@@ -546,10 +563,14 @@ impl View {
     pub fn resize(&mut self, size: GridSize) -> Result<(), TermError> {
         let size = Size::new(size);
         let was_empty = self.at_empty_prompt();
+        let changed = size.0 != self.size();
         self.term.resize(size);
         // Reflow moves the prompt.
         if was_empty {
             self.prompt.start = self.cursor_in_history();
+        }
+        if changed {
+            self.opening_resized();
         }
         self.pty.resize(size.0)
     }
