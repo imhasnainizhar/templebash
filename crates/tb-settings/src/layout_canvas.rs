@@ -161,172 +161,170 @@ pub fn show(
     let stacked = screen::area(&shown, settings, columns).stacked;
     let mut edit = None;
 
-    egui::ScrollArea::horizontal()
-        .id_salt("layout canvas")
-        .show(ui, |ui| {
-            let width = (ui.available_width() / f32::from(columns)).clamp(5.0, 9.5);
-            let (_, height) = screen::font(ui.painter(), width);
-            let cell = vec2(width, height);
-            // Room under the lowest piece to drag another one into.
-            let rows = (canvas.rows().len() + 8).max(20);
-            let size = vec2(f32::from(columns) * cell.x, rows as f32 * cell.y);
-            let (area, _) = ui.allocate_exact_size(size, Sense::hover());
-            let painter = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
-            painter.rect_filled(area, 0.0, color(theme.colors.background));
-            let dot = color(theme.colors.faint).gamma_multiply(0.6);
-            let visible = painter.clip_rect();
-            for row in 0..rows {
-                let y = area.top() + (row as f32 + 0.5) * cell.y;
-                if !visible.y_range().contains(y) {
-                    continue;
-                }
-                for col in 0..columns {
-                    let x = area.left() + (f32::from(col) + 0.5) * cell.x;
-                    painter.rect_filled(
-                        Rect::from_center_size(pos2(x, y), Vec2::splat(1.0)),
-                        0.0,
-                        dot,
-                    );
-                }
+    kit::sideways(ui, "layout canvas", |ui| {
+        let width = (ui.available_width() / f32::from(columns)).clamp(5.0, 9.5);
+        let (_, height) = screen::font(ui.painter(), width);
+        let cell = vec2(width, height);
+        // Room under the lowest piece to drag another one into.
+        let rows = (canvas.rows().len() + 8).max(20);
+        let size = vec2(f32::from(columns) * cell.x, rows as f32 * cell.y);
+        let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+        let painter = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
+        painter.rect_filled(area, 0.0, color(theme.colors.background));
+        let dot = color(theme.colors.faint).gamma_multiply(0.6);
+        let visible = painter.clip_rect();
+        for row in 0..rows {
+            let y = area.top() + (row as f32 + 0.5) * cell.y;
+            if !visible.y_range().contains(y) {
+                continue;
             }
-            screen::paint(&painter, area.min, &canvas, cell, theme);
+            for col in 0..columns {
+                let x = area.left() + (f32::from(col) + 0.5) * cell.x;
+                painter.rect_filled(
+                    Rect::from_center_size(pos2(x, y), Vec2::splat(1.0)),
+                    0.0,
+                    dot,
+                );
+            }
+        }
+        screen::paint(&painter, area.min, &canvas, cell, theme);
 
-            let on_screen = |rect: CellRect| {
-                Rect::from_min_size(
-                    area.min
-                        + vec2(
-                            f32::from(rect.origin.col) * cell.x,
-                            f32::from(rect.origin.row) * cell.y,
-                        ),
-                    vec2(
-                        f32::from(rect.size.cols) * cell.x,
-                        f32::from(rect.size.rows) * cell.y,
+        let on_screen = |rect: CellRect| {
+            Rect::from_min_size(
+                area.min
+                    + vec2(
+                        f32::from(rect.origin.col) * cell.x,
+                        f32::from(rect.origin.row) * cell.y,
                     ),
-                )
+                vec2(
+                    f32::from(rect.size.cols) * cell.x,
+                    f32::from(rect.size.rows) * cell.y,
+                ),
+            )
+        };
+        let mut handles = Vec::new();
+        for each in &placed {
+            let Some(piece) = shown.pieces.iter().find(|p| p.id == each.piece) else {
+                continue;
             };
-            let mut handles = Vec::new();
-            for each in &placed {
-                let Some(piece) = shown.pieces.iter().find(|p| p.id == each.piece) else {
-                    continue;
-                };
-                let rect = on_screen(each.rect);
-                let id = Id::unique(("layout piece", &piece.id));
-                let sense = if stacked {
-                    Sense::click()
-                } else {
-                    Sense::click_and_drag()
-                };
-                let response = ui.interact(rect, id, sense);
-                let label = format!("{} on the canvas", name(&shown, piece));
-                let picked = selected.as_ref() == Some(&piece.id);
-                response.widget_info(|| WidgetInfo::selected(Role::Button, true, picked, &label));
-                if response.clicked() || response.drag_started() || response.gained_focus() {
-                    *selected = Some(piece.id.clone());
-                    response.request_focus();
-                }
-                let picked = selected.as_ref() == Some(&piece.id);
-                let edge = if picked {
-                    Stroke::new(1.5, Color32::from_gray(0xf0))
-                } else if response.hovered() {
-                    Stroke::new(1.0, Color32::from_gray(0x9a))
-                } else {
-                    Stroke::new(1.0, Color32::from_gray(0x55))
-                };
-                painter.rect_stroke(rect, 0.0, edge, StrokeKind::Inside);
-                kit::ring(ui, &response);
-                if !stacked {
-                    let response = response.on_hover_cursor(CursorIcon::Grab);
-                    follow(
-                        ui,
-                        &response,
-                        Handle::Body,
-                        area,
-                        cell,
-                        drag,
-                        piece,
-                        each.rect,
-                    );
-                    if picked {
-                        handles.push((piece, each.rect));
-                        if response.has_focus() {
-                            let pressed =
-                                keys(ui, &response, &shown, settings, columns, piece, each.rect);
-                            if pressed.is_some() {
-                                edit = pressed;
-                            }
+            let rect = on_screen(each.rect);
+            let id = Id::unique(("layout piece", &piece.id));
+            let sense = if stacked {
+                Sense::click()
+            } else {
+                Sense::click_and_drag()
+            };
+            let response = ui.interact(rect, id, sense);
+            let label = format!("{} on the canvas", name(&shown, piece));
+            let picked = selected.as_ref() == Some(&piece.id);
+            response.widget_info(|| WidgetInfo::selected(Role::Button, true, picked, &label));
+            if response.clicked() || response.drag_started() || response.gained_focus() {
+                *selected = Some(piece.id.clone());
+                response.request_focus();
+            }
+            let picked = selected.as_ref() == Some(&piece.id);
+            let edge = if picked {
+                Stroke::new(1.5, Color32::from_gray(0xf0))
+            } else if response.hovered() {
+                Stroke::new(1.0, Color32::from_gray(0x9a))
+            } else {
+                Stroke::new(1.0, Color32::from_gray(0x55))
+            };
+            painter.rect_stroke(rect, 0.0, edge, StrokeKind::Inside);
+            kit::ring(ui, &response);
+            if !stacked {
+                let response = response.on_hover_cursor(CursorIcon::Grab);
+                follow(
+                    ui,
+                    &response,
+                    Handle::Body,
+                    area,
+                    cell,
+                    drag,
+                    piece,
+                    each.rect,
+                );
+                if picked {
+                    handles.push((piece, each.rect));
+                    if response.has_focus() {
+                        let pressed =
+                            keys(ui, &response, &shown, settings, columns, piece, each.rect);
+                        if pressed.is_some() {
+                            edit = pressed;
                         }
                     }
                 }
             }
-            // After every piece, so that a handle wins over the piece beside it.
-            for (piece, from) in handles {
-                let rect = on_screen(from);
-                let art = match &piece.kind {
-                    PieceKind::Art { source, .. } => screen::art_of(settings, source),
-                    PieceKind::Text(_) => None,
+        }
+        // After every piece, so that a handle wins over the piece beside it.
+        for (piece, from) in handles {
+            let rect = on_screen(from);
+            let art = match &piece.kind {
+                PieceKind::Art { source, .. } => screen::art_of(settings, source),
+                PieceKind::Text(_) => None,
+            };
+            // Art drawn in one size has nothing to resize to.
+            if art.is_some_and(|a| layout_art::sizes(settings, a).len() < 2) {
+                continue;
+            }
+            for (handle, at, icon) in [
+                (
+                    Handle::Right,
+                    rect.right_center(),
+                    CursorIcon::ResizeHorizontal,
+                ),
+                (
+                    Handle::Bottom,
+                    rect.center_bottom(),
+                    CursorIcon::ResizeVertical,
+                ),
+                (Handle::Corner, rect.right_bottom(), CursorIcon::ResizeNwSe),
+            ] {
+                let size = match handle {
+                    Handle::Right => vec2(7.0, (rect.height() / 2.0).clamp(10.0, 32.0)),
+                    Handle::Bottom => vec2((rect.width() / 3.0).clamp(16.0, 48.0), 7.0),
+                    _ => Vec2::splat(10.0),
                 };
-                // Art drawn in one size has nothing to resize to.
-                if art.is_some_and(|a| layout_art::sizes(settings, a).len() < 2) {
-                    continue;
-                }
-                for (handle, at, icon) in [
-                    (
-                        Handle::Right,
-                        rect.right_center(),
-                        CursorIcon::ResizeHorizontal,
-                    ),
-                    (
-                        Handle::Bottom,
-                        rect.center_bottom(),
-                        CursorIcon::ResizeVertical,
-                    ),
-                    (Handle::Corner, rect.right_bottom(), CursorIcon::ResizeNwSe),
-                ] {
-                    let size = match handle {
-                        Handle::Right => vec2(7.0, (rect.height() / 2.0).clamp(10.0, 32.0)),
-                        Handle::Bottom => vec2((rect.width() / 3.0).clamp(16.0, 48.0), 7.0),
-                        _ => Vec2::splat(10.0),
-                    };
-                    let grip = Rect::from_center_size(at, size);
-                    let id = Id::unique(("layout handle", &piece.id, handle));
-                    // For the pointer only: Shift and arrows on the piece resize it.
-                    let response = ui.interact(grip, id, Sense::DRAG).on_hover_cursor(icon);
-                    response.widget_info(|| {
-                        let label = format!("Resize {} ({handle:?})", name(&shown, piece));
-                        WidgetInfo::labeled(Role::Button, true, label)
-                    });
-                    painter.rect_filled(grip.shrink(1.0), 0.0, Color32::from_gray(0xd8));
-                    follow(ui, &response, handle, area, cell, drag, piece, from);
-                }
+                let grip = Rect::from_center_size(at, size);
+                let id = Id::unique(("layout handle", &piece.id, handle));
+                // For the pointer only: Shift and arrows on the piece resize it.
+                let response = ui.interact(grip, id, Sense::DRAG).on_hover_cursor(icon);
+                response.widget_info(|| {
+                    let label = format!("Resize {} ({handle:?})", name(&shown, piece));
+                    WidgetInfo::labeled(Role::Button, true, label)
+                });
+                painter.rect_filled(grip.shrink(1.0), 0.0, Color32::from_gray(0xd8));
+                follow(ui, &response, handle, area, cell, drag, piece, from);
             }
+        }
 
-            if let Some(d) = drag.as_mut() {
-                if let Some(at) = ui.input(|i| i.pointer.latest_pos()) {
-                    let moved = at - area.min - d.grab;
-                    let dcol = (moved.x / cell.x).round() as i32;
-                    let drow = (moved.y / cell.y).round() as i32;
-                    d.now = changed(
-                        template,
-                        settings,
-                        columns,
-                        &d.original,
-                        d.from,
-                        d.handle,
-                        dcol,
-                        drow,
-                    );
-                    // The page follows a drag that leaves what is in view.
-                    ui.scroll_to_rect(Rect::from_center_size(at, vec2(1.0, 2.0 * cell.y)), None);
-                    ui.ctx().request_repaint();
-                }
-                if !ui.input(|i| i.pointer.primary_down()) {
-                    if d.now != d.original {
-                        edit = Some(TemplateEdit::UpdatePiece(d.now.clone()));
-                    }
-                    *drag = None;
-                }
+        if let Some(d) = drag.as_mut() {
+            if let Some(at) = ui.input(|i| i.pointer.latest_pos()) {
+                let moved = at - area.min - d.grab;
+                let dcol = (moved.x / cell.x).round() as i32;
+                let drow = (moved.y / cell.y).round() as i32;
+                d.now = changed(
+                    template,
+                    settings,
+                    columns,
+                    &d.original,
+                    d.from,
+                    d.handle,
+                    dcol,
+                    drow,
+                );
+                // The page follows a drag that leaves what is in view.
+                ui.scroll_to_rect(Rect::from_center_size(at, vec2(1.0, 2.0 * cell.y)), None);
+                ui.ctx().request_repaint();
             }
-        });
+            if !ui.input(|i| i.pointer.primary_down()) {
+                if d.now != d.original {
+                    edit = Some(TemplateEdit::UpdatePiece(d.now.clone()));
+                }
+                *drag = None;
+            }
+        }
+    });
     edit
 }
 

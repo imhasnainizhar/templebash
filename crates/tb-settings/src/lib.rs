@@ -317,12 +317,7 @@ impl SettingsUi {
         if narrow && !short {
             let strip = Rect::from_min_max(Pos2::new(whole.left(), top), whole.max);
             let mut row = ui.new_child(UiBuilder::new().max_rect(strip));
-            row.add_space(4.0);
-            row.horizontal_wrapped(|ui| {
-                ui.add_space(6.0);
-                self.sections(ui);
-            });
-            row.add_space(4.0);
+            self.section_row(&mut row);
             line(&mut row);
             top = row.min_rect().bottom();
         }
@@ -361,11 +356,7 @@ impl SettingsUi {
             .show(&mut content, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 if narrow && short {
-                    ui.add_space(4.0);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.add_space(6.0);
-                        self.sections(ui);
-                    });
+                    self.section_row(ui);
                 }
                 let side = if narrow { 8 } else { 16 };
                 egui::Frame::new()
@@ -445,6 +436,20 @@ impl SettingsUi {
             out.push(Request::Undo);
         }
         rect.bottom()
+    }
+
+    /// The sections in one row, which scrolls sideways where they do not all fit.
+    fn section_row(&mut self, ui: &mut Ui) {
+        ui.scope(|ui| {
+            // The wheel scrolls the row too.
+            ui.style_mut().always_scroll_the_only_direction = true;
+            kit::sideways(ui, "settings sections", |ui| {
+                // Inside the scroll area, so that the ring is not cut off.
+                egui::Frame::new()
+                    .inner_margin(egui::Margin::symmetric(6, 4))
+                    .show(ui, |ui| ui.horizontal(|ui| self.sections(ui)));
+            });
+        });
     }
 
     /// The list of sections. The open one has the keyboard when Settings opens.

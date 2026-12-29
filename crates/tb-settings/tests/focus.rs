@@ -148,26 +148,30 @@ fn plugins(ui: &mut SettingsUi) {
 #[test]
 fn every_tab_stop_in_settings_has_a_ring() {
     let mut lost = Vec::new();
-    for section in [
-        Section::Layout,
-        Section::Templates,
-        Section::TextArt,
-        Section::Themes,
-        Section::Cursor,
-        Section::Window,
-        Section::Shortcuts,
-        Section::Plugins,
-    ] {
-        let mut screen = Screen::new(vec2(1000.0, 700.0));
-        screen.ui.open(section);
-        if section == Section::Plugins {
-            screen.settle();
-            plugins(&mut screen.ui);
+    // Wide with the list at the side, and narrow and low with the list in a row.
+    for size in [vec2(1000.0, 700.0), vec2(504.0, 300.0)] {
+        for section in [
+            Section::Layout,
+            Section::Templates,
+            Section::TextArt,
+            Section::Themes,
+            Section::Cursor,
+            Section::Window,
+            Section::Shortcuts,
+            Section::Plugins,
+        ] {
+            let mut screen = Screen::new(size);
+            screen.ui.open(section);
+            if section == Section::Plugins {
+                screen.settle();
+                plugins(&mut screen.ui);
+            }
+            let (stops, unmarked) = screen.walk();
+            // Close, undo, redo and the eight sections are there in each.
+            assert!(stops > 11, "{section:?} has only {stops} stops");
+            let found = unmarked.into_iter();
+            lost.extend(found.map(|at| format!("{section:?} at {size:?}: {at}")));
         }
-        let (stops, unmarked) = screen.walk();
-        // Close, undo, redo and the eight sections are there in each.
-        assert!(stops > 11, "{section:?} has only {stops} stops");
-        lost.extend(unmarked.into_iter().map(|at| format!("{section:?}: {at}")));
     }
     assert!(lost.is_empty(), "stops with no ring:\n{}", lost.join("\n"));
 }
