@@ -114,10 +114,13 @@ jobs:
           path: licenses
       - run: rustup toolchain install
       - name: Build and package
-        run: packaging/windows/package.sh "$LABEL" licenses dist
+        run: packaging/windows/package.sh "$LABEL" "$VERSION" licenses dist
       - name: Unpack and run
         timeout-minutes: 5
         run: packaging/windows/smoke.sh dist "$LABEL" "$VERSION"
+      - name: Install, run and uninstall the setup program
+        timeout-minutes: 10
+        run: packaging/windows/smoke-setup.sh dist "$LABEL" "$VERSION"
       - name: Checksums
         run: cd dist && sha256sum -- * | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -172,7 +175,8 @@ jobs:
           cd dist
           # Naming each file fails the run if one is missing.
           sha256sum "templebash-$LABEL-linux-x86_64.tar.gz" "templebash_${LABEL}_amd64.deb" \
-            "templebash-$LABEL-windows-x86_64.zip" "templebash-$LABEL-macos-universal.zip" \
+            "templebash-$LABEL-windows-x86_64-setup.exe" "templebash-$LABEL-windows-x86_64.zip" \
+            "templebash-$LABEL-macos-universal.zip" \
             | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
