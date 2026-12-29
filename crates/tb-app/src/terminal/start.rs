@@ -350,8 +350,11 @@ mod tests {
         }
         assert!(shown(&terminal), "{}", rows(&terminal).join("\n"));
         let grid = &terminal.panes(true)[0].grid;
-        let fixed = grid.cells().iter().find(|c| {
-            matches!(c.fg, CellColor::Rgb(_)) || matches!(c.fg, CellColor::Indexed(16..))
+        let colors = &builtin::themes()[1].colors;
+        let fixed = grid.cells().iter().find(|c| match c.fg {
+            CellColor::Rgb(rgb) => rgb != colors.accent && rgb != colors.faint,
+            CellColor::Indexed(i) => i > 15,
+            _ => false,
         });
         assert_eq!(fixed, None);
 
