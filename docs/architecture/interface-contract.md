@@ -212,6 +212,8 @@ Calls block: run them off the event loop. `Cancel` stops an adapter for good; ca
 again to go on. `run` returns `Ok` only when a new listing shows the change. `installed()` always
 holds the Claude adapter, which lists as `NotInstalled` when Claude is missing.
 `Unsupported`: account plugins (open `ACCOUNT_PLUGINS_URL`) and updating a Codex plugin.
+A process that a tool leaves holding its output is stopped one second after the tool ends, and what
+had arrived is read. `tb-app` stops a running job when its window goes, waiting one second at most.
 
 `Catalog`: `Plugins(Vec<AvailablePlugin>)` or `Unknown(raw)`, holding what is not installed yet;
 add one with `PluginAction::Add(id)`. `Marketplaces`: `Listed(Vec<Marketplace>)` or `Unknown(raw)`.

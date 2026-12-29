@@ -22,6 +22,8 @@ use crate::platform;
 
 /// How often a running job is looked at.
 const LOOK: Duration = Duration::from_millis(100);
+/// The longest that closing waits for a stopped job to end.
+const STOP_WAIT: Duration = Duration::from_secs(1);
 
 /// Stops a job, also one whose adapters are not made yet.
 #[derive(Clone, Default)]
@@ -53,6 +55,24 @@ struct Job {
 pub struct Plugins {
     job: Option<Job>,
     sign_in: Option<ShellCommand>,
+}
+
+/// A command must not outlive its window, least of all templebash: nothing would limit its time
+/// or could cancel it.
+impl Drop for Plugins {
+    fn drop(&mut self) {
+        let Some(job) = &self.job else {
+            return;
+        };
+        job.stop.stop();
+        let deadline = Instant::now() + STOP_WAIT;
+        // The thread hangs up when it ends, which is after it has killed the command.
+        while job
+            .got
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .is_ok()
+        {}
+    }
 }
 
 /// Whether `/plugins codex` is offered (BR-plug-02). It only looks for the program.
@@ -91,6 +111,15 @@ impl Plugins {
     }
 
     fn start(&mut self, ui: &mut SettingsUi, change: Option<(PluginTool, PluginCommand)>) {
+        self.start_with(ui, change, tb_plugins::installed);
+    }
+
+    fn start_with(
+        &mut self,
+        ui: &mut SettingsUi,
+        change: Option<(PluginTool, PluginCommand)>,
+        adapters: impl FnOnce() -> Vec<Box<dyn PluginAdapter>> + Send + 'static,
+    ) {
         let (send, got) = mpsc::channel();
         let stop = Stop::default();
         let changes = change.is_some();
@@ -99,7 +128,7 @@ impl Plugins {
             .name("plugins".into())
             .spawn(move || {
                 // Fails only when the job was cancelled and nobody listens.
-                let _ = work(change, &theirs, &send);
+                let _ = work(adapters(), change, &theirs, &send);
             });
         match spawned {
             Ok(_) => self.job = Some(Job { got, stop, changes }),
@@ -214,12 +243,12 @@ fn unreadable<T>(raw: String) -> PluginPart<T> {
 
 /// Makes the change, if any, and then lists everything. `None` once nobody listens.
 fn work(
+    adapters: Vec<Box<dyn PluginAdapter>>,
     change: Option<(PluginTool, PluginCommand)>,
     stop: &Stop,
     send: &Sender<PluginUpdate>,
 ) -> Option<()> {
     let tell = |update| send.send(update).ok();
-    let adapters = tb_plugins::installed();
     for adapter in &adapters {
         stop.add(adapter.canceller());
     }
@@ -331,3 +360,6 @@ fn sign_in() -> Result<ShellCommand, String> {
         cwd: platform::home(),
     })
 }
+
+#[cfg(all(test, unix))]
+mod tests;
