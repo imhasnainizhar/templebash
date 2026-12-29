@@ -127,6 +127,9 @@ pub fn sideways(ui: &mut Ui, salt: &str, contents: impl FnOnce(&mut Ui)) {
     }
 }
 
+/// How far a ring reaches past its control.
+pub const RING_REACH: f32 = 4.0;
+
 /// The ring round the control that has the keyboard. A control reached with Tab is scrolled into
 /// view.
 pub fn ring(ui: &Ui, response: &Response) {

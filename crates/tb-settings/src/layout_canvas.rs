@@ -162,13 +162,17 @@ pub fn show(
     let mut edit = None;
 
     kit::sideways(ui, "layout canvas", |ui| {
-        let width = (ui.available_width() / f32::from(columns)).clamp(5.0, 9.5);
+        // Room round the canvas for the ring of a piece at its edge.
+        let room = Vec2::splat(kit::RING_REACH);
+        let across = ui.available_width() - 2.0 * room.x;
+        let width = (across / f32::from(columns)).clamp(5.0, 9.5);
         let (_, height) = screen::font(ui.painter(), width);
         let cell = vec2(width, height);
         // Room under the lowest piece to drag another one into.
         let rows = (canvas.rows().len() + 8).max(20);
         let size = vec2(f32::from(columns) * cell.x, rows as f32 * cell.y);
-        let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+        let (outer, _) = ui.allocate_exact_size(size + 2.0 * room, Sense::hover());
+        let area = outer.shrink2(room);
         let painter = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
         painter.rect_filled(area, 0.0, color(theme.colors.background));
         let dot = color(theme.colors.faint).gamma_multiply(0.6);
