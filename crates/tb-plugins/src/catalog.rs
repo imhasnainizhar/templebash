@@ -132,6 +132,8 @@ pub(crate) fn change_marketplace(
     }
 
     let name = perform()?;
+    // The change is made: a Cancel from here on must not keep it from being confirmed.
+    let _held = adapter.canceller().hold();
 
     if names()?.contains(&name) == adding {
         Ok(())
