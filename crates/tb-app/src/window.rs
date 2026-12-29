@@ -28,6 +28,8 @@ const MULTI_CLICK: Duration = Duration::from_millis(400);
 const WHEEL_LINES: f32 = 3.0;
 /// A finger held this long opens the menu (BH-term-11).
 const LONG_PRESS: Duration = Duration::from_millis(500);
+/// How often an open question about a plugin command looks whether that still runs.
+const LOOK: Duration = Duration::from_millis(100);
 /// How far a held finger may wander, in logical pixels.
 const PRESS_SLOP: f64 = 10.0;
 
@@ -259,13 +261,20 @@ impl Window {
         self.request_redraw();
     }
 
-    pub fn tick(&mut self, now: Instant) {
+    /// Nothing tells the window that a plugin command has ended, so it looks again.
+    pub fn look_at(&self, now: Instant) -> Option<Instant> {
+        self.terminal.awaits_plugin_job().then(|| now + LOOK)
+    }
+
+    pub fn tick(&mut self, now: Instant) -> Vec<Effect> {
         if let Some((_, due, at)) = self.pointer.finger
             && due <= now
         {
             self.pointer.finger = None;
             self.terminal.open_menu(self.cell_at(at));
         }
+        self.read_plugin_job();
+        self.terminal.settle_question()
     }
 
     pub fn id(&self) -> WindowId {

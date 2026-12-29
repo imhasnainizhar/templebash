@@ -275,8 +275,9 @@ impl ApplicationHandler<Wake> for App {
         }
         let now = Instant::now();
         let mut next = None;
+        let mut settled = Vec::new();
         for window in self.windows.values_mut() {
-            window.tick(now);
+            settled.push((window.id(), window.tick(now)));
             let due = window.redraw_at.is_some_and(|at| at <= now);
             if due {
                 window.redraw_at = None;
@@ -284,8 +285,16 @@ impl ApplicationHandler<Wake> for App {
             if window.terminal.take_dirty() || due {
                 window.request_redraw();
             }
-            let wake = [next, window.redraw_at, window.press_at()];
+            let wake = [
+                next,
+                window.redraw_at,
+                window.press_at(),
+                window.look_at(now),
+            ];
             next = wake.into_iter().flatten().min();
+        }
+        for (id, effects) in settled {
+            self.carry_out(event_loop, id, effects);
         }
         // Idle: sleep until something happens.
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
