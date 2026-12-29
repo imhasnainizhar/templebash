@@ -143,7 +143,7 @@ impl SettingsWindow {
     pub fn key(&mut self, event: &KeyEvent) -> Goes {
         if !self.ui.is_open() {
             if self.toggles(event) && !event.repeat {
-                self.ui.open(Section::Themes);
+                self.ui.open(Section::Layout);
                 return Goes::Nowhere;
             }
             return Goes::ToTerminal;

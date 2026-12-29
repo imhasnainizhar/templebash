@@ -9,7 +9,7 @@ use tb_core::template::LineStyle;
 use crate::kit::{self, color};
 use crate::{Request, SettingsUi, themes};
 
-const LINES: [(LineStyle, &str); 6] = [
+pub const LINES: [(LineStyle, &str); 6] = [
     (LineStyle::None, "None"),
     (LineStyle::Thin, "Thin"),
     (LineStyle::Rounded, "Rounded"),
@@ -18,7 +18,7 @@ const LINES: [(LineStyle, &str); 6] = [
     (LineStyle::Double, "Double"),
 ];
 
-const ROLES: [(ColorRole, &str); 10] = [
+pub const ROLES: [(ColorRole, &str); 10] = [
     (ColorRole::Faint, "Border"),
     (ColorRole::Dim, "Dim"),
     (ColorRole::Text, "Text"),
