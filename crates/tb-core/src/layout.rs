@@ -66,7 +66,9 @@ fn design_rows(piece: &Piece) -> u16 {
         PieceKind::Art { .. } => piece.height,
         PieceKind::Text(text) => {
             let border = if text.border == LineStyle::None { 0 } else { 2 };
-            piece.height.max((text.lines.len() as u16).saturating_add(border))
+            piece
+                .height
+                .max((text.lines.len() as u16).saturating_add(border))
         }
     }
 }
@@ -126,7 +128,12 @@ pub fn place(
                     continue;
                 };
                 // Art that the template centres stays centred at its own width.
-                if piece.x.saturating_add(piece.width / 2).abs_diff(DESIGN_COLUMNS / 2) <= 2 {
+                if piece
+                    .x
+                    .saturating_add(piece.width / 2)
+                    .abs_diff(DESIGN_COLUMNS / 2)
+                    <= 2
+                {
                     col = col
                         .saturating_add(scale(piece.width) / 2)
                         .saturating_sub(size.cols / 2);
@@ -163,11 +170,9 @@ pub fn place(
                     continue;
                 };
                 // Boxes that touch in the template stay touching, however tall they turn out.
-                let above = placed
-                    .iter()
-                    .find(|(p, _)| {
-                        !is_art(p) && p.x == piece.x && p.y.saturating_add(design_rows(p)) == piece.y
-                    });
+                let above = placed.iter().find(|(p, _)| {
+                    !is_art(p) && p.x == piece.x && p.y.saturating_add(design_rows(p)) == piece.y
+                });
                 if let Some((_, rect)) = above {
                     row = rect.origin.row.saturating_add(rect.size.rows);
                 }

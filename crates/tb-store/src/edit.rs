@@ -47,6 +47,96 @@ impl State {
             settings: Arc::new(settings),
         }
     }
+
+    /// These settings with what differs between `from` and `to` changed here too. The entries of
+    /// a list are told apart by id, so that what only someone else touched stays.
+    pub(crate) fn carry(&self, from: &Self, to: &Self) -> Self {
+        if self == from {
+            return to.clone();
+        }
+        let mut s = (*self.settings).clone();
+        let was = &*from.settings;
+        macro_rules! values {
+            ($($field:ident),*) => {
+                $(if was.$field != *$field {
+                    s.$field = $field.clone();
+                })*
+            };
+        }
+        // Every field is named, so that a new one cannot be forgotten.
+        let Settings {
+            version,
+            theme,
+            template,
+            font_size,
+            cursor,
+            start_screen,
+            window,
+            panes,
+            shell,
+            shortcuts,
+            setup_done,
+            own_themes,
+            own_templates,
+            own_art,
+        } = &*to.settings;
+        values!(version, theme, template, font_size, cursor, start_screen);
+        values!(window, panes, shell, setup_done);
+        carry_list(&mut s.shortcuts, &was.shortcuts, shortcuts, |k| k.action);
+        carry_list(&mut s.own_themes, &was.own_themes, own_themes, |t| {
+            t.id.clone()
+        });
+        carry_list(
+            &mut s.own_templates,
+            &was.own_templates,
+            own_templates,
+            |t| t.id.clone(),
+        );
+        carry_list(&mut s.own_art, &was.own_art, own_art, |a| a.id.clone());
+
+        let all = |state: &Self| state.originals.values().cloned().collect::<Vec<_>>();
+        let mut originals = all(self);
+        carry_list(&mut originals, &all(from), &all(to), |t| t.id.clone());
+        Self::loaded(s, originals)
+    }
+}
+
+/// Changes in `list` the entries that differ between `from` and `to`, found by `key`.
+fn carry_list<T: Clone + PartialEq, K: PartialEq>(
+    list: &mut Vec<T>,
+    from: &[T],
+    to: &[T],
+    key: impl Fn(&T) -> K,
+) {
+    let mut keys: Vec<K> = Vec::new();
+    for k in from.iter().chain(to).map(&key) {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    for k in keys {
+        let of = |items: &[T]| {
+            let found = items.iter().filter(|i| key(i) == k);
+            found.cloned().collect::<Vec<_>>()
+        };
+        let (was, now) = (of(from), of(to));
+        if was == now {
+            continue;
+        }
+        let at = match list.iter().position(|i| key(i) == k) {
+            // Someone else took this key while it was free: theirs stays.
+            Some(_) if was.is_empty() => continue,
+            Some(at) => at,
+            // Someone else removed what was only changed here.
+            None if !was.is_empty() && !now.is_empty() => continue,
+            None => {
+                let at = to.iter().position(|i| key(i) == k);
+                at.unwrap_or(list.len()).min(list.len())
+            }
+        };
+        list.retain(|i| key(i) != k);
+        list.splice(at..at, now);
+    }
 }
 
 fn repair(s: &mut Settings) {

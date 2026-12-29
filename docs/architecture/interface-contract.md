@@ -124,7 +124,13 @@ export_theme(&Theme) -> String
 import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::AddTheme
 ```
 
-- `apply` saves atomically before it returns. On `Err` nothing changed.
+- `apply` saves atomically before it returns. On `Err` nothing changed, except as below.
+- Processes that share the file take turns with a lock (`<file>.lock`, removed after each save; a
+  save waits at most 1 s for it). If another process wrote the file, `apply`, `undo` and `redo`
+  read it first and make only their own change to it. A file that turned damaged or newer is not
+  overwritten: the change is kept in memory and in the undo history, the call returns
+  `StoreError::Write`, and it is saved with the next change once the file reads again. So after an
+  `Err` the caller takes a new `snapshot`.
 - Changes of one kind to one target within 800 ms are one undo step (as in the preview).
 - Editing a built-in theme or template edits a copy, selects it, and reports its id (BR-set-05).
 - `SelectTheme` also takes the theme's template and cursor style.

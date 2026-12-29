@@ -34,6 +34,8 @@ pub(crate) struct Loaded {
     pub state: State,
     /// What a newer version wrote that is written back unread.
     pub kept: Kept,
+    /// The bytes of the file, to tell later whether someone else wrote it.
+    pub seen: Option<Vec<u8>>,
     pub problem: Option<LoadProblem>,
     /// Why the file must not be written. It holds something that would be lost.
     pub keep_off: Option<&'static str>,
@@ -43,12 +45,13 @@ pub(crate) fn load(path: &Path) -> Loaded {
     let defaults = |problem, keep_off| Loaded {
         state: State::default(),
         kept: Kept::default(),
+        seen: None,
         problem,
         keep_off,
     };
-    let bytes = match patiently(|| fs::read(path)) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return defaults(None, None),
+    let bytes = match read(path) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return defaults(None, None),
         Err(e) => {
             return defaults(
                 Some(LoadProblem::Unreadable(e)),
@@ -60,6 +63,7 @@ pub(crate) fn load(path: &Path) -> Loaded {
         Ok((state, kept)) => Loaded {
             state,
             kept,
+            seen: Some(bytes),
             problem: None,
             keep_off: None,
         },
@@ -81,12 +85,21 @@ pub(crate) fn load(path: &Path) -> Loaded {
     }
 }
 
-enum Refused {
+/// The bytes of the file, or `None` when there is none.
+pub(crate) fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match patiently(|| fs::read(path)) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+pub(crate) enum Refused {
     Newer(u32),
     Damaged(String),
 }
 
-fn parse(bytes: &[u8]) -> Result<(State, Kept), Refused> {
+pub(crate) fn parse(bytes: &[u8]) -> Result<(State, Kept), Refused> {
     let damaged = |e: serde_json::Error| Refused::Damaged(e.to_string());
     // Some editors start a file with a byte order mark.
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
@@ -152,8 +165,8 @@ fn keep_aside(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     }
 }
 
-/// Replaces the file in one step. On an error the old file is as it was.
-pub(crate) fn save(path: &Path, state: &State, kept: &Kept) -> io::Result<()> {
+/// Replaces the file in one step and returns what it wrote. On an error the old file is as it was.
+pub(crate) fn save(path: &Path, state: &State, kept: &Kept) -> io::Result<Vec<u8>> {
     let settings = &*state.settings;
     let file = FileOut {
         settings,
@@ -188,11 +201,12 @@ pub(crate) fn save(path: &Path, state: &State, kept: &Kept) -> io::Result<()> {
             waiting = Some(e.file);
             e.error
         })
-    })
+    })?;
+    Ok(bytes)
 }
 
 /// The file that `path` stands for: links are followed, also to a file that is not there yet.
-fn target(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn target(path: &Path) -> io::Result<PathBuf> {
     let mut at = path.to_owned();
     for _ in 0..40 {
         if !fs::symlink_metadata(&at).is_ok_and(|m| m.is_symlink()) {
