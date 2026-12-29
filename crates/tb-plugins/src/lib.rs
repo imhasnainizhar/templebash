@@ -94,17 +94,43 @@ pub enum PluginError {
     Io(#[from] io::Error),
 }
 
-/// Stops an adapter's running and later calls. Make a new adapter to go on.
+/// Stops an adapter's running and later calls. Make a new adapter to go on. A change the tool has
+/// already made is still listed and reported as it went.
 #[derive(Debug, Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
+pub struct Cancel(Arc<Flags>);
+
+#[derive(Debug, Default)]
+struct Flags {
+    asked: AtomicBool,
+    held: AtomicBool,
+}
 
 impl Cancel {
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::Relaxed);
+        self.0.asked.store(true, Ordering::Relaxed);
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        self.0.asked.load(Ordering::Relaxed)
+    }
+
+    /// True when a call must stop now.
+    pub(crate) fn stops(&self) -> bool {
+        self.is_cancelled() && !self.0.held.load(Ordering::Relaxed)
+    }
+
+    /// Until the result is dropped, no call is stopped.
+    pub(crate) fn hold(&self) -> Held {
+        self.0.held.store(true, Ordering::Relaxed);
+        Held(Arc::clone(&self.0))
+    }
+}
+
+pub(crate) struct Held(Arc<Flags>);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.0.held.store(false, Ordering::Relaxed);
     }
 }
 
@@ -211,6 +237,8 @@ fn change(
 
     perform(id)?;
 
+    // The change is made: a Cancel from here on must not keep it from being confirmed.
+    let _held = adapter.canceller().hold();
     let mut after = entries()?;
     after.retain(|p| adding || p.origin == Origin::Local);
     let confirmed = match action {
