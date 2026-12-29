@@ -2,7 +2,8 @@
 //!
 //! Everything typed goes to the shell as usual, so a path arrives exactly as typed. The menu only
 //! keeps a copy of the line. When a command is picked, that many characters are erased first.
-//! Enter and Tab are the shell's too until two letters are typed or a line is chosen.
+//! Enter is the shell's too until two letters are typed or a line is chosen, and Tab until the
+//! arrows move the highlight, so that it completes a path as it does anywhere else.
 
 use std::path::Path;
 
@@ -40,6 +41,8 @@ pub(super) struct Slash {
     selected: usize,
     /// The arrows or the mouse moved to a line since the last typing.
     chosen: bool,
+    /// Up or Down moved the highlight since the last typing: Tab fills in that line.
+    arrowed: bool,
     /// The list of themes is open.
     themes: bool,
     /// What was selected when `/` was typed: typing drops the selection.
@@ -89,6 +92,11 @@ impl Slash {
         // A bare `/` is a folder too, yet a line chosen from its list is meant.
         (self.themes || self.chosen || letters >= 2)
             && (query.is_empty() || !Path::new(&self.typed).exists())
+    }
+
+    /// Tab writes the highlighted line, instead of going to the shell with the text.
+    fn fills_on_tab(&self) -> bool {
+        self.arrowed && self.runs_on_enter()
     }
 
     /// What the menu shows now; nothing when it is not for this line.
@@ -244,6 +252,7 @@ impl Terminal {
             typed: text.into(),
             selected: 0,
             chosen: false,
+            arrowed: false,
             themes: false,
             copy,
             split_right: self.can_split(SplitDirection::Right),
@@ -274,7 +283,10 @@ impl Terminal {
         let plain = event.mods.is_empty() || event.mods == Modifiers::SHIFT;
         self.dirty = true;
         match event.key {
-            Key::Escape | Key::Left if plain && slash.themes => slash.themes = false,
+            Key::Escape | Key::Left if plain && slash.themes => {
+                slash.themes = false;
+                slash.arrowed = false;
+            }
             Key::Escape if plain && shown => self.slash = None,
             Key::Up | Key::Down if plain && shown => {
                 let len = entries.len();
@@ -289,6 +301,7 @@ impl Terminal {
                 };
                 slash.selected = (from + by) % len;
                 slash.chosen = true;
+                slash.arrowed = true;
             }
             Key::Enter if plain && shown && slash.runs_on_enter() => {
                 let selected = slash.selected.min(entries.len() - 1);
@@ -298,8 +311,8 @@ impl Terminal {
                     self.pick(selected)
                 });
             }
-            // Only for a highlighted line: else Tab is the shell's, to complete a path.
-            Key::Tab if event.mods.is_empty() && shown && slash.runs_on_enter() => {
+            // Only after the arrows: else Tab is the shell's, to complete a path.
+            Key::Tab if event.mods.is_empty() && shown && slash.fills_on_tab() => {
                 let selected = slash.selected.min(entries.len() - 1);
                 self.fill(selected);
             }
@@ -307,6 +320,7 @@ impl Terminal {
                 slash.themes = false;
                 slash.selected = 0;
                 slash.chosen = false;
+                slash.arrowed = false;
                 slash.typed.pop();
                 if slash.typed.is_empty() {
                     self.slash = None;
@@ -324,6 +338,7 @@ impl Terminal {
                         slash.themes = false;
                         slash.selected = 0;
                         slash.chosen = false;
+                        slash.arrowed = false;
                     }
                     // Anything else may change the line in ways the copy cannot follow.
                     _ => self.slash = None,
@@ -351,6 +366,7 @@ impl Terminal {
         slash.themes = false;
         slash.selected = 0;
         slash.chosen = false;
+        slash.arrowed = false;
         self.edit_line(view, erased, line.chars().skip(kept));
     }
 
@@ -384,6 +400,7 @@ impl Terminal {
         if entry.pick == Pick::Themes {
             let current = builtin::themes().iter().position(|t| t.id == self.theme);
             slash.themes = true;
+            slash.arrowed = false;
             slash.selected = current.unwrap_or(0);
             return Vec::new();
         }
@@ -473,10 +490,12 @@ impl Terminal {
         } else {
             usize::MAX
         };
-        Some((
-            placed.origin,
-            chrome::command_menu(placed.size.cols, &rows, selected),
-        ))
+        let draw = if slash.fills_on_tab() {
+            chrome::command_menu_filling
+        } else {
+            chrome::command_menu
+        };
+        Some((placed.origin, draw(placed.size.cols, &rows, selected)))
     }
 
     /// A mouse event while the menu is on screen. `None` when it is for what is under the menu.

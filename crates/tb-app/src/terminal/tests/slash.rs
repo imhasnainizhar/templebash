@@ -84,8 +84,8 @@ fn a_small_window_shortens_the_list_and_keeps_the_typed_line_in_sight() {
     check(&window);
 }
 
-// Bugs: the footer offers "tab fill" and Tab only closes the menu; or Tab on a bare `/`, where no
-// line is picked, stops being the shell's.
+// Bugs: the footer offers "tab fill" and Tab only closes the menu; or Tab after two letters, which
+// highlight a line by themselves, fills that line instead of completing the path (`/et`).
 #[test]
 fn tab_fills_in_the_highlighted_command() {
     let mut window = bash(80, 24);
@@ -99,9 +99,17 @@ fn tab_fills_in_the_highlighted_command() {
             .collect();
         rows[rows.len() - 2].clone()
     };
-    type_text(&mut window, "/");
+    type_text(&mut window, "/et");
     assert!(!footer(&window).contains("tab"), "{}", footer(&window));
-    type_text(&mut window, "ew");
+    window.press(Key::Tab, Modifiers::empty(), None);
+    window.shows("/etc/");
+    window.press(Key::Char('u'), Modifiers::CTRL, Some("\u{15}"));
+    window.run("");
+    at_prompt(&mut window);
+
+    type_text(&mut window, "/ew");
+    assert!(!footer(&window).contains("tab"), "{}", footer(&window));
+    window.press(Key::Down, Modifiers::empty(), None);
     assert!(footer(&window).contains("tab fill"), "{}", footer(&window));
 
     window.press(Key::Tab, Modifiers::empty(), None);

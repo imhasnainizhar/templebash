@@ -339,6 +339,15 @@ pub struct MenuRow {
 
 /// The `/` menu as a box of text: the commands, the selected one inverted, and the keys it takes.
 pub fn command_menu(cols: u16, rows: &[MenuRow], selected: usize) -> GridSnapshot {
+    menu_box(cols, rows, selected, false)
+}
+
+/// The same box once Tab fills in the highlighted line, which the last line then says.
+pub fn command_menu_filling(cols: u16, rows: &[MenuRow], selected: usize) -> GridSnapshot {
+    menu_box(cols, rows, selected, true)
+}
+
+fn menu_box(cols: u16, rows: &[MenuRow], selected: usize, fills: bool) -> GridSnapshot {
     let shown = u16::try_from(rows.len()).unwrap_or(u16::MAX);
     let size = GridSize::new(cols, shown.saturating_add(3));
     let mut grid = GridSnapshot::blank(size);
@@ -388,13 +397,10 @@ pub fn command_menu(cols: u16, rows: &[MenuRow], selected: usize) -> GridSnapsho
         }
     }
     let mut col = 2;
-    // With no line highlighted, Enter and Tab go to the shell.
-    let picked: &[_] = if selected < rows.len() {
-        &[("enter", " run  "), ("tab", " fill  ")]
-    } else {
-        &[]
-    };
-    for &(key, does) in picked.iter().chain(&[("esc", " close")]) {
+    // With no line highlighted, Enter goes to the shell.
+    let enter = (selected < rows.len()).then_some(("enter", " run  "));
+    let tab = fills.then_some(("tab", " fill  "));
+    for (key, does) in enter.into_iter().chain(tab).chain([("esc", " close")]) {
         col = put(
             &mut grid,
             col,
