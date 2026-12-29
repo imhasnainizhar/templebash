@@ -18,7 +18,7 @@ use std::time::Duration;
 pub use catalog::{AvailablePlugin, Catalog, Marketplace, MarketplaceAction, Marketplaces};
 pub use claude::Claude;
 pub use codex::Codex;
-pub use find::{codex_config, search_dirs};
+pub use find::{claude_program, codex_config, search_dirs};
 
 /// Where account plugins are changed (BH-plug-04).
 pub const ACCOUNT_PLUGINS_URL: &str = "https://claude.ai/customize/plugins/yours";

@@ -22,6 +22,11 @@ pub fn search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Claude Code's program, for running its own sign-in.
+pub fn claude_program() -> Option<PathBuf> {
+    find("claude", &search_dirs())
+}
+
 /// Codex's `config.toml`.
 pub fn codex_config() -> PathBuf {
     env::var_os("CODEX_HOME")

@@ -10,7 +10,7 @@ use tb_core::settings::Settings;
 use crate::kit;
 use crate::{Request, SettingsUi};
 
-/// The actions that do something. Menus and plugins join when they exist.
+/// The actions that do something. Menus join when they exist.
 fn listed() -> Vec<Action> {
     use Action::*;
     use Direction::{Down, Left, Right, Up};
@@ -19,7 +19,7 @@ fn listed() -> Vec<Action> {
         all.extend([Left, Right, Up, Down].map(make));
     }
     all.extend((1..=9).map(SelectTab));
-    all.extend([Copy, Paste, OpenSettings]);
+    all.extend([Copy, Paste, OpenSettings, OpenPlugins]);
     all
 }
 

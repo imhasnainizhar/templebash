@@ -315,7 +315,9 @@ pub fn command_menu(cols: u16, rows: &[MenuRow], selected: usize) -> GridSnapsho
         }
     }
     let mut col = 2;
-    for (key, does) in [("enter", " run  "), ("esc", " close")] {
+    // With no line highlighted, Enter goes to the shell.
+    let enter = (selected < rows.len()).then_some(("enter", " run  "));
+    for (key, does) in enter.into_iter().chain([("esc", " close")]) {
         col = put(
             &mut grid,
             col,
@@ -490,4 +492,30 @@ pub fn message(size: GridSize, lines: &[&str]) -> GridSnapshot {
         row += 1;
     }
     grid
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Bug: the footer said "enter run" while no line was highlighted and Enter went to the shell.
+    #[test]
+    fn the_command_menu_offers_enter_only_for_a_highlighted_line() {
+        let rows = [MenuRow {
+            name: "/new".into(),
+            about: "New tab".into(),
+            keys: String::new(),
+        }];
+        let footer = |selected| {
+            let grid = command_menu(40, &rows, selected);
+            let cells = grid.cells().iter().skip(2 * 40).take(40);
+            cells.map(|c| c.ch).collect::<String>()
+        };
+        assert!(footer(0).contains("enter run"), "{}", footer(0));
+        assert!(
+            !footer(usize::MAX).contains("enter"),
+            "{}",
+            footer(usize::MAX)
+        );
+    }
 }

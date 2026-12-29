@@ -7,6 +7,8 @@ mod layout_art;
 mod layout_box;
 mod layout_canvas;
 mod layout_screen;
+mod plugins;
+mod plugins_view;
 mod shortcuts;
 mod templates;
 mod text_art;
@@ -27,6 +29,10 @@ use tb_core::settings::Settings;
 use tb_core::theme::ThemeColors;
 
 pub use egui;
+pub use plugins::{
+    PluginCommand, PluginOffer, PluginPart, PluginRequest, PluginRow, PluginSource, PluginTool,
+    PluginUpdate,
+};
 pub use text_art::{ArtJob, ArtOptions, ArtPaint, ArtStyle, PREVIEW_ID};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,12 +45,13 @@ pub enum Section {
     Cursor,
     Window,
     Shortcuts,
+    Plugins,
 }
 
 type Show = fn(&mut Ui, &mut SettingsUi, &Settings, &mut Vec<Request>);
 
 /// The sections there are, in the order of the list. A new one is a line here.
-const SECTIONS: [(Section, &str, Show); 7] = [
+const SECTIONS: [(Section, &str, Show); 8] = [
     (Section::Layout, "Layout", layout::show),
     (Section::Templates, "Templates", templates::show),
     (Section::TextArt, "Text art", text_art::show),
@@ -52,6 +59,7 @@ const SECTIONS: [(Section, &str, Show); 7] = [
     (Section::Cursor, "Cursor", cursor::show),
     (Section::Window, "Window", window::show),
     (Section::Shortcuts, "Shortcuts", shortcuts::show),
+    (Section::Plugins, "Plugins", plugins_view::show),
 ];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -72,6 +80,7 @@ pub enum Request {
     ExportTheme(ThemeId),
     /// Ask for an image to turn into text art.
     ImportImage,
+    Plugins(PluginRequest),
 }
 
 /// What the system and the program around Settings allow.
@@ -99,6 +108,7 @@ pub struct SettingsUi {
     layout: layout::State,
     templates: templates::State,
     art: text_art::State,
+    plugins: plugins::State,
     /// The shortcut that waits for its new keys.
     capture: Option<Action>,
     /// What happened last, and whether it is a warning.
@@ -128,11 +138,22 @@ impl SettingsUi {
         self.typing = kit::Typing::default();
         self.layout = layout::State::default();
         self.templates = templates::State::default();
+        self.plugins.reopen();
         self.capture = None;
         self.message = None;
         self.moved = Vec2::ZERO;
         self.in_text = false;
         self.in_popup = false;
+    }
+
+    /// Opens the Plugins section, for one tool or both (BH-plug-01).
+    pub fn open_plugins(&mut self, only: Option<PluginTool>) {
+        self.open(Section::Plugins);
+        self.plugins.only = only;
+    }
+
+    pub fn plugins_update(&mut self, update: PluginUpdate) {
+        self.plugins.update(update);
     }
 
     pub fn close(&mut self) {
@@ -170,7 +191,10 @@ impl SettingsUi {
         }
         // A pop-up closes on Esc by itself.
         if event.key == Key::Escape && event.mods.is_empty() && !self.in_popup {
-            self.close();
+            // A question in Plugins is answered "no" first.
+            if self.section != Section::Plugins || !self.plugins.dismiss() {
+                self.close();
+            }
             return Some(Vec::new());
         }
         if self.in_text {
@@ -338,17 +362,21 @@ impl SettingsUi {
             let foot = Rect::from_min_max(Pos2::new(whole.left(), body.bottom()), whole.max);
             ui.painter()
                 .hline(foot.x_range(), foot.top(), Stroke::new(1.0, kit::LINE));
-            let (text, warning) = self.message.clone().unwrap_or_else(|| {
-                (
-                    "Changes apply at once and are saved. Esc closes.".into(),
-                    false,
-                )
-            });
             let mut child = ui.new_child(
                 UiBuilder::new()
-                    .max_rect(foot.shrink2(vec2(12.0, 4.0)))
+                    .max_rect(foot.shrink2(vec2(12.0, 2.0)))
                     .layout(Layout::left_to_right(Align::Center)),
             );
+            let (text, warning) = if self.section == Section::Plugins {
+                plugins_view::footer(&mut child, &self.plugins, out)
+            } else {
+                self.message.clone().unwrap_or_else(|| {
+                    (
+                        "Changes apply at once and are saved. Esc closes.".into(),
+                        false,
+                    )
+                })
+            };
             let ink = if warning { kit::WARN } else { kit::DIM };
             let text = egui::RichText::new(text).size(12.0).color(ink);
             child.add(egui::Label::new(text).truncate());

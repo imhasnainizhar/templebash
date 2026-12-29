@@ -13,12 +13,14 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::{ThemeId, ViewId};
 use tb_core::input::{Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_panes::SplitDirection;
+use tb_settings::PluginTool;
 use tb_settings::context_menu::chord_label;
 use tb_term::View;
 
 use super::{Effect, Session, Terminal};
 use crate::chrome::{self, MenuRow};
 use crate::keys::{Command, Zoom};
+use crate::settings_window;
 
 /// `/name` is a folder of the system, so the user is typing a path.
 const SYSTEM_FOLDERS: [&str; 17] = [
@@ -44,6 +46,8 @@ pub(super) struct Slash {
     copy: Option<String>,
     split_right: bool,
     split_down: bool,
+    /// Codex is installed (BR-plug-02).
+    codex: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,7 +175,35 @@ impl Slash {
             Some(Action::OpenSettings),
             Command::Settings,
         ));
-        // `/plugins` goes here once the plugin manager exists.
+        let plugins = |only| Pick::Run(Command::Plugins(only));
+        all.push(entry(
+            "plugins",
+            "Manage plugins",
+            Some(Action::OpenPlugins),
+            plugins(None),
+        ));
+        all.push(entry(
+            "plugins claude",
+            "Claude only",
+            None,
+            plugins(Some(PluginTool::Claude)),
+        ));
+        if self.codex {
+            all.push(entry(
+                "plugins codex",
+                "Codex only",
+                None,
+                plugins(Some(PluginTool::Codex)),
+            ));
+        } else if query == "plugins codex" {
+            // Typed by hand: the screen says it is missing, rather than the shell.
+            all.push(entry(
+                "plugins codex",
+                "Codex is not installed",
+                None,
+                plugins(Some(PluginTool::Codex)),
+            ));
+        }
 
         all.retain(|e| e.name.contains(&query));
         // Names that start with what was typed come first.
@@ -214,6 +246,7 @@ impl Terminal {
             copy,
             split_right: self.can_split(SplitDirection::Right),
             split_down: self.can_split(SplitDirection::Down),
+            codex: settings_window::plugins::codex_installed(),
         });
     }
 

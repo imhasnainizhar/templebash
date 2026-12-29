@@ -9,7 +9,7 @@ use tb_core::input::{CellSide, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::{Settings, WindowSettings};
 use tb_panes::SplitDirection;
 use tb_render::{Frame, Layer, Overlay, RenderStyle, Renderer};
-use tb_settings::{Section, egui};
+use tb_settings::{PluginTool, Section, egui};
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseScrollDelta, Touch, TouchPhase, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -260,6 +260,12 @@ impl Window {
         self.request_redraw();
     }
 
+    pub fn open_plugins(&mut self, only: Option<PluginTool>) {
+        self.settings.ui.open_plugins(only);
+        self.cover();
+        self.request_redraw();
+    }
+
     /// Settings covers the terminal: nothing of the menu stays behind it.
     fn cover(&mut self) {
         self.terminal.close_menu();
@@ -479,6 +485,11 @@ impl Window {
         };
         let mut egui_again = None;
         let settings = self.settings.frame(&self.window, &mut egui_again);
+        // The sign-in runs in a tab of its own, which Settings must not cover.
+        if let Some(command) = self.settings.plugins.take_sign_in() {
+            self.settings.ui.close();
+            self.terminal.run_program(command);
+        }
         let menu = self.terminal.menu.is_open();
         let mut paint = |over: Overlay<'_>| {
             if settings {

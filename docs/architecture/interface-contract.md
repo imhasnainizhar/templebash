@@ -192,7 +192,7 @@ Options { width, style: Style::{Symbols, Blocks, Braille}, light_background, inv
 ```rust
 trait PluginAdapter: Send { fn tool(), fn canceller() -> Cancel, fn list() -> Result<Listing, PluginError>, fn run(&PluginAction) -> Result<(), PluginError> }
 Claude { program, limits }, Codex { program, config, limits }, installed() -> Vec<Box<dyn PluginAdapter>>
-installed_in(dirs, codex_config), search_dirs(), codex_config(), ACCOUNT_PLUGINS_URL
+installed_in(dirs, codex_config), search_dirs(), codex_config(), claude_program(), ACCOUNT_PLUGINS_URL
 PluginAdapter also: fn available() -> Result<Catalog, PluginError>, fn marketplaces() -> Result<Marketplaces, PluginError>, fn run_marketplace(&MarketplaceAction) -> Result<(), PluginError>
 ```
 
@@ -207,6 +207,10 @@ holds the Claude adapter, which lists as `NotInstalled` when Claude is missing.
 
 `Catalog`: `Plugins(Vec<AvailablePlugin>)` or `Unknown(raw)`, holding what is not installed yet;
 add one with `PluginAction::Add(id)`. `Marketplaces`: `Listed(Vec<Marketplace>)` or `Unknown(raw)`.
+`tb-settings` does not depend on `tb-plugins`: its Plugins section takes `PluginUpdate`s and gives
+`Request::Plugins(PluginRequest)`, and `tb-app` runs the tools on a thread. `claude_program()` is
+for running `claude auth login` in a view (BR-plug-05).
+
 `MarketplaceAction`: `Add(source)` or `Remove(name)`. A relative folder is read from the home
 folder; a source holding quotes or shell signs such as `&` is refused. Removing a marketplace
 takes its plugins off the list (Claude uninstalls them), so ask first. When a tool wants a

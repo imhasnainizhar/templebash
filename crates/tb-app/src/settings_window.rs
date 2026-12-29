@@ -22,6 +22,7 @@ use winit::window::{CursorIcon, Window};
 use crate::keys;
 
 mod art_import;
+pub mod plugins;
 
 /// The modifier of zoom: Cmd on macOS.
 const COMMAND: Modifiers = if cfg!(target_os = "macos") {
@@ -95,6 +96,7 @@ pub struct SettingsWindow {
     gui: Option<Gui>,
     requests: Vec<Request>,
     art: art_import::Importer,
+    pub plugins: plugins::Plugins,
 }
 
 impl SettingsWindow {
@@ -113,6 +115,7 @@ impl SettingsWindow {
             gui: None,
             requests: Vec::new(),
             art: art_import::Importer::default(),
+            plugins: plugins::Plugins::default(),
         }
     }
 
@@ -284,6 +287,8 @@ impl SettingsWindow {
             *again = Some(again.map_or(at, |a| a.min(at)));
         }
         self.art.poll(&mut self.ui, again);
+        self.plugins.take(&mut self.ui, &mut self.requests);
+        self.plugins.poll(&mut self.ui, again);
         true
     }
 
@@ -439,6 +444,8 @@ pub fn carry_out(
             Request::ImportTheme => import(store, ui.theme_path(), home).map(Some),
             Request::ExportTheme(id) => export(store, &id, ui.theme_path(), home).map(Some),
             Request::ImportImage => art_import::add(ui, home).map(|()| None),
+            // Done by `plugins`, which takes them out first.
+            Request::Plugins(_) => Ok(None),
         };
         match done {
             Ok(Some(message)) => ui.say(message, false),
