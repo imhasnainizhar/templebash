@@ -12,7 +12,12 @@ fn a_last_view_that_ends_while_a_plugin_runs_asks_first() {
     window
         .terminal
         .set_plugin_job(Some("Claude: add a@b".into()));
-    window.run("echo kept; exit");
+    // Two lines: cmd.exe does not split on `;`. The output is its own line, unlike the typed one.
+    window.run("echo kept");
+    window.wait("output", |w| {
+        w.view_text().lines().any(|line| line.trim() == "kept")
+    });
+    window.run("exit");
     window.wait("question or closed window", |w| {
         w.effects.contains(&Effect::CloseWindow) || w.screen().contains(YES)
     });
