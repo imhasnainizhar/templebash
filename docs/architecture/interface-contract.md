@@ -189,7 +189,8 @@ Options { width, style: Style::{Symbols, Blocks, Braille}, light_background, inv
   refused; scripts are never run.
 - An SVG is refused (`TooComplex`) for a `filter` other than `none` wherever it is written, a mask or
   clip path used inside a mask or clip path or inherited, a `use` that leads back to itself, a style
-  sheet whose selectors use more than two combinators, `+`, attributes or `:first-child`.
+  sheet whose selectors use more than two combinators, `+`, attributes or `:first-child`, and text
+  references, more than 256 children of a gradient, or over-long attributes and text.
 - Limits: 16 MiB a file (SVG 2 MiB), 40 million pixels, and a bound on an SVG's elements, nesting,
   what `use`, clip paths and masks copy, style sheet work and drawing work.
 - `ImageError`: `FileTooLarge`, `Unknown`, `PictureTooLarge`, `Damaged`, `Svg`, `Outside`,

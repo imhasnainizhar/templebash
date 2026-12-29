@@ -15,7 +15,16 @@ const MAX_EXPANDED: u64 = 20_000;
 const MAX_EXPANDED_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_DEPTH: usize = 64;
 const MAX_CLIPS_AND_MASKS: usize = 64;
+/// `=` signs in one tag. The XML parser compares every attribute with all before it.
+const MAX_ATTRIBUTES: usize = 1_000;
+const MAX_VALUE: usize = 1024;
+const MAX_STYLE_ATTRIBUTE: usize = 4 * 1024;
+const MAX_CLASS: usize = 256;
 const MAX_STYLE_BYTES: usize = 64 * 1024;
+const MAX_TEXT_BYTES: usize = 64 * 1024;
+/// Stops and other children of a gradient, and gradients in a row that take them from each other.
+const MAX_STOPS: usize = 256;
+const MAX_GRADIENT_CHAIN: usize = 16;
 /// Units of style sheet work, see [`Rule::weight`]: for one element, and for all of them.
 const MAX_SHEET_WEIGHT: u64 = 1_000_000;
 const MAX_STYLE_WORK: u64 = 50_000_000;
@@ -28,13 +37,18 @@ fn too_complex<T>(why: &'static str) -> Result<T, ImageError> {
     Err(ImageError::TooComplex(why))
 }
 
-/// Refuses what the XML parser itself would expand.
+/// Refuses what would already keep the XML parser busy.
 pub(super) fn text(text: &str) -> Result<(), ImageError> {
     // Entities can expand without end.
     if text.contains("<!ENTITY") {
         return Err(ImageError::Svg(
             "entity declarations are not supported".into(),
         ));
+    }
+    // `<` cannot be written inside a tag, so each piece holds the attributes of one at most.
+    let crowded = |tag: &str| tag.bytes().filter(|&b| b == b'=').count() > MAX_ATTRIBUTES;
+    if text.split('<').any(crowded) {
+        return too_complex("an element has too many attributes");
     }
     Ok(())
 }
@@ -277,11 +291,19 @@ impl<'a> Copies<'a, '_> {
 
 /// What one element may say.
 fn element(node: Node<'_, '_>) -> Result<(), ImageError> {
+    // The parser drops the others with all that is in them.
+    let drawn = matches!(node.tag_name().namespace(), None | Some(SVG));
     match node.tag_name().name() {
         // Each of these can multiply the drawing without bound.
         "filter" => return too_complex("filter effects are not supported"),
         "pattern" => return too_complex("patterns are not supported"),
         "marker" => return too_complex("markers are not supported"),
+        "tref" => return too_complex("text references are not supported"),
+        "linearGradient" | "radialGradient"
+            if node.children().filter(Node::is_element).count() > MAX_STOPS =>
+        {
+            return too_complex("too many gradient stops");
+        }
         _ => {}
     }
     for attribute in node.attributes() {
@@ -301,6 +323,17 @@ fn element(node: Node<'_, '_>) -> Result<(), ImageError> {
         if filtered {
             return too_complex("filter effects are not supported");
         }
+        let limit = match name {
+            // Shapes and embedded data: counted by size where they are copied.
+            "d" | "points" | "href" => continue,
+            _ if name.starts_with("data-") => continue,
+            "style" => MAX_STYLE_ATTRIBUTE,
+            "class" => MAX_CLASS,
+            _ => MAX_VALUE,
+        };
+        if drawn && read(&attribute) && value.len() > limit {
+            return too_complex("an attribute is too long");
+        }
     }
     Ok(())
 }
@@ -310,8 +343,14 @@ pub(super) fn document<'a>(xml: &'a Document<'a>) -> Result<(), ImageError> {
     let mut ids = Ids::new();
     let mut sheets = Vec::new();
     let mut elements = Vec::new();
-    let (mut style_bytes, mut deepest) = (0, 1);
+    let (mut style_bytes, mut text_bytes, mut deepest) = (0, 0, 1);
     for node in xml.descendants() {
+        if node.is_text() {
+            if node.ancestors().any(|n| n.tag_name().name() == "text") {
+                text_bytes += node.text().map_or(0, str::len);
+            }
+            continue;
+        }
         if !node.is_element() {
             continue;
         }
@@ -351,6 +390,9 @@ pub(super) fn document<'a>(xml: &'a Document<'a>) -> Result<(), ImageError> {
             sheets.push(css::without_comments(&css)?);
         }
     }
+    if text_bytes > MAX_TEXT_BYTES {
+        return too_complex("it has too much text");
+    }
     let resources = |n: &&Node<'_, '_>| matches!(n.tag_name().name(), "clipPath" | "mask");
     if elements.iter().filter(resources).count() > MAX_CLIPS_AND_MASKS {
         return too_complex("too many clip paths and masks");
@@ -370,6 +412,12 @@ pub(super) fn document<'a>(xml: &'a Document<'a>) -> Result<(), ImageError> {
         Ok(())
     };
     style_work(elements.len() as u64)?;
+
+    for &node in &elements {
+        if matches!(node.tag_name().name(), "linearGradient" | "radialGradient") {
+            gradient_chain(node, &ids)?;
+        }
+    }
 
     // Only rules that set one of the two need to be tried here.
     let setting: Vec<&Rule<'_>> = rules
@@ -400,6 +448,16 @@ pub(super) fn document<'a>(xml: &'a Document<'a>) -> Result<(), ImageError> {
     };
     let size = copies.size(xml.root_element(), 0)?;
     style_work(size.elements)
+}
+
+fn gradient_chain<'a>(mut node: Node<'a, 'a>, ids: &Ids<'a>) -> Result<(), ImageError> {
+    for _ in 0..MAX_GRADIENT_CHAIN {
+        match link(node, ids)? {
+            Some(next) if next.tag_name().name().ends_with("Gradient") => node = next,
+            _ => return Ok(()),
+        }
+    }
+    too_complex("gradients refer to each other too often")
 }
 
 /// Refuses a clip path or a mask used by anything a clip path or a mask is made of: the parser

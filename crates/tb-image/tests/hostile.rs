@@ -135,6 +135,47 @@ fn a_use_that_leads_back_to_itself_is_refused() {
 }
 
 #[test]
+fn a_long_value_copied_many_times_is_refused() {
+    let path = format!(
+        r##"<defs><path id="p" d="M0 0{}"/></defs>{}"##,
+        "l1 1".repeat(50_000),
+        r##"<use href="#p"/>"##.repeat(100)
+    );
+    refused(&path, "copies too much");
+
+    // Read again for every shape that inherits it.
+    let dashes = format!(
+        r#"<g stroke="red" stroke-dasharray="{}">{SQUARE}</g>"#,
+        "1 ".repeat(5_000)
+    );
+    refused(&dashes, "too long");
+}
+
+#[test]
+fn a_gradient_with_very_many_stops_is_refused() {
+    let stops = |n| r#"<stop offset="0.5" stop-color="red"/>"#.repeat(n);
+    let body = format!(
+        r#"<linearGradient id="g">{}</linearGradient><rect width="200" height="100" fill="url(#g)"/>"#,
+        stops(1_000)
+    );
+    refused(&body, "gradient stops");
+
+    // Fewer stops, but searched for every pixel of every shape that uses them.
+    let body = format!(
+        r#"<linearGradient id="g">{}</linearGradient>{}"#,
+        // Offsets that differ: the parser drops repeated ones.
+        (0..200)
+            .map(|i| format!(
+                r#"<stop offset="{}" stop-color="red"/>"#,
+                f64::from(i) / 200.0
+            ))
+            .collect::<String>(),
+        r#"<rect width="200" height="100" fill="url(#g)"/>"#.repeat(500)
+    );
+    refused(&body, "too long to draw");
+}
+
+#[test]
 fn a_wide_line_of_tiny_dashes_is_refused() {
     let body = r#"<path fill="none" stroke="red" stroke-width="600" stroke-dasharray="0.05"
         d="M0 0L200 100L0 100L200 0L0 0L200 100L0 100L200 0"/>"#;
@@ -189,6 +230,18 @@ fn a_style_sheet_with_comments_and_at_rules_still_imports() {
 }
 
 #[test]
+fn text_references_are_refused() {
+    let body = r##"<text id="t">words</text><text><tref xlink:href="#t"/></text>"##;
+    refused(body, "text references");
+}
+
+#[test]
+fn a_tag_with_thousands_of_attributes_is_refused_before_parsing() {
+    let attributes: String = (0..5_000).map(|i| format!(r#" a{i}="""#)).collect();
+    refused(&format!("<rect{attributes}/>"), "attributes");
+}
+
+#[test]
 fn an_export_from_inkscape_illustrator_or_figma_with_a_clip_path_imports() {
     let inkscape = r##"<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!-- Created with Inkscape (http://www.inkscape.org/) -->
@@ -198,6 +251,7 @@ fn an_export_from_inkscape_illustrator_or_figma_with_a_clip_path_imports() {
    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg">
   <sodipodi:namedview id="namedview7" pagecolor="#ffffff" inkscape:zoom="0.7"/>
   <defs id="defs2">
+    <inkscape:path-effect effect="fillet_chamfer" id="path-effect1" nodesatellites_param="LONG"/>
     <clipPath clipPathUnits="userSpaceOnUse" id="clipPath945">
       <circle style="fill:#000000;stroke:none" id="circle947" cx="105" cy="105" r="80"/>
     </clipPath>
@@ -252,7 +306,9 @@ fn an_export_from_inkscape_illustrator_or_figma_with_a_clip_path_imports() {
 </clipPath>
 </defs>
 </svg>"##;
-    for export in [inkscape, illustrator, figma] {
+    // Inkscape's own settings can be long, and are not read.
+    let inkscape = inkscape.replace("LONG", &"F,0,0,1,0,0,0,1 @ ".repeat(200));
+    for export in [inkscape.as_str(), illustrator, figma] {
         imports(export.as_bytes());
     }
 }
