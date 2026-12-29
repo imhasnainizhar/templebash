@@ -1,7 +1,7 @@
 //! Picking the art of a piece: a list of names and a small drawing of the chosen one.
 
 use egui::{Sense, Stroke, StrokeKind, Ui, vec2};
-use tb_core::art::{ArtSize, TextArt};
+use tb_core::art::{self, ArtSize, TextArt};
 use tb_core::id::{ArtId, TemplateId};
 use tb_core::settings::Settings;
 use tb_core::template::{ArtColor, ArtSource, Charset, Layout, Piece, PieceKind, Template};
@@ -9,7 +9,7 @@ use tb_core::template::{ArtColor, ArtSource, Charset, Layout, Piece, PieceKind, 
 use crate::kit::{self, color};
 use crate::{layout_screen as screen, themes};
 
-/// The name of a subject: the id of a piece without the size it ends with.
+/// The name of a library subject: the id of a piece without the size it ends with.
 fn subject(id: &ArtId) -> &str {
     let id = id.as_str();
     ["-small", "-large", "-full"]
@@ -18,11 +18,39 @@ fn subject(id: &ArtId) -> &str {
         .unwrap_or(id)
 }
 
+/// The user's picture `id` in all its sizes: the pieces that fall back to one another. Its ids do
+/// not say which belong together, since `cat small` is the id of another picture, not a size of
+/// `cat`.
+fn chain<'a>(own: &'a [TextArt], id: &ArtId) -> Vec<&'a TextArt> {
+    let find = |id: &ArtId| own.iter().find(|a| &a.id == id);
+    let mut widest = find(id);
+    // The counts are for a settings file edited into a circle.
+    for _ in 0..own.len() {
+        let wider = widest.and_then(|w| own.iter().find(|a| a.fallback.as_ref() == Some(&w.id)));
+        widest = wider.or(widest);
+    }
+    let next = |a: &&'a TextArt| a.fallback.as_ref().and_then(find);
+    let mut all: Vec<&TextArt> = Vec::new();
+    for art in std::iter::successors(widest, next) {
+        if all.iter().any(|a| a.id == art.id) {
+            break;
+        }
+        all.push(art);
+    }
+    all
+}
+
 /// The sizes `art` is drawn in, the smallest first.
 pub fn sizes<'a>(settings: &'a Settings, art: &TextArt) -> Vec<&'a TextArt> {
-    let mut all: Vec<&TextArt> = screen::all_art(settings)
-        .filter(|a| subject(&a.id) == subject(&art.id))
-        .collect();
+    let own = &settings.own_art;
+    let mut all = if own.iter().any(|a| a.id == art.id) {
+        chain(own, &art.id)
+    } else {
+        art::library()
+            .iter()
+            .filter(|a| subject(&a.id) == subject(&art.id))
+            .collect()
+    };
     all.sort_by_key(|a| a.columns);
     all
 }

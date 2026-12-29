@@ -190,6 +190,7 @@ Environment { file_picker, blur, reduced_motion, reserved: Vec<(KeyChord, &str)>
               transparency_limit: Option<fn(&ThemeColors) -> u8> }   // tb-app passes the renderer's
 ContextMenu::default(): open_at(egui::Pos2, has_selection), close(), is_open(), show(&mut egui::Ui) -> Option<Action>
   offer(Offer), key(&KeyEvent) -> Option<Action>, contains(egui::Pos2), take_theme() -> Option<ThemeId>
+  set_own_themes(&[Theme])                  // listed under "Theme" after the built-in ones
 ```
 
 `Request`: `Apply(Change)`, `Undo`, `Redo`, `ImportTheme`, `ExportTheme(ThemeId)`, `ImportImage`,
