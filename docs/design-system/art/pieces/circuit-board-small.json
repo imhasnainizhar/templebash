@@ -1,0 +1,41 @@
+{
+ "id": "circuit-board-small",
+ "name": "Circuit board",
+ "theme": "neutral",
+ "size": "small",
+ "technique": "line-drawing",
+ "techniques": ["line-drawing"],
+ "bg": "any",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "╭────────────────────────────────╮",
+  "│                                │",
+  "│          ╔═╤═╤═╤═╤══╗   ╭───○  │",
+  "│  ○───────╪●         ╪───╯      │",
+  "│          ║          ║          │",
+  "│  ○───────╪          ╪───────○  │",
+  "│          ║    TB    ║          │",
+  "│  ○───────╪          ╪─────╮    │",
+  "│          ║          ║     ╰─○  │",
+  "│          ╚═╧═╧═╧═╧══╝          │",
+  "│ ┤├ ──►|──                 ●    │",
+  "╰────────────────────────────────╯"
+ ],
+ "roles": [
+  "dddddddddddddddddddddddddddddddddd",
+  "d................................d",
+  "d..........tttttttttttt...gggga..d",
+  "d..adddddddta.........tgggg......d",
+  "d..........t..........t..........d",
+  "d..agggggggt..........tddddddda..d",
+  "d..........t....dd....t..........d",
+  "d..adddddddt..........tgggggg....d",
+  "d..........t..........t.....gga..d",
+  "d..........tttttttttttt..........d",
+  "d.tt.rrrrrr.................y....d",
+  "dddddddddddddddddddddddddddddddddd"
+ ]
+}

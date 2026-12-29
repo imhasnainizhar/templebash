@@ -1,0 +1,41 @@
+{
+ "id": "templebash-mark",
+ "name": "Wordmark badge",
+ "theme": "neutral",
+ "size": "small",
+ "technique": "line-drawing",
+ "techniques": ["line-drawing"],
+ "bg": "any",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "╭────────────────────────────────╮",
+  "│                                │",
+  "│    ▀█▀ █▀▀ █▄█ █▀▄ █   █▀▀     │",
+  "│     █  █▀  █▀█ █▀  █   █▀      │",
+  "│     ▀  ▀▀▀ ▀ ▀ ▀   ▀▀▀ ▀▀▀     │",
+  "│                                │",
+  "│        █▀▄ ▄▀▄ ▄▀▀ █ █         │",
+  "│        █▀▄ █▀█  ▀▄ █▀█         │",
+  "│        ▀▀  ▀ ▀ ▀▀  ▀ ▀         │",
+  "│  ····························  │",
+  "│        plain text, drawn       │",
+  "╰────────────────────────────────╯"
+ ],
+ "roles": [
+  "dddddddddddddddddddddddddddddddddd",
+  "d................................d",
+  "d....ttt.ttt.ttt.ttt.t...ttt.....d",
+  "d.....t..tt..ttt.tt..t...tt......d",
+  "d.....t..ttt.t.t.t...ttt.ttt.....d",
+  "d................................d",
+  "d........aaa.aaa.aaa.a.a.........d",
+  "d........aaa.aaa..aa.aaa.........d",
+  "d........aa..a.a.aa..a.a.........d",
+  "d..ffffffffffffffffffffffffffff..d",
+  "d........ddddd.ddddd.ddddd.......d",
+  "dddddddddddddddddddddddddddddddddd"
+ ]
+}

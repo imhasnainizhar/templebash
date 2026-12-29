@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.95"
+license-file = "LICENSE"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+tb-core = { path = "crates/tb-core" }
+tb-store = { path = "crates/tb-store" }
+tb-term = { path = "crates/tb-term" }
+tb-panes = { path = "crates/tb-panes" }
+tb-render = { path = "crates/tb-render" }
+tb-settings = { path = "crates/tb-settings" }
+tb-plugins = { path = "crates/tb-plugins" }
+tb-image = { path = "crates/tb-image" }
+
+alacritty_terminal = "0.26"
+bitflags = { version = "2.13", features = ["serde"] }
+bytemuck = { version = "1", features = ["derive"] }
+cosmic-text = "0.19"
+egui = { version = "0.38", features = ["default_fonts"] }
+egui-wgpu = { version = "0.38", default-features = false, features = ["macos-window-resize-jitter-fix"] }
+egui-winit = { version = "0.38", default-features = false, features = ["clipboard", "wayland", "x11"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+pollster = "1.0"
+portable-pty = "0.9"
+resvg = { version = "0.51", default-features = false }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3"
+thiserror = "2.0"
+wgpu = "30"
+winit = "0.30"

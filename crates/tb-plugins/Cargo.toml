@@ -1,0 +1,18 @@
+[package]
+name = "tb-plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tempfile.workspace = true
+# Edits Codex's config.toml without losing comments or other settings.
+toml_edit = "0.25"
+
+[lints]
+workspace = true

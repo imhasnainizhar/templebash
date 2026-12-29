@@ -1,0 +1,41 @@
+{
+ "id": "organic-leaf",
+ "name": "Leaf sprig",
+ "theme": "organic",
+ "size": "small",
+ "technique": "braille",
+ "techniques": ["braille", "line-drawing"],
+ "bg": "light",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "               ⢀                  ",
+  "             ⣠⢴⣿                  ",
+  "          ⢀⡤⠚⡇⣾⢁⣆                 ",
+  "        ⢀⠴⢻⡀ ⣷⡷⠋⢸                 ",
+  "       ⡰⢯  ⢳⢀⡟ ⣀⠔⡇        ⢀⣠⢤⣶    ",
+  "     ⢀⣞  ⢳⡀ ⣿⠓⠉  ⢱    ⢀⡠⠔⠊⡇⣰⠟⡏    ",
+  "     ⡞⠈⠳⡄ ⠹⣴⣏⡠⠤⠒⠉⢹ ⣠⣾⣿⠁⢹ ⢰⣿⠯⠔⡇    ",
+  "     ⡟⢆ ⠈⢦⡀⡿⠁ ⣀⡀⠤⢼⡾⡅⣿⣘⣆⠸⣷⠟⢁⣀⣸⠁    ",
+  "     ⡇⠈⠳⡄ ⣹⠓⠊⠉  ⢠⡟⢄⢸⡟⠁⣹⡾⠋⠉⠁ ⡎     ",
+  "     ⠰⡀ ⠈⢦⣏⠤⠤⠒⠊⠉⣽⢄⠈⣻⠗⠈⢸⠛⠛⠛⠛⡛⠁     ",
+  "      ⠱⣄ ⣾⠁  ⢀⡴⠊⠈⣆⠑⣿⠔⢊⠟⠒⠒⢒⠖⠁      ",
+  "       ⠈⢺⠧⠄⠒⠊⠁   ⠈⣸⠷⠾⠥⠤⠴⠚⠁        "
+ ],
+ "roles": [
+  "...............d..................",
+  ".............ggd..................",
+  "..........gggddgg.................",
+  "........gggg.dydg.................",
+  ".......gd..dgy.ddg........gggd....",
+  ".....gg..dg.ydd..g....ggggdddg....",
+  ".....ggdd.ddyddddg.gdggd.dyydg....",
+  ".....gd.ddgyg.dgdggdyggdyygggg....",
+  ".....ggdd.yygd..ggddyggyygg.g.....",
+  ".....gg.ddyddddggdgyddggdddgg.....",
+  "......gg.yg..gggggdydggggggg......",
+  ".......gyygggg...gyygggggg........"
+ ]
+}

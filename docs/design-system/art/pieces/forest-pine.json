@@ -1,0 +1,41 @@
+{
+ "id": "forest-pine",
+ "name": "Pines",
+ "theme": "forest",
+ "size": "small",
+ "technique": "ascii-shading",
+ "techniques": ["ascii-shading", "line-drawing"],
+ "bg": "dark",
+ "columns": 34,
+ "rows": 12,
+ "fallback": null,
+ "note": "",
+ "lines": [
+  "`                     .        '  ",
+  "          ^            .-==-.     ",
+  "         /:\\          .+*##*+.  + ",
+  "        /:::\\      .  .+*##*+.    ",
+  "   `   /:::::\\         .-==-.     ",
+  "        /:::\\   ++^  +            ",
+  "    ^  /:::::\\+  /:\\         + `  ",
+  "   /:\\/:::::::\\ /:::\\             ",
+  "  /:::\\/:::::\\ /:::::\\            ",
+  " /:::::\\::::::\\ /:::\\             ",
+  "  /:::\\   |    /:::::\\            ",
+  "^__^__^__^__^__^__^__^__^__^__^__^"
+ ],
+ "roles": [
+  "d.....................d........d..",
+  "..........g............tttttt.....",
+  ".........ggg..........tttttttt..d.",
+  "........ggggg......d..tttttttt....",
+  "...d...ggggggg.........tttttt.....",
+  "........ggggg...ddg..d............",
+  "....f..gggggggd..ggg.........d.d..",
+  "...fffggggggggg.ggggg.............",
+  "..fffffggggggg.ggggggg............",
+  ".fffffffggggggg.ggggg.............",
+  "..fffff...g....ggggggg............",
+  "dddddddddddddddddddddddddddddddddd"
+ ]
+}

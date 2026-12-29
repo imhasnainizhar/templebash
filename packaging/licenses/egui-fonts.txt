@@ -1,0 +1,19 @@
+
+================================================================================
+Fonts built into templebash from epaint_default_fonts
+
+Their licence texts are above, except Hack's, which follows these notices.
+
+Ubuntu-Light.ttf (Ubuntu Font Licence 1.0)
+  Copyright 2011 Canonical Ltd.  Licensed under the Ubuntu Font Licence 1.0
+
+NotoEmoji-Regular.ttf (SIL Open Font License 1.1)
+  Copyright 2013 Google Inc. All Rights Reserved.
+
+emoji-icon-font.ttf and egui-icons.ttf (MIT)
+  Copyright (c) 2014 John Slegers
+
+Hack-Regular.ttf
+  Copyright (c) 2018 Source Foundry Authors / Copyright (c) 2003 by Bitstream,
+  Inc. All Rights Reserved.
+
