@@ -295,6 +295,8 @@ impl Renderer {
                     redraw_after: Some(status.redraw_after.map_or(SKIPPED, |d| d.max(SKIPPED))),
                 });
             }
+            // The caller draws again when the window is uncovered.
+            window::Next::Hidden => return Ok(FrameStatus::default()),
         };
         let size = window.size();
         let view = texture

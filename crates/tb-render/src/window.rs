@@ -56,6 +56,8 @@ pub enum Next {
     Draw(wgpu::SurfaceTexture),
     /// Nothing to draw now; try again after a while.
     Skip,
+    /// The window is covered or minimised. Only the system knows when that ends.
+    Hidden,
 }
 
 pub struct Window {
@@ -180,7 +182,8 @@ impl Window {
                     self.stale = true;
                     return Ok(Next::Draw(texture));
                 }
-                Current::Timeout | Current::Occluded => return Ok(Next::Skip),
+                Current::Timeout => return Ok(Next::Skip),
+                Current::Occluded => return Ok(Next::Hidden),
                 Current::Outdated => surface.configure(&gpu.device, &self.config),
                 Current::Lost => {
                     *surface = self.source.surface(&self.instance)?;
