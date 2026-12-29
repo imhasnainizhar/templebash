@@ -9,6 +9,15 @@ use tb_term::View;
 use super::{Ask, Pane, Session, Terminal};
 use crate::chrome::{self, Question, Slot};
 
+/// The most characters of a name that reach a tab or the window's title.
+const TITLE: usize = 256;
+
+/// A name that a program chose, made safe for the system: a NUL or an endless one crashes winit.
+fn clean(name: &str) -> String {
+    let printable = name.chars().filter(|c| !c.is_control()).take(TITLE);
+    printable.collect::<String>().trim().to_owned()
+}
+
 impl Terminal {
     pub(super) fn slots(&self) -> Vec<Slot> {
         let titles: Vec<String> = self
@@ -37,18 +46,15 @@ impl Terminal {
     /// The program's title, else the last part of its folder, else the shell's name.
     pub(super) fn title_of(&self, session: &Session) -> String {
         let view = session.view();
-        let title = view.and_then(View::title).map(|t| {
-            let printable: String = t.chars().filter(|c| !c.is_control()).collect();
-            printable.trim().to_owned()
-        });
+        let title = view.and_then(View::title).map(clean);
         if let Some(title) = title.filter(|t| !t.is_empty()) {
             return title;
         }
         if let Some(folder) = view.and_then(View::cwd) {
             let name = self.folder_name(folder);
-            return name.rsplit(['/', '\\']).next().unwrap_or(&name).to_owned();
+            return clean(name.rsplit(['/', '\\']).next().unwrap_or(&name));
         }
-        session.program.clone()
+        clean(&session.program)
     }
 
     /// The active tab's name, for the window.

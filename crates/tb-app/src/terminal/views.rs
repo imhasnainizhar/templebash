@@ -1,6 +1,6 @@
 //! Where the views are: new tabs and splits, the shell in each, the focus and their sizes.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -44,10 +44,11 @@ impl Terminal {
         self.dirty = true;
     }
 
-    /// Where a new view starts: the folder of the one in front, when its shell reports it.
+    /// Where a new view starts: the folder of the one in front, when its shell reports it. Never
+    /// one that names a server: any program can report it, and looking at it connects there.
     pub(super) fn folder_in_front(&self) -> Option<PathBuf> {
         let folder = self.view().and_then(View::cwd)?;
-        folder.is_dir().then(|| folder.to_owned())
+        (!names_a_server(folder) && folder.is_dir()).then(|| folder.to_owned())
     }
 
     /// Runs a shell in the view `id`, which already has its place.
@@ -144,4 +145,10 @@ impl Terminal {
             self.switched();
         }
     }
+}
+
+/// True for `//server/share` and `\\\\server\\share`, in any mix of the two slashes.
+fn names_a_server(folder: &Path) -> bool {
+    let bytes = folder.as_os_str().as_encoded_bytes();
+    matches!(bytes, [b'/' | b'\\', b'/' | b'\\', ..])
 }

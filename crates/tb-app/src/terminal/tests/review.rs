@@ -2,6 +2,8 @@
 
 #![cfg(unix)]
 
+use std::fs;
+
 use super::*;
 
 /// A window with bash, waiting at its first prompt.
@@ -89,5 +91,41 @@ fn an_alt_chord_closes_the_menu() {
         window.terminal.command_menu().is_none(),
         "{}",
         window.screen()
+    );
+}
+
+// Bug: a folder such as `//server/share` from a program's output is opened by a new tab or a
+// split, which on Windows connects to that server.
+#[test]
+fn a_new_view_skips_a_folder_that_names_a_network_path() {
+    let folder = std::env::temp_dir().join(format!("tb-app-{}-net", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let here = folder.display().to_string();
+    let mut window = Window::open();
+    // Two slashes before a local folder: it exists, so only its form can rule it out.
+    window.run(&format!(
+        "printf '\\033]7;file://localhost/%s\\007' '{here}'; echo told"
+    ));
+    window.shows("\ntold");
+    assert_eq!(window.terminal.folder_in_front(), None);
+}
+
+// Bug: a NUL byte in the folder a program reports, or an endless title, reaches the system's
+// window title, which crashes every window on X11.
+#[test]
+fn a_window_title_holds_no_control_characters_and_has_a_limit() {
+    let mut window = Window::open();
+    window.run("printf '\\033]0;\\007\\033]7;file://x/tmp/a%%00%%01b\\007'; echo one");
+    window.shows("\none");
+    let title = window.terminal.title();
+    assert!(!title.chars().any(char::is_control), "{title:?}");
+
+    window.run("printf '\\033]0;%05000d\\007' 0; echo two");
+    window.shows("\ntwo");
+    let title = window.terminal.title();
+    assert!(
+        title.starts_with("000") && title.chars().count() <= 256,
+        "{}",
+        title.len()
     );
 }
