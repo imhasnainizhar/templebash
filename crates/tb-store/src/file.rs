@@ -18,9 +18,10 @@ use tb_core::theme::Theme;
 
 use crate::LoadProblem;
 use crate::edit::State;
+use crate::newer::Kept;
 
 /// The key, beside those of `Settings`, that keeps what "reset theme" goes back to.
-const ORIGINALS: &str = "theme_originals";
+pub(crate) const ORIGINALS: &str = "theme_originals";
 
 #[derive(Serialize)]
 struct FileOut<'a> {
@@ -31,6 +32,10 @@ struct FileOut<'a> {
 
 pub(crate) struct Loaded {
     pub state: State,
+    /// What a newer version wrote that is written back unread.
+    pub kept: Kept,
+    /// The bytes of the file, to tell later whether someone else wrote it.
+    pub seen: Option<Vec<u8>>,
     pub problem: Option<LoadProblem>,
     /// Why the file must not be written. It holds something that would be lost.
     pub keep_off: Option<&'static str>,
@@ -39,12 +44,14 @@ pub(crate) struct Loaded {
 pub(crate) fn load(path: &Path) -> Loaded {
     let defaults = |problem, keep_off| Loaded {
         state: State::default(),
+        kept: Kept::default(),
+        seen: None,
         problem,
         keep_off,
     };
-    let bytes = match patiently(|| fs::read(path)) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return defaults(None, None),
+    let bytes = match read(path) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return defaults(None, None),
         Err(e) => {
             return defaults(
                 Some(LoadProblem::Unreadable(e)),
@@ -53,8 +60,10 @@ pub(crate) fn load(path: &Path) -> Loaded {
         }
     };
     match parse(&bytes) {
-        Ok(state) => Loaded {
+        Ok((state, kept)) => Loaded {
             state,
+            kept,
+            seen: Some(bytes),
             problem: None,
             keep_off: None,
         },
@@ -76,16 +85,25 @@ pub(crate) fn load(path: &Path) -> Loaded {
     }
 }
 
-enum Refused {
+/// The bytes of the file, or `None` when there is none.
+pub(crate) fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match patiently(|| fs::read(path)) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+pub(crate) enum Refused {
     Newer(u32),
     Damaged(String),
 }
 
-fn parse(bytes: &[u8]) -> Result<State, Refused> {
+pub(crate) fn parse(bytes: &[u8]) -> Result<(State, Kept), Refused> {
     let damaged = |e: serde_json::Error| Refused::Damaged(e.to_string());
     // Some editors start a file with a byte order mark.
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let value: Value = serde_json::from_slice(bytes).map_err(damaged)?;
+    let mut value: Value = serde_json::from_slice(bytes).map_err(damaged)?;
     if !value.is_object() {
         return Err(Refused::Damaged("it does not hold settings".into()));
     }
@@ -95,16 +113,19 @@ fn parse(bytes: &[u8]) -> Result<State, Refused> {
         let version = u32::try_from(version).unwrap_or(u32::MAX);
         return Err(Refused::Newer(version));
     }
+    let kept = Kept::take(&mut value);
     let settings = Settings::deserialize(&value).map_err(damaged)?;
     let originals = match value.get(ORIGINALS) {
         Some(list) => Vec::<Theme>::deserialize(list).map_err(damaged)?,
         None => Vec::new(),
     };
-    Ok(State::loaded(settings, originals))
+    Ok((State::loaded(settings, originals), kept))
 }
 
 /// Moves a damaged file to a name that nothing else has, and returns that name.
 fn keep_aside(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    // A link stays where it is; the file it leads to is moved.
+    let path = &target(path)?;
     let base = path
         .file_name()
         .ok_or_else(|| io::Error::other("the path names no file"))?;
@@ -144,23 +165,24 @@ fn keep_aside(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     }
 }
 
-/// Replaces the file in one step. On an error the old file is as it was.
-pub(crate) fn save(path: &Path, state: &State) -> io::Result<()> {
+/// Replaces the file in one step and returns what it wrote. On an error the old file is as it was.
+pub(crate) fn save(path: &Path, state: &State, kept: &Kept) -> io::Result<Vec<u8>> {
     let settings = &*state.settings;
     let file = FileOut {
         settings,
         theme_originals: state.originals.values().collect(),
     };
-    let mut bytes = serde_json::to_vec_pretty(&file)?;
+    let mut bytes = if kept.is_empty() {
+        serde_json::to_vec_pretty(&file)?
+    } else {
+        let mut file = serde_json::to_value(&file)?;
+        kept.put_back(&mut file);
+        serde_json::to_vec_pretty(&file)?
+    };
     bytes.push(b'\n');
 
     // Write through a symlink, so that a linked settings file stays linked.
-    let link = fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
-    let target = if link {
-        fs::canonicalize(path)?
-    } else {
-        path.to_owned()
-    };
+    let target = target(path)?;
     let folder = match target.parent() {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
@@ -179,7 +201,24 @@ pub(crate) fn save(path: &Path, state: &State) -> io::Result<()> {
             waiting = Some(e.file);
             e.error
         })
-    })
+    })?;
+    Ok(bytes)
+}
+
+/// The file that `path` stands for: links are followed, also to a file that is not there yet.
+pub(crate) fn target(path: &Path) -> io::Result<PathBuf> {
+    let mut at = path.to_owned();
+    for _ in 0..40 {
+        if !fs::symlink_metadata(&at).is_ok_and(|m| m.is_symlink()) {
+            return Ok(at);
+        }
+        let to = fs::read_link(&at)?;
+        at = match at.parent() {
+            Some(folder) => folder.join(to),
+            None => to,
+        };
+    }
+    Err(io::Error::other("the settings link leads in a circle"))
 }
 
 /// Windows refuses for a moment while another process replaces or scans a file.

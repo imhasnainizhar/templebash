@@ -8,7 +8,10 @@ use tb_core::builtin;
 use tb_core::change::{Change, ColorSlot, TemplateEdit, ThemeEdit};
 use tb_core::id::{ArtId, TemplateId, ThemeId};
 use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
-use tb_core::template::{ArtSource, MAX_BOX_LINES, MAX_PIECES, PieceKind, Template};
+use tb_core::template::{
+    ArtSource, MAX_BOX_LINES, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y,
+    MAX_PIECES, PieceKind, Template,
+};
 use tb_core::theme::Theme;
 
 use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
@@ -43,6 +46,96 @@ impl State {
                 .collect(),
             settings: Arc::new(settings),
         }
+    }
+
+    /// These settings with what differs between `from` and `to` changed here too. The entries of
+    /// a list are told apart by id, so that what only someone else touched stays.
+    pub(crate) fn carry(&self, from: &Self, to: &Self) -> Self {
+        if self == from {
+            return to.clone();
+        }
+        let mut s = (*self.settings).clone();
+        let was = &*from.settings;
+        macro_rules! values {
+            ($($field:ident),*) => {
+                $(if was.$field != *$field {
+                    s.$field = $field.clone();
+                })*
+            };
+        }
+        // Every field is named, so that a new one cannot be forgotten.
+        let Settings {
+            version,
+            theme,
+            template,
+            font_size,
+            cursor,
+            start_screen,
+            window,
+            panes,
+            shell,
+            shortcuts,
+            setup_done,
+            own_themes,
+            own_templates,
+            own_art,
+        } = &*to.settings;
+        values!(version, theme, template, font_size, cursor, start_screen);
+        values!(window, panes, shell, setup_done);
+        carry_list(&mut s.shortcuts, &was.shortcuts, shortcuts, |k| k.action);
+        carry_list(&mut s.own_themes, &was.own_themes, own_themes, |t| {
+            t.id.clone()
+        });
+        carry_list(
+            &mut s.own_templates,
+            &was.own_templates,
+            own_templates,
+            |t| t.id.clone(),
+        );
+        carry_list(&mut s.own_art, &was.own_art, own_art, |a| a.id.clone());
+
+        let all = |state: &Self| state.originals.values().cloned().collect::<Vec<_>>();
+        let mut originals = all(self);
+        carry_list(&mut originals, &all(from), &all(to), |t| t.id.clone());
+        Self::loaded(s, originals)
+    }
+}
+
+/// Changes in `list` the entries that differ between `from` and `to`, found by `key`.
+fn carry_list<T: Clone + PartialEq, K: PartialEq>(
+    list: &mut Vec<T>,
+    from: &[T],
+    to: &[T],
+    key: impl Fn(&T) -> K,
+) {
+    let mut keys: Vec<K> = Vec::new();
+    for k in from.iter().chain(to).map(&key) {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    for k in keys {
+        let of = |items: &[T]| {
+            let found = items.iter().filter(|i| key(i) == k);
+            found.cloned().collect::<Vec<_>>()
+        };
+        let (was, now) = (of(from), of(to));
+        if was == now {
+            continue;
+        }
+        let at = match list.iter().position(|i| key(i) == k) {
+            // Someone else took this key while it was free: theirs stays.
+            Some(_) if was.is_empty() => continue,
+            Some(at) => at,
+            // Someone else removed what was only changed here.
+            None if !was.is_empty() && !now.is_empty() => continue,
+            None => {
+                let at = to.iter().position(|i| key(i) == k);
+                at.unwrap_or(list.len()).min(list.len())
+            }
+        };
+        list.retain(|i| key(i) != k);
+        list.splice(at..at, now);
     }
 }
 
@@ -90,6 +183,12 @@ fn clamp_values(s: &mut Settings) {
     };
     s.window.transparency = s.window.transparency.min(100);
     s.window.blur = s.window.blur.min(30);
+    for piece in s.own_templates.iter_mut().flat_map(|t| &mut t.pieces) {
+        piece.x = piece.x.min(MAX_PIECE_X);
+        piece.y = piece.y.min(MAX_PIECE_Y);
+        piece.width = piece.width.min(MAX_PIECE_WIDTH);
+        piece.height = piece.height.min(MAX_PIECE_HEIGHT);
+    }
 }
 
 fn free_id(wanted: &str, taken: impl Fn(&str) -> bool) -> String {

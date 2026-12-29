@@ -12,6 +12,9 @@ use crate::id::{TemplateId, ThemeId};
 use crate::template::{LineStyle, Template};
 use crate::theme::{CursorStyle, Theme};
 
+/// Goes up when something in the file changes its meaning or shape, or gains a field that older
+/// versions must not drop. A new list entry or enum value needs no new number: an older version
+/// skips it and writes it back (`tb-store`).
 pub const SETTINGS_VERSION: u32 = 1;
 pub const MIN_FONT_SIZE: u16 = 11;
 pub const MAX_FONT_SIZE: u16 = 22;

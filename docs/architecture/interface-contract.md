@@ -1,4 +1,4 @@
-Rev: 2 | Updated: 2026-12-28
+Rev: 3 | Updated: 2026-12-29
 
 # Interface contract
 
@@ -124,11 +124,24 @@ export_theme(&Theme) -> String
 import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::AddTheme
 ```
 
-- `apply` saves atomically before it returns. On `Err` nothing changed.
+- `apply` saves atomically before it returns. On `Err` nothing changed, except as below.
+- Processes that share the file take turns with a lock (`<file>.lock`, removed after each save; a
+  save waits at most 1 s for it). If another process wrote the file, `apply`, `undo` and `redo`
+  read it first and make only their own change to it. A file that turned damaged or newer is not
+  overwritten: the change is kept in memory and in the undo history, the call returns
+  `StoreError::Write`, and it is saved with the next change once the file reads again. So after an
+  `Err` the caller takes a new `snapshot`.
 - Changes of one kind to one target within 800 ms are one undo step (as in the preview).
 - Editing a built-in theme or template edits a copy, selects it, and reports its id (BR-set-05).
 - `SelectTheme` also takes the theme's template and cursor style.
 - Editing `Background`, `Text` or `Accent` recomputes the colours that depend on it, as `derive` in the preview does.
+- What a newer version of the same settings version added is not damage: list entries (shortcuts,
+  own themes, templates, art) and values (`theme`, `template`, cursor shape, pane line and colour,
+  shell) with a name this version does not know are left out, show as their defaults, and are
+  written back as they were. A new field on anything but art is still dropped on save, so it needs a new
+  `SETTINGS_VERSION`.
+- Piece `x`, `y`, `width` and `height` are limited to `template::MAX_PIECE_*`. A linked settings
+  file is followed, also when its target is not there yet or is damaged.
 - `LoadProblem`: `Damaged { kept_as, reason }`, `Newer { version: u32 }`, `Unreadable`. A missing
   file is not a problem. After `Newer` or `Unreadable` the file is left as it is and every change
   returns `StoreError::Write`.
