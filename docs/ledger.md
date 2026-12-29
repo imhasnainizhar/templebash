@@ -47,3 +47,4 @@ the project uses them), constraint (scope, limits).
 | U-38 | "let things and steps develop first then try to publish. currently do not waste your turns in it until all steps gets finished" | working | active, supersedes the publishing time in U-36 and U-37: build all steps first, publish after; the version numbers stay | docs/architecture/overview.md |
 | U-39 | "do not deploy other steps until these gets finished" | working | active | docs/session/state.md |
 | U-40 | "Accept font licences" (answer to: Do you accept the OFL and Ubuntu font licences for the Settings fonts in templebash?) | decision | active | release licence list (OFL-1.1, Ubuntu-font-1.0) |
+| U-41 | "Upload Bash code" (answer to: Do you want me to upload the unfinished built-in Bash code to your public templebash repository?) | decision | active: source upload only, not part of a release until the licence check | docs/session/state.md |
