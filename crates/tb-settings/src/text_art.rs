@@ -299,6 +299,26 @@ fn pending(
     }
     let ready = page.art.converted_revision == page.art.revision;
 
+    let good = |w: &Pending| matches!(page.art.converted.get(&w.file), Some(Ok(_)));
+    let count = page.art.pending.iter().filter(|w| good(w)).count();
+    ui.horizontal(|ui| {
+        let label = if count > 1 {
+            format!("Add {count} to the library")
+        } else {
+            "Add to the library".into()
+        };
+        if kit::button_if(ui, ready && count > 0, &label).clicked() {
+            add(settings, &page.art, out);
+            let kept = if count > 1 { "pictures" } else { "picture" };
+            page.say(format!("Added {count} {kept}."), false);
+            page.art.pending.clear();
+            page.art.converted.clear();
+        }
+        if kit::button(ui, "Cancel").clicked() {
+            page.art.pending.clear();
+            page.art.converted.clear();
+        }
+    });
     let mut dropped = None;
     for (i, waiting) in page.art.pending.iter_mut().enumerate() {
         ui.add_space(4.0);
@@ -331,26 +351,6 @@ fn pending(
         page.art.converted.remove(&gone.file);
         page.art.revision += 1;
     }
-    let good = |w: &Pending| matches!(page.art.converted.get(&w.file), Some(Ok(_)));
-    let count = page.art.pending.iter().filter(|w| good(w)).count();
-    ui.horizontal(|ui| {
-        let label = if count > 1 {
-            format!("Add {count} to the library")
-        } else {
-            "Add to the library".into()
-        };
-        if kit::button_if(ui, ready && count > 0, &label).clicked() {
-            add(settings, &page.art, out);
-            let kept = if count > 1 { "pictures" } else { "picture" };
-            page.say(format!("Added {count} {kept}."), false);
-            page.art.pending.clear();
-            page.art.converted.clear();
-        }
-        if kit::button(ui, "Cancel").clicked() {
-            page.art.pending.clear();
-            page.art.converted.clear();
-        }
-    });
 }
 
 /// `name` in lower case letters, digits and hyphens.
@@ -563,7 +563,9 @@ fn card(
 /// The piece on the theme's background, as large as the room allows.
 fn draw(ui: &mut Ui, art: &TextArt, colors: &ThemeColors) {
     let room = ui.available_width();
-    let wide = ((room - 12.0) / f32::from(art.columns.max(1))).clamp(1.0, 7.2);
+    // A tall piece is drawn smaller, so that what is below it stays in reach.
+    let fits = (room - 12.0) / f32::from(art.columns.max(1));
+    let wide = fits.min(150.0 / f32::from(art.rows.max(1))).clamp(1.0, 7.2);
     let tall = wide * 2.0;
     let size = vec2(room, f32::from(art.rows) * tall + 12.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
