@@ -111,6 +111,15 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             });
         },
     );
+    kit::group(ui, "Setup", |ui| {
+        if kit::button(ui, "Run setup again").clicked() {
+            out.push(Request::RunSetup);
+        }
+        kit::hint(
+            ui,
+            "Theme, start screen and Claude Code, one step at a time.",
+        );
+    });
     if font != settings.font_size {
         out.push(Request::Apply(Change::SetFontSize(font)));
     }
