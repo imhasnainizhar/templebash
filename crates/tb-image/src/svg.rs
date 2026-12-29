@@ -3,11 +3,12 @@
 //! The work an SVG can ask for is far larger than the file, so it is bounded before it is parsed
 //! into shapes (elements, nesting, copies made by `use`) and before it is drawn.
 
-use std::collections::HashMap;
+mod check;
+mod css;
 
 use image::RgbaImage;
 use resvg::tiny_skia;
-use resvg::usvg::roxmltree::{Document, Node, NodeId, ParsingOptions};
+use resvg::usvg::roxmltree::{Document, ParsingOptions};
 use resvg::usvg::{self, Group, ImageHrefResolver, Options, Resolvers, Tree};
 
 use crate::ImageError;
@@ -17,11 +18,7 @@ const CANVAS: f32 = 640.0;
 /// A picture that says it is larger than this is refused.
 const MAX_DECLARED: f32 = 10_000.0;
 const MAX_ELEMENTS: u32 = 100_000;
-/// Elements after every `use` has been copied out.
-const MAX_EXPANDED: u64 = 20_000;
-const MAX_DEPTH: usize = 64;
-const MAX_CLIPS_AND_MASKS: usize = 64;
-const MAX_STYLE_BYTES: usize = 64 * 1024;
+const MAX_DEPTH: u32 = 128;
 /// Units of drawing work, see [`cost`].
 const MAX_COST: u64 = 40_000;
 
@@ -38,12 +35,7 @@ pub(crate) fn render(bytes: &[u8]) -> Result<RgbaImage, ImageError> {
     }
     let text = std::str::from_utf8(bytes)
         .map_err(|_| ImageError::Svg("it is compressed or not UTF-8 text".into()))?;
-    // Entities can expand without end.
-    if text.contains("<!ENTITY") {
-        return Err(ImageError::Svg(
-            "entity declarations are not supported".into(),
-        ));
-    }
+    check::text(text)?;
     let xml = Document::parse_with_options(
         text,
         ParsingOptions {
@@ -53,10 +45,10 @@ pub(crate) fn render(bytes: &[u8]) -> Result<RgbaImage, ImageError> {
         },
     )
     .map_err(|e| ImageError::Svg(e.to_string()))?;
-    check(&xml)?;
+    check::document(&xml)?;
 
     let options = Options {
-        max_depth: MAX_DEPTH as u32 * 2,
+        max_depth: MAX_DEPTH,
         ..Options::default()
     };
     // The default resolvers read files.
@@ -93,111 +85,6 @@ fn say(error: usvg::Error) -> ImageError {
         usvg::Error::ElementsLimitReached => ImageError::TooComplex("too many elements"),
         other => ImageError::Svg(other.to_string()),
     }
-}
-
-/// Whether `value` of a `href` or a `url(...)` stays inside the file. `data:` is not loaded.
-fn inside(value: &str) -> bool {
-    let value = value.trim().trim_start_matches(['"', '\'']).trim_start();
-    value.is_empty() || value.starts_with('#') || value.starts_with("data:")
-}
-
-fn css_stays_inside(css: &str) -> bool {
-    let css = css.to_ascii_lowercase();
-    !css.contains("@import") && css.split("url(").skip(1).all(inside)
-}
-
-/// Refuses what reaches outside the file, and what would take too long to parse or draw.
-fn check(xml: &Document<'_>) -> Result<(), ImageError> {
-    let mut ids = HashMap::new();
-    let mut clips = 0;
-    let mut style = 0;
-    for node in xml.descendants() {
-        if node.is_text()
-            && node
-                .parent()
-                .is_some_and(|p| p.tag_name().name() == "style")
-        {
-            let css = node.text().unwrap_or_default();
-            style += css.len();
-            if !css_stays_inside(css) {
-                return Err(ImageError::Outside);
-            }
-        }
-        if !node.is_element() {
-            continue;
-        }
-        if node.ancestors().count() > MAX_DEPTH {
-            return Err(ImageError::TooComplex("elements are nested too deeply"));
-        }
-        match node.tag_name().name() {
-            // Each of these can multiply the drawing without bound.
-            "filter" => return Err(ImageError::TooComplex("filter effects are not supported")),
-            "pattern" => return Err(ImageError::TooComplex("patterns are not supported")),
-            "marker" => return Err(ImageError::TooComplex("markers are not supported")),
-            "clipPath" | "mask" => clips += 1,
-            _ => {}
-        }
-        for attribute in node.attributes() {
-            let value = attribute.value();
-            // A link is followed by a person, not loaded.
-            if attribute.name() == "href" && node.tag_name().name() != "a" && !inside(value) {
-                return Err(ImageError::Outside);
-            }
-            if !css_stays_inside(value) {
-                return Err(ImageError::Outside);
-            }
-        }
-        if let Some(id) = node.attribute("id") {
-            ids.entry(id).or_insert(node);
-        }
-    }
-    if clips > MAX_CLIPS_AND_MASKS {
-        return Err(ImageError::TooComplex("too many clip paths and masks"));
-    }
-    if style > MAX_STYLE_BYTES {
-        return Err(ImageError::TooComplex("the style sheet is too long"));
-    }
-    expanded(xml.root_element(), &ids, &mut HashMap::new(), 0)?;
-    Ok(())
-}
-
-/// How many elements `node` becomes when every `use` is replaced by what it names. `None` in
-/// `seen` marks one that is being counted: a loop, which the parser drops.
-fn expanded<'a>(
-    node: Node<'a, 'a>,
-    ids: &HashMap<&'a str, Node<'a, 'a>>,
-    seen: &mut HashMap<NodeId, Option<u64>>,
-    depth: usize,
-) -> Result<u64, ImageError> {
-    if let Some(count) = seen.get(&node.id()) {
-        return Ok(count.unwrap_or(0));
-    }
-    if depth > MAX_DEPTH {
-        return Err(ImageError::TooComplex("elements are nested too deeply"));
-    }
-    seen.insert(node.id(), None);
-    let mut count = 1u64;
-    let mut add = |more: u64| {
-        count = count.saturating_add(more);
-        if count > MAX_EXPANDED {
-            return Err(ImageError::TooComplex("too many elements"));
-        }
-        Ok(())
-    };
-    for child in node.children().filter(Node::is_element) {
-        add(expanded(child, ids, seen, depth + 1)?)?;
-    }
-    if node.tag_name().name() == "use" {
-        let target = node
-            .attributes()
-            .find(|a| a.name() == "href")
-            .and_then(|a| ids.get(a.value().trim().strip_prefix('#')?));
-        if let Some(&target) = target {
-            add(expanded(target, ids, seen, depth + 1)?)?;
-        }
-    }
-    seen.insert(node.id(), Some(count));
-    Ok(count)
 }
 
 /// Adds up the work of drawing `group`, and stops as soon as it is too much. A clip path or a mask
