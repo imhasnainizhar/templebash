@@ -312,7 +312,12 @@ impl SettingsUi {
             ui.painter().rect_filled(rect, 0.0, kit::LINE);
         };
         line(ui);
-        let footer = if short { 0.0 } else { 28.0 };
+        // A very low window keeps the room for the section, unless there is something to say.
+        let footer = if short && self.message.is_none() {
+            0.0
+        } else {
+            28.0
+        };
         // Where there is no room for the list at the side, it is a row under the title. In a very
         // low window that row scrolls with the section.
         let mut top = title + 1.0;
@@ -395,16 +400,16 @@ impl SettingsUi {
                     .max_rect(foot.shrink2(vec2(12.0, 2.0)))
                     .layout(Layout::left_to_right(Align::Center)),
             );
-            let (text, warning) = if self.section == Section::Plugins {
+            // Plugins keeps its Cancel button here whatever the line says.
+            let usual = if self.section == Section::Plugins {
                 plugins_view::footer(&mut child, &self.plugins, out)
             } else {
-                self.message.clone().unwrap_or_else(|| {
-                    (
-                        "Changes apply at once and are saved. Esc closes.".into(),
-                        false,
-                    )
-                })
+                (
+                    "Changes apply at once and are saved. Esc closes.".into(),
+                    false,
+                )
             };
+            let (text, warning) = self.message.clone().unwrap_or(usual);
             let ink = if warning { kit::WARN } else { kit::DIM };
             let text = egui::RichText::new(text).size(12.0).color(ink);
             child.add(egui::Label::new(text).truncate());
