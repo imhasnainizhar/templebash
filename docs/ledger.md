@@ -51,3 +51,4 @@ the project uses them), constraint (scope, limits).
 | U-42 | "Accept and publish 0.4.0" (answer to: Do you accept the Bitstream Vera licence for the Hack font, and should I publish templebash 0.4.0 as a public pre-release on GitHub?) | decision | active | docs/session/state.md |
 | U-43 | "merge code to main and then release" | decision | active, for the 0.4.0 code: lifts "never merge" for it | docs/session/state.md |
 | U-44 | "Rewrite under my name" (answer to: Should I rewrite the history of main and force-push it so all 296 commits carry your name?) | working | active: author and committer are Hasnain Izhar with the GitHub no-reply address, for main and all later commits; co-author lines kept | git config of the repository |
+| U-45 | "only rewrite 100 under my name. keep other on your side" | working | active, supersedes U-44 for the history of main: the newest 100 of the 296 commits under the user, the other 196 stay under Claude | git history of main |
