@@ -39,6 +39,11 @@ impl MenuWindow {
         self.events.push(event);
     }
 
+    /// Forgets what egui made, for a graphics device that is gone. The next frame makes it anew.
+    pub fn drop_gui(&mut self) {
+        self.gui = None;
+    }
+
     /// Runs egui for a frame of a window of `size` pixels. Returns what was chosen; `again` is
     /// when egui wants the next frame.
     pub fn frame(

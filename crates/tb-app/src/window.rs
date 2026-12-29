@@ -45,6 +45,8 @@ struct Pointer {
 pub struct Window {
     // Before `window`, so that the surface goes first.
     renderer: Renderer,
+    /// The graphics device that the painters of Settings and the menu were made on.
+    device: u64,
     window: Arc<winit::window::Window>,
     pub terminal: Terminal,
     pub settings: SettingsWindow,
@@ -137,6 +139,7 @@ impl Window {
         let blur = can_blur(event_loop);
         let settings = SettingsWindow::new(Arc::new(settings.clone()), blur, reduced_motion);
         let mut opened = Self {
+            device: renderer.device_generation(),
             renderer,
             window,
             terminal,
@@ -471,6 +474,12 @@ impl Window {
     }
 
     fn draw(&mut self) -> Vec<Effect> {
+        // A lost device was replaced: what egui made on the old one must not be painted with.
+        let device = self.renderer.device_generation();
+        if std::mem::replace(&mut self.device, device) != device {
+            self.settings.drop_gui();
+            self.menu.drop_gui();
+        }
         let size = self.window.inner_size();
         let mut menu_again = None;
         let chosen = self.menu.frame(

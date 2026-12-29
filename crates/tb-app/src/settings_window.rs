@@ -105,6 +105,12 @@ impl SettingsWindow {
         self.ui.is_open()
     }
 
+    /// Forgets what egui made, for a graphics device that is gone. What Settings shows and what
+    /// was typed into it stay, and the next frame draws it anew.
+    pub fn drop_gui(&mut self) {
+        self.gui = None;
+    }
+
     /// What Settings asked for since the last call.
     pub fn take_requests(&mut self) -> Vec<Request> {
         std::mem::take(&mut self.requests)
