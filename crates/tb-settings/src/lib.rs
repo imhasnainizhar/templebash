@@ -3,6 +3,7 @@
 mod cursor;
 mod kit;
 mod shortcuts;
+mod text_art;
 mod themes;
 mod window;
 
@@ -16,6 +17,7 @@ use tb_core::input::{Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
 
 pub use egui;
+pub use text_art::{ArtJob, ArtOptions, ArtPaint, ArtStyle, PREVIEW_ID};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Section {
@@ -32,7 +34,8 @@ pub enum Section {
 type Show = fn(&mut Ui, &mut SettingsUi, &Settings, &mut Vec<Request>);
 
 /// The sections there are, in the order of the list. A new one is a line here.
-const SECTIONS: [(Section, &str, Show); 4] = [
+const SECTIONS: [(Section, &str, Show); 5] = [
+    (Section::TextArt, "Text art", text_art::show),
     (Section::Themes, "Themes", themes::show),
     (Section::Cursor, "Cursor", cursor::show),
     (Section::Window, "Window", window::show),
@@ -79,6 +82,7 @@ pub struct SettingsUi {
     section: Section,
     environment: Environment,
     typing: kit::Typing,
+    art: text_art::State,
     /// The shortcut that waits for its new keys.
     capture: Option<Action>,
     /// What happened last, and whether it is a warning.
