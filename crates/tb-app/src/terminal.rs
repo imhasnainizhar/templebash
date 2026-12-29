@@ -22,6 +22,8 @@ use tb_core::grid::GridSnapshot;
 use tb_core::id::{ThemeId, ViewId};
 use tb_core::input::{Key, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseKind};
 use tb_core::settings::PaneStyle;
+use tb_core::template::Field;
+use tb_core::theme::Theme;
 use tb_panes::{DividerId, SplitDirection, TabId, Workspace};
 use tb_settings::PluginTool;
 use tb_settings::context_menu::ContextMenu;
@@ -168,6 +170,10 @@ pub struct Terminal {
     preedit: String,
     /// The theme in use, for the menus to mark.
     theme: ThemeId,
+    /// The theme the start screen was drawn in.
+    start_theme: Option<Theme>,
+    /// What the system said for the start screen.
+    start_values: HashMap<Field, String>,
     /// The line the `/` menu follows.
     slash: Option<slash::Slash>,
     /// The right-click menu.
@@ -205,6 +211,8 @@ impl Terminal {
             style: PaneStyle::default(),
             preedit: String::new(),
             theme: tb_core::builtin::themes()[1].id.clone(),
+            start_theme: None,
+            start_values: HashMap::new(),
             slash: None,
             menu: ContextMenu::default(),
             menu_tab: None,

@@ -62,6 +62,9 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 - Colours stay unresolved: `Default`, `Indexed(0..=255)` (0 to 15 are `ThemeColors::ansi`), `Rgb`,
   `Role` (chrome only), `Surface`, `SurfaceHigh`. The renderer resolves them, so a theme change
   needs no new snapshot. `tb-term` turns colours a program redefined (OSC 4, 10, 11) into `Rgb`.
+- The start screen's accent and faint are `Rgb`, the theme's own. A theme change before the first
+  command draws it again (on Windows, where rows must not move, only recolours it); after a command
+  what is drawn keeps those colours.
 - `Attrs`: bold, dim, italic, strikeout, inverse, hidden. Underline is separate, with its own colour.
 - A wide character is a `Wide` cell then a `Spacer` cell. Combining marks are in `combining`.
 - Cursor: `pos`, `visible`, and `shape`/`blink` only when the program asked.
@@ -77,6 +80,8 @@ view.send_key(&KeyEvent) -> Result<(), TermError>
 view.send_mouse(&MouseEvent) -> Result<MouseOutcome, TermError>   // SentToProgram | Handled | Ignored
 view.paste_needs_confirmation(&str) -> bool
 view.paste(&str) -> Result<(), TermError>
+view.open_with(compose), reopen_with(compose), has_opening()   // start screen, until a command runs
+view.recolor_opening(&[(Rgb, Rgb)])              // its fixed colours, where it stands
 view.feed_output(&[u8])                          // start screen; the shell does not see it
 view.has_program_output()                        // the program has printed something to see
 view.resize(GridSize), scroll(i32), scroll_to_bottom(), selection_text(), clear_selection()

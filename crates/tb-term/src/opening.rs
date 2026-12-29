@@ -7,6 +7,9 @@ use alacritty_terminal::grid::{Dimensions, Row};
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::{Cell, Flags, Hyperlink};
+use alacritty_terminal::vte;
+use alacritty_terminal::vte::ansi::Color;
+use tb_core::color::Rgb;
 use tb_core::geom::GridSize;
 
 use crate::View;
@@ -34,12 +37,12 @@ impl View {
     /// [`Self::poll_events`].
     ///
     /// Not composed again on Windows: ConPTY places the cursor by row number, so rows must not
-    /// move under it.
+    /// move under it. [`Self::recolor_opening`] still works there.
     pub fn open_with(&mut self, compose: impl FnMut(GridSize) -> Vec<u8> + Send + 'static) {
         let mut compose: Compose = Box::new(compose);
         let bytes = compose(self.size());
         let drawn = self.draw_opening(&bytes);
-        self.opening = cfg!(unix).then_some(Opening {
+        self.opening = Some(Opening {
             compose,
             drawn,
             resized: false,
@@ -47,7 +50,44 @@ impl View {
         });
     }
 
-    /// True while the view still has its opening block to lay out: no command has run.
+    /// Gives the fixed colours of the opening block others, where it stands: each `(from, to)`.
+    /// Does nothing once a command has run.
+    pub fn recolor_opening(&mut self, colors: &[(Rgb, Rgb)]) {
+        if self.opening.is_none() {
+            return;
+        }
+        let grid = self.term.grid_mut();
+        let mut inside = false;
+        let mut wrapped = false;
+        for line in -(grid.history_size() as i32)..grid.screen_lines() as i32 {
+            let row = &mut grid[Line(line)];
+            inside = tagged(row) || (inside && wrapped);
+            wrapped = wraps(row);
+            if !inside {
+                continue;
+            }
+            for col in 0..grid.columns() {
+                let cell = &mut grid[Line(line)][Column(col)];
+                let Color::Spec(spec) = cell.fg else {
+                    continue;
+                };
+                let was = Rgb {
+                    r: spec.r,
+                    g: spec.g,
+                    b: spec.b,
+                };
+                if let Some(&(_, to)) = colors.iter().find(|(from, _)| *from == was) {
+                    cell.fg = Color::Spec(vte::ansi::Rgb {
+                        r: to.r,
+                        g: to.g,
+                        b: to.b,
+                    });
+                }
+            }
+        }
+    }
+
+    /// True while no command has run since the view opened with its block.
     pub fn has_opening(&self) -> bool {
         self.opening.is_some()
     }
@@ -55,6 +95,9 @@ impl View {
     /// Draws another block in place of the one the view opened with, at once. Does nothing once a
     /// command has run, and never on Windows.
     pub fn reopen_with(&mut self, compose: impl FnMut(GridSize) -> Vec<u8> + Send + 'static) {
+        if cfg!(windows) {
+            return;
+        }
         if let Some(opening) = &mut self.opening {
             opening.compose = Box::new(compose);
             self.redraw_opening();
@@ -67,6 +110,9 @@ impl View {
     }
 
     pub(crate) fn opening_resized(&mut self) {
+        if cfg!(windows) {
+            return;
+        }
         if let Some(opening) = &mut self.opening {
             opening.resized = true;
             opening.due = Some(Instant::now() + SETTLE);

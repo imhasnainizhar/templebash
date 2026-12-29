@@ -30,8 +30,37 @@ impl Terminal {
             return;
         };
         let size = view.snapshot().size();
-        view.open_with(composer(settings, size, &program));
+        view.open_with(composer(settings, size, &program, &mut self.start_values));
+        self.start_theme = settings.find_theme(&settings.theme).cloned();
         self.dirty = true;
+    }
+
+    /// Gives the start screen the colours of a theme chosen or edited before any command ran. What
+    /// is above a command keeps its colours: accent and faint text are fixed ones.
+    pub fn retheme_start_screen(&mut self, settings: &Settings) {
+        let theme = settings.find_theme(&settings.theme);
+        let (Some(theme), Some(old)) = (theme, &self.start_theme) else {
+            return;
+        };
+        if theme == old {
+            return;
+        }
+        // On Windows the rows must not move: only the colours change where they stand.
+        if cfg!(windows) {
+            let changed = [
+                (old.colors.accent, theme.colors.accent),
+                (old.colors.faint, theme.colors.faint),
+            ];
+            for session in self.tabs.sessions.values_mut() {
+                if let Some(view) = session.view_mut() {
+                    view.recolor_opening(&changed);
+                }
+            }
+            self.start_theme = Some(theme.clone());
+            self.dirty = true;
+        } else {
+            self.redraw_start_screen(settings);
+        }
     }
 
     /// Lays out the start screen that the settings name now, in the view that has it and has run
@@ -45,24 +74,27 @@ impl Terminal {
             .filter_map(Session::view_mut);
         if let Some(view) = views.find(|v| v.has_opening()) {
             let size = view.snapshot().size();
-            view.reopen_with(composer(settings, size, &program));
+            view.reopen_with(composer(settings, size, &program, &mut self.start_values));
+            self.start_theme = settings.find_theme(&settings.theme).cloned();
             self.dirty = true;
         }
     }
 }
 
-/// What the view opens with at a given size: nothing when the start screen is off.
+/// What the view opens with at a given size: nothing when the start screen is off. What the system
+/// said is kept in `known`, so that another theme does not ask it again.
 fn composer(
     settings: &Settings,
     size: GridSize,
     program: &std::path::Path,
+    known: &mut HashMap<Field, String>,
 ) -> impl FnMut(GridSize) -> Vec<u8> + Send + use<> {
     let template = settings.find_template(&settings.template);
     let theme = settings.find_theme(&settings.theme);
     let found = template.zip(theme).filter(|_| settings.start_screen);
     let mut shown = found.map(|(template, theme)| {
         // Read once: asking the system again could keep a resize waiting.
-        let values = values(template, &theme.name, size, program);
+        let values = values(template, &theme.name, size, program, known);
         (template.clone(), theme.clone(), values)
     });
     let own_art = settings.own_art.clone();
@@ -111,6 +143,7 @@ fn values(
     theme: &str,
     size: GridSize,
     shell: &std::path::Path,
+    known: &mut HashMap<Field, String>,
 ) -> HashMap<Field, String> {
     let fields = template
         .pieces
@@ -124,7 +157,9 @@ fn values(
             LineValue::Field(field) => Some(field),
             LineValue::Text(_) => None,
         });
-    let mut values = system::read(fields, shell);
+    let unknown: Vec<Field> = fields.filter(|f| !known.contains_key(f)).collect();
+    known.extend(system::read(unknown.into_iter(), shell));
+    let mut values = known.clone();
     values.insert(Field::App, env!("CARGO_PKG_VERSION").into());
     values.insert(Field::ThemeName, theme.into());
     values.insert(Field::TerminalSize, size_text(size));
@@ -145,21 +180,21 @@ fn nearest(colors: &ThemeColors, color: Rgb, among: &[u8]) -> u8 {
     among.iter().copied().min_by_key(distance).unwrap_or(0)
 }
 
-/// Only the default colours and the 16 of the palette, so that another theme recolours the text.
+/// Accent and faint are the theme's exact colours. The rest is the default colour or one of the
+/// palette's, which another theme recolours.
 fn style(cell: Cell, colors: &ThemeColors) -> String {
     let mut style = String::from("\x1b[0");
     if cell.bold {
         style.push_str(";1");
     }
+    let mut exact = |color: Rgb| {
+        let _ = write!(style, ";38;2;{};{};{}", color.r, color.g, color.b);
+    };
     match cell.role {
         ColorRole::Text => {}
+        ColorRole::Accent => exact(colors.accent),
+        ColorRole::Faint => exact(colors.faint),
         ColorRole::Dim => style.push_str(";90"),
-        // No palette entry is the border colour; faded grey is the closest.
-        ColorRole::Faint => style.push_str(";2;90"),
-        ColorRole::Accent => {
-            let index = nearest(colors, colors.accent, &[1, 2, 3, 4, 5, 6]);
-            let _ = write!(style, ";3{index}");
-        }
         ColorRole::Red => style.push_str(";31"),
         ColorRole::Green => style.push_str(";32"),
         ColorRole::Yellow => style.push_str(";33"),
