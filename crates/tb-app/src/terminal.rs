@@ -580,6 +580,7 @@ fn area(window: GridSize, top_bar: bool) -> GridSize {
 mod tests {
     mod menus;
     mod review;
+    mod slash;
     mod splits;
     mod tabs;
 

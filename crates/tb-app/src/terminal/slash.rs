@@ -267,9 +267,10 @@ impl Terminal {
 
     /// A key while the line is followed. `None` when the shell must get it too.
     pub(super) fn slash_key(&mut self, event: &KeyEvent) -> Option<Vec<Effect>> {
+        // A list that is not on screen takes no key.
+        let shown = self.placed().is_some();
         let slash = self.slash.as_mut()?;
         let entries = slash.entries(&self.theme);
-        let shown = !entries.is_empty();
         let plain = event.mods.is_empty() || event.mods == Modifiers::SHIFT;
         self.dirty = true;
         match event.key {
@@ -373,11 +374,7 @@ impl Terminal {
         let layout = self.tabs.panes.layout();
         let pane = layout.panes.iter().find(|p| p.view == slash.view)?;
         let view = self.tabs.sessions.get(&slash.view)?.view()?;
-        let room = self.size.rows.saturating_sub(self.top() + 1);
-        let shown = u16::try_from(count)
-            .unwrap_or(u16::MAX)
-            .min(room.saturating_sub(AROUND));
-        if shown == 0 {
+        if count == 0 {
             return None;
         }
         let cols = pane
@@ -386,15 +383,31 @@ impl Terminal {
             .cols
             .clamp(*WIDTH.start(), *WIDTH.end())
             .min(self.size.cols);
-        let rows = shown + AROUND;
-        // Above the prompt line, else below it, else as low as it fits.
-        let line = pane.inner.origin.row + self.top() + view.snapshot().cursor.pos.row;
-        let bottom = self.size.rows.saturating_sub(1);
-        let row = match line.checked_sub(rows) {
-            Some(above) if above >= self.top() => above,
-            _ if line + 1 + rows <= bottom => line + 1,
-            _ => bottom.saturating_sub(rows),
+        // The typed line is never covered: the list shortens and scrolls.
+        let cursor = view.snapshot().cursor.pos;
+        let line = pane.inner.origin.row + self.top() + cursor.row;
+        // A line that has wrapped starts higher up.
+        let typed = u16::try_from(slash.typed.chars().count()).unwrap_or(u16::MAX);
+        let wrapped = typed
+            .saturating_sub(cursor.col)
+            .div_ceil(pane.inner.size.cols.max(1));
+        let first_line = line.saturating_sub(wrapped);
+        let above = first_line.saturating_sub(self.top());
+        let below = self.size.rows.saturating_sub(line + 2);
+        let wanted = u16::try_from(count)
+            .unwrap_or(u16::MAX)
+            .saturating_add(AROUND);
+        // Above it, else below it, else the side with more room.
+        let (row, rows) = if wanted <= above {
+            (first_line - wanted, wanted)
+        } else if wanted <= below {
+            (line + 1, wanted)
+        } else if above >= below {
+            (self.top(), above)
+        } else {
+            (line + 1, below)
         };
+        let shown = rows.checked_sub(AROUND).filter(|&shown| shown > 0)?;
         let col = pane.inner.origin.col.min(self.size.cols - cols);
         let selected = slash.selected.min(count - 1);
         Some(Placed {
