@@ -122,9 +122,9 @@ impl Canvas {
     fn blit(&mut self, other: &Self, col: u16, row: u16) {
         for (y, cells) in other.rows.iter().enumerate() {
             for (x, &cell) in cells.iter().enumerate() {
-                let x = col + x as u16;
+                let x = col.saturating_add(x as u16);
                 if x < self.width {
-                    self.set(x, row + y as u16, cell);
+                    self.set(x, row.saturating_add(y as u16), cell);
                 }
             }
         }

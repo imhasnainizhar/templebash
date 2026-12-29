@@ -66,16 +66,16 @@ fn design_rows(piece: &Piece) -> u16 {
         PieceKind::Art { .. } => piece.height,
         PieceKind::Text(text) => {
             let border = if text.border == LineStyle::None { 0 } else { 2 };
-            piece.height.max(text.lines.len() as u16 + border)
+            piece.height.max((text.lines.len() as u16).saturating_add(border))
         }
     }
 }
 
 fn overlaps(a: CellRect, b: CellRect) -> bool {
-    a.origin.col < b.origin.col + b.size.cols
-        && b.origin.col < a.origin.col + a.size.cols
-        && a.origin.row < b.origin.row + b.size.rows
-        && b.origin.row < a.origin.row + a.size.rows
+    a.origin.col < b.origin.col.saturating_add(b.size.cols)
+        && b.origin.col < a.origin.col.saturating_add(a.size.cols)
+        && a.origin.row < b.origin.row.saturating_add(b.size.rows)
+        && b.origin.row < a.origin.row.saturating_add(a.size.rows)
 }
 
 /// Like [`arrange`], for pieces whose size depends on the room they get. `size` is asked how large
@@ -126,8 +126,10 @@ pub fn place(
                     continue;
                 };
                 // Art that the template centres stays centred at its own width.
-                if (piece.x + piece.width / 2).abs_diff(DESIGN_COLUMNS / 2) <= 2 {
-                    col = (col + scale(piece.width) / 2).saturating_sub(size.cols / 2);
+                if piece.x.saturating_add(piece.width / 2).abs_diff(DESIGN_COLUMNS / 2) <= 2 {
+                    col = col
+                        .saturating_add(scale(piece.width) / 2)
+                        .saturating_sub(size.cols / 2);
                 }
                 col = col.min(wide.saturating_sub(size.cols));
                 size
@@ -144,13 +146,14 @@ pub fn place(
                         continue;
                     }
                     if piece.x >= art.x {
-                        let after = col.max(rect.origin.col + rect.size.cols + 2);
+                        let end = rect.origin.col.saturating_add(rect.size.cols);
+                        let after = col.max(end.saturating_add(2));
                         let room = width.min(wide.saturating_sub(after));
                         if room >= BESIDE {
                             (col, width) = (after, room);
                         }
                     } else {
-                        let room = rect.origin.col.saturating_sub(col + 2);
+                        let room = rect.origin.col.saturating_sub(col.saturating_add(2));
                         if room >= BESIDE {
                             width = width.min(room);
                         }
@@ -162,9 +165,11 @@ pub fn place(
                 // Boxes that touch in the template stay touching, however tall they turn out.
                 let above = placed
                     .iter()
-                    .find(|(p, _)| !is_art(p) && p.x == piece.x && p.y + design_rows(p) == piece.y);
+                    .find(|(p, _)| {
+                        !is_art(p) && p.x == piece.x && p.y.saturating_add(design_rows(p)) == piece.y
+                    });
                 if let Some((_, rect)) = above {
-                    row = rect.origin.row + rect.size.rows;
+                    row = rect.origin.row.saturating_add(rect.size.rows);
                 }
                 size
             };
@@ -173,7 +178,8 @@ pub fn place(
                 size,
             };
             while let Some(&(other, hit)) = placed.iter().find(|(_, r)| overlaps(rect, *r)) {
-                rect.origin.row = hit.origin.row + hit.size.rows + u16::from(is_art(other));
+                let below = hit.origin.row.saturating_add(hit.size.rows);
+                rect.origin.row = below.saturating_add(u16::from(is_art(other)));
             }
             placed.push((piece, rect));
         }
@@ -182,7 +188,7 @@ pub fn place(
     placed
         .into_iter()
         .map(|(piece, mut rect)| {
-            rect.origin.col += area.left;
+            rect.origin.col = rect.origin.col.saturating_add(area.left);
             Placed {
                 piece: piece.id.clone(),
                 rect,

@@ -8,7 +8,10 @@ use tb_core::builtin;
 use tb_core::change::{Change, ColorSlot, TemplateEdit, ThemeEdit};
 use tb_core::id::{ArtId, TemplateId, ThemeId};
 use tb_core::settings::{MAX_FONT_SIZE, MIN_FONT_SIZE, Settings};
-use tb_core::template::{ArtSource, MAX_BOX_LINES, MAX_PIECES, PieceKind, Template};
+use tb_core::template::{
+    ArtSource, MAX_BOX_LINES, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y,
+    MAX_PIECES, PieceKind, Template,
+};
 use tb_core::theme::Theme;
 
 use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
@@ -90,6 +93,12 @@ fn clamp_values(s: &mut Settings) {
     };
     s.window.transparency = s.window.transparency.min(100);
     s.window.blur = s.window.blur.min(30);
+    for piece in s.own_templates.iter_mut().flat_map(|t| &mut t.pieces) {
+        piece.x = piece.x.min(MAX_PIECE_X);
+        piece.y = piece.y.min(MAX_PIECE_Y);
+        piece.width = piece.width.min(MAX_PIECE_WIDTH);
+        piece.height = piece.height.min(MAX_PIECE_HEIGHT);
+    }
 }
 
 fn free_id(wanted: &str, taken: impl Fn(&str) -> bool) -> String {
