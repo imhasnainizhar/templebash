@@ -106,7 +106,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                 preview(ui, settings, settings.panes);
                 kit::hint(
                     ui,
-                    "Lines go between split panes. The pane in use is drawn in the accent.",
+                    "Lines go between split views. The view in use is drawn in the accent.",
                 );
             });
         },

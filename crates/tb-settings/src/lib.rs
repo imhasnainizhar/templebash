@@ -272,8 +272,8 @@ impl SettingsUi {
                     Stroke::new(1.0, kit::EDGE),
                     StrokeKind::Inside,
                 );
-                // Clicks on the window's own background stay in it.
-                ui.allocate_rect(rect, Sense::click());
+                // Clicks on the window's own background stay in it. It is not a Tab stop.
+                ui.allocate_rect(rect, Sense::CLICK);
                 let mut inside = ui.new_child(
                     UiBuilder::new()
                         .max_rect(rect.shrink(1.0))
@@ -317,12 +317,7 @@ impl SettingsUi {
         if narrow && !short {
             let strip = Rect::from_min_max(Pos2::new(whole.left(), top), whole.max);
             let mut row = ui.new_child(UiBuilder::new().max_rect(strip));
-            row.add_space(4.0);
-            row.horizontal_wrapped(|ui| {
-                ui.add_space(6.0);
-                self.sections(ui);
-            });
-            row.add_space(4.0);
+            self.section_row(&mut row);
             line(&mut row);
             top = row.min_rect().bottom();
         }
@@ -361,11 +356,7 @@ impl SettingsUi {
             .show(&mut content, |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 if narrow && short {
-                    ui.add_space(4.0);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.add_space(6.0);
-                        self.sections(ui);
-                    });
+                    self.section_row(ui);
                 }
                 let side = if narrow { 8 } else { 16 };
                 egui::Frame::new()
@@ -412,7 +403,7 @@ impl SettingsUi {
     /// The title, undo, redo and close. Dragging it moves the window. Returns its lower edge.
     fn title_bar(&mut self, ui: &mut Ui, history: History, out: &mut Vec<Request>) -> f32 {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::hover());
-        let drag = ui.interact(rect, egui::Id::unique("settings title"), Sense::drag());
+        let drag = ui.interact(rect, egui::Id::unique("settings title"), Sense::DRAG);
         self.moved += drag.drag_delta();
         ui.painter().text(
             rect.left_center() + vec2(12.0, 0.0),
@@ -424,27 +415,42 @@ impl SettingsUi {
         let mut bar = ui.new_child(
             UiBuilder::new()
                 .max_rect(rect.shrink2(vec2(6.0, 4.0)))
-                .layout(Layout::right_to_left(Align::Center)),
+                .layout(Layout::left_to_right(Align::Center)),
         );
         bar.spacing_mut().item_spacing.x = 6.0;
+        kit::push_right(&mut bar, &["Undo", "Redo", "×"]);
+        let z = |mods| {
+            let key = Key::Char('z');
+            shortcuts::chord_name(KeyChord { key, mods })
+        };
+        let undo = kit::button_if(&mut bar, history.can_undo, "Undo");
+        if undo.on_hover_text(z(COMMAND)).clicked() {
+            out.push(Request::Undo);
+        }
+        let redo = kit::button_if(&mut bar, history.can_redo, "Redo");
+        if redo.on_hover_text(z(COMMAND | Modifiers::SHIFT)).clicked() {
+            out.push(Request::Redo);
+        }
         let close = kit::button(&mut bar, "×");
         close.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close settings"));
         if close.on_hover_text("Close (Esc)").clicked() {
             self.close();
         }
-        let redo = kit::button_if(&mut bar, history.can_redo, "Redo");
-        let z = |mods| {
-            let key = Key::Char('z');
-            shortcuts::chord_name(KeyChord { key, mods })
-        };
-        if redo.on_hover_text(z(COMMAND | Modifiers::SHIFT)).clicked() {
-            out.push(Request::Redo);
-        }
-        let undo = kit::button_if(&mut bar, history.can_undo, "Undo");
-        if undo.on_hover_text(z(COMMAND)).clicked() {
-            out.push(Request::Undo);
-        }
         rect.bottom()
+    }
+
+    /// The sections in one row, which scrolls sideways where they do not all fit.
+    fn section_row(&mut self, ui: &mut Ui) {
+        ui.scope(|ui| {
+            // The wheel scrolls the row too.
+            ui.style_mut().always_scroll_the_only_direction = true;
+            kit::sideways(ui, "settings sections", |ui| {
+                // Inside the scroll area, so that the ring is not cut off.
+                egui::Frame::new()
+                    .inner_margin(egui::Margin::symmetric(6, 4))
+                    .show(ui, |ui| ui.horizontal(|ui| self.sections(ui)));
+            });
+        });
     }
 
     /// The list of sections. The open one has the keyboard when Settings opens.

@@ -10,7 +10,6 @@ use tb_core::settings::Settings;
 use crate::kit;
 use crate::{Request, SettingsUi};
 
-/// The actions that do something. Menus join when they exist.
 fn listed() -> Vec<Action> {
     use Action::*;
     use Direction::{Down, Left, Right, Up};
@@ -33,12 +32,12 @@ pub fn action_name(action: Action) -> String {
     match action {
         Action::NewTab => "New tab".into(),
         Action::NewWindow => "New window".into(),
-        Action::CloseView => "Close pane or tab".into(),
+        Action::CloseView => "Close view or tab".into(),
         Action::SplitRight => "Split right".into(),
         Action::SplitDown => "Split down".into(),
-        Action::Focus(d) => format!("Go to the pane {}", side(d)),
-        Action::Swap(d) => format!("Swap with the pane {}", side(d)),
-        Action::ResizeView(d) => format!("Resize the pane {}", side(d)),
+        Action::Focus(d) => format!("Go to the view {}", side(d)),
+        Action::Swap(d) => format!("Swap with the view {}", side(d)),
+        Action::ResizeView(d) => format!("Resize the view {}", side(d)),
         Action::SelectTab(n) => format!("Go to tab {n}"),
         Action::Copy => "Copy".into(),
         Action::Paste => "Paste".into(),

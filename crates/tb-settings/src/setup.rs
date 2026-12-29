@@ -151,7 +151,7 @@ impl SettingsUi {
                 let edge = Stroke::new(1.0, kit::EDGE);
                 ui.painter()
                     .rect(rect, 0.0, kit::BG, edge, StrokeKind::Inside);
-                ui.allocate_rect(rect, Sense::click());
+                ui.allocate_rect(rect, Sense::CLICK);
                 let split = |top: f32, bottom: f32| {
                     Rect::from_min_max(pos2(rect.left(), top), pos2(rect.right(), bottom))
                 };
@@ -220,25 +220,24 @@ fn footer(ui: &mut Ui, state: &mut State, settings: &Settings, out: &mut Vec<Req
     {
         state.go(back);
     }
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let next = if state.step == Step::Claude {
-            "Finish"
-        } else {
-            "Next"
-        };
-        let response = kit::button(ui, next);
-        if std::mem::take(&mut state.fresh) {
-            response.request_focus();
-        }
-        if response.clicked() {
-            state.leave(settings, true, out)
-        } else if kit::button(ui, "Skip this step").clicked() {
-            state.leave(settings, false, out)
-        } else {
-            true
-        }
-    })
-    .inner
+    let next = if state.step == Step::Claude {
+        "Finish"
+    } else {
+        "Next"
+    };
+    kit::push_right(ui, &["Skip this step", next]);
+    let skip = kit::button(ui, "Skip this step");
+    let response = kit::button(ui, next);
+    if std::mem::take(&mut state.fresh) {
+        response.request_focus();
+    }
+    if response.clicked() {
+        state.leave(settings, true, out)
+    } else if skip.clicked() {
+        state.leave(settings, false, out)
+    } else {
+        true
+    }
 }
 
 fn all_themes(settings: &Settings) -> impl Iterator<Item = &Theme> {

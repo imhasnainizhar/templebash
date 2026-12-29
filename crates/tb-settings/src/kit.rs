@@ -11,7 +11,8 @@ pub const TEXT: Color32 = Color32::from_rgb(0xe4, 0xe4, 0xe4);
 pub const DIM: Color32 = Color32::from_rgb(0xa6, 0xa6, 0xa6);
 pub const LINE: Color32 = Color32::from_rgb(0x3a, 0x3a, 0x3a);
 pub const EDGE: Color32 = Color32::from_rgb(0x4a, 0x4a, 0x4a);
-pub const CONTROL_EDGE: Color32 = Color32::from_rgb(0x55, 0x55, 0x55);
+/// The border of buttons and fields: 3:1 or more against what is round it and inside it.
+pub const CONTROL_EDGE: Color32 = Color32::from_rgb(0x70, 0x70, 0x70);
 pub const WARN: Color32 = Color32::from_rgb(0xe0, 0xb0, 0x60);
 const FIELD: Color32 = Color32::from_rgb(0x0e, 0x0e, 0x0e);
 const CONTROL: Color32 = Color32::from_rgb(0x22, 0x22, 0x22);
@@ -87,9 +88,9 @@ pub fn apply_style(ctx: &egui::Context) {
         for (state, fill, edge) in [
             (&mut widgets.noninteractive, BG, LINE),
             (&mut widgets.inactive, CONTROL, CONTROL_EDGE),
-            (&mut widgets.hovered, HOVER, Color32::from_gray(0x7a)),
+            (&mut widgets.hovered, HOVER, Color32::from_gray(0x9a)),
             (&mut widgets.active, PICKED, FOCUS),
-            (&mut widgets.open, HOVER, Color32::from_gray(0x7a)),
+            (&mut widgets.open, HOVER, Color32::from_gray(0x9a)),
         ] {
             state.bg_fill = fill;
             state.weak_bg_fill = fill;
@@ -106,17 +107,43 @@ pub fn apply_style(ctx: &egui::Context) {
     });
 }
 
+/// Where the control that just took the focus is, for [`sideways`].
+fn gained() -> egui::Id {
+    egui::Id::unique("settings gained focus")
+}
+
+/// A part that scrolls sideways. egui's swallows the request to scroll up or down to a control
+/// inside it, so that the keyboard would be left out of view: it is asked again outside.
+pub fn sideways(ui: &mut Ui, salt: &str, contents: impl FnOnce(&mut Ui)) {
+    ui.data_mut(|d| d.remove_temp::<Option<Rect>>(gained()));
+    egui::ScrollArea::horizontal()
+        .id_salt(salt)
+        .show(ui, contents);
+    let taken = ui.data_mut(|d| d.remove_temp::<Option<Rect>>(gained()));
+    // Not for the pointer: the page must not move under it.
+    let pointer = ui.input(|i| i.pointer.any_down() || i.pointer.any_released());
+    if let Some(rect) = taken.flatten().filter(|_| !pointer) {
+        ui.scroll_to_rect(rect, None);
+    }
+}
+
 /// The ring round the control that has the keyboard. A control reached with Tab is scrolled into
 /// view.
 pub fn ring(ui: &Ui, response: &Response) {
+    ring_in(ui, response, FOCUS);
+}
+
+/// [`ring`] in another colour, for a control on a background that is not Settings' own.
+pub fn ring_in(ui: &Ui, response: &Response, ink: Color32) {
     if response.gained_focus() {
         response.scroll_to_me(None);
+        ui.data_mut(|d| d.insert_temp(gained(), Some(response.rect)));
     }
     if response.has_focus() {
         ui.painter().rect_stroke(
             response.rect.expand(2.0),
             0.0,
-            Stroke::new(2.0, FOCUS),
+            Stroke::new(2.0, ink),
             StrokeKind::Outside,
         );
     }
@@ -126,6 +153,21 @@ pub fn button(ui: &mut Ui, label: &str) -> Response {
     let response = ui.button(label);
     ring(ui, &response);
     response
+}
+
+/// In a row that goes left to right, leaves room so that the buttons with these labels, added
+/// next, end at its right. A row that goes right to left would have Tab go along it backwards.
+pub fn push_right(ui: &mut Ui, labels: &[&str]) {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = |label: &&str| {
+        let text = ui
+            .painter()
+            .layout_no_wrap((*label).to_owned(), font.clone(), TEXT);
+        text.size().x + 2.0 * ui.spacing().button_padding.x
+    };
+    let gaps = ui.spacing().item_spacing.x * labels.len().saturating_sub(1) as f32;
+    let all = labels.iter().map(width).sum::<f32>() + gaps;
+    ui.add_space((ui.available_width() - all).max(0.0));
 }
 
 /// A button that may be off.
@@ -224,16 +266,18 @@ pub fn group(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
     ui.add_space(4.0);
 }
 
-pub fn hint(ui: &mut Ui, text: &str) {
-    let text = egui::RichText::new(text).small().color(DIM);
+fn note(ui: &mut Ui, text: &str, color: Color32) {
+    let text = egui::RichText::new(text).small().color(color);
     // A column justifies its text; a plain layout inside it does not.
     ui.vertical(|ui| ui.add(egui::Label::new(text).wrap()));
 }
 
+pub fn hint(ui: &mut Ui, text: &str) {
+    note(ui, text, DIM);
+}
+
 pub fn warning(ui: &mut Ui, text: &str) {
-    let text = egui::RichText::new(text).small().color(WARN);
-    // A column justifies its text; a plain layout inside it does not.
-    ui.vertical(|ui| ui.add(egui::Label::new(text).wrap()));
+    note(ui, text, WARN);
 }
 
 /// A label beside its control, or above it where there is no room.
