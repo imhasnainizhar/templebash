@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Builds templebash.exe with its icon, zips it and makes the setup program.
 # Runs in Git Bash on Windows, with Inno Setup 6.
-#   package.sh <label> <version> <licences-dir> <out-dir>
+#   package.sh <label> <version> <licences-dir> <out-dir> [bundle-dir]
 set -euo pipefail
+# The bundle's folder may be relative to the caller's.
+shell=${5:+$(cd "$5" && pwd)}
 cd "$(dirname "$0")/../.."
 label=$1 version=$2 licenses=$3
 mkdir -p "$4"
@@ -26,6 +28,7 @@ cp target/x86_64-pc-windows-msvc/release/templebash.exe "$stage/"
 cp LICENSE "$stage/LICENSE.txt"
 cp -R "$licenses" "$stage/licenses"
 sed "s/@LABEL@/$label/" packaging/windows/README.txt >"$stage/README.txt"
+[[ -z $shell ]] || cp -R "$shell" "$stage/sh"
 (cd "$work" && 7z a -tzip -bso0 "$(cygpath -w "$out/$name.zip")" "$name")
 
 # Without MSYS_NO_PATHCONV, Git Bash rewrites the /D and /O switches as paths.
