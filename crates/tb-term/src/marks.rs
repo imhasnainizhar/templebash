@@ -1,6 +1,7 @@
 //! Prompt marks (OSC 133) and the folder report (OSC 7), and what they say about the prompt.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use alacritty_terminal::vte;
 
@@ -17,6 +18,9 @@ pub(crate) enum Mark {
     /// 7: the shell's folder.
     Cwd(PathBuf),
 }
+
+/// The longest folder that is kept, in bytes.
+const FOLDER_MAX: usize = 1024;
 
 /// Watches the output for marks, beside the grid's own parser.
 #[derive(Default)]
@@ -58,10 +62,14 @@ impl vte::Perform for Found {
     }
 }
 
-/// The path of a `file://host/path` URL, percent decoded. The host is not checked.
+/// The path of a `file://host/path` URL, percent decoded. Any output can hold one, so only a
+/// folder of this machine is kept.
 fn folder(url: &[u8]) -> Option<PathBuf> {
     let rest = url.strip_prefix(b"file://")?;
-    let mut rest = &rest[rest.iter().position(|&b| b == b'/')?..];
+    let (host, mut rest) = rest.split_at(rest.iter().position(|&b| b == b'/')?);
+    if !this_machine(host) {
+        return None;
+    }
     let mut path = Vec::with_capacity(rest.len());
     while let Some((&byte, tail)) = rest.split_first() {
         let escaped = tail
@@ -80,7 +88,37 @@ fn folder(url: &[u8]) -> Option<PathBuf> {
             }
         }
     }
+    let separator = |b: &u8| matches!(b, b'/' | b'\\');
+    // Two of them start the name of another machine, which opening the folder would connect to.
+    if path.len() > FOLDER_MAX
+        || path.iter().take_while(|b| separator(b)).count() > 1
+        || String::from_utf8_lossy(&path).chars().any(char::is_control)
+    {
+        return None;
+    }
     native(path)
+}
+
+fn this_machine(host: &[u8]) -> bool {
+    static NAME: OnceLock<Option<String>> = OnceLock::new();
+    host.is_empty()
+        || host.eq_ignore_ascii_case(b"localhost")
+        || NAME
+            .get_or_init(machine_name)
+            .as_ref()
+            .is_some_and(|name| host.eq_ignore_ascii_case(name.as_bytes()))
+}
+
+fn machine_name() -> Option<String> {
+    let name = if cfg!(windows) {
+        std::env::var("COMPUTERNAME").ok()?
+    } else if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/sys/kernel/hostname").ok()?
+    } else {
+        let output = std::process::Command::new("/bin/hostname").output().ok()?;
+        String::from_utf8(output.stdout).ok()?
+    };
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
 }
 
 #[cfg(unix)]
@@ -92,9 +130,17 @@ fn native(path: Vec<u8>) -> Option<PathBuf> {
 #[cfg(windows)]
 fn native(path: Vec<u8>) -> Option<PathBuf> {
     let path = String::from_utf8(path).ok()?;
-    // `/C:/Users` is `C:/Users`.
-    let drive = path.as_bytes().get(2) == Some(&b':');
-    Some(if drive { path[1..].into() } else { path.into() })
+    drive_path(&path).map(PathBuf::from)
+}
+
+/// `C:/Users` from `/C:/Users`. Windows takes no folder without a drive letter.
+#[cfg(any(windows, test))]
+fn drive_path(path: &str) -> Option<&str> {
+    let path = path.strip_prefix('/')?;
+    match path.as_bytes() {
+        [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic() => Some(path),
+        _ => None,
+    }
 }
 
 /// Where the shell is in its prompt cycle.
@@ -147,5 +193,19 @@ impl Prompt {
     pub(crate) fn sent(&mut self) {
         self.unanswered = true;
         self.untouched = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Bug: on Windows a folder without a drive letter can name another machine.
+    #[test]
+    fn windows_takes_only_a_folder_with_a_drive_letter() {
+        assert_eq!(drive_path("/C:/Users"), Some("C:/Users"));
+        for path in ["/tmp", "/??/UNC/host/share", "/C:", "/C:Users", "/::/x"] {
+            assert_eq!(drive_path(path), None, "{path}");
+        }
     }
 }
