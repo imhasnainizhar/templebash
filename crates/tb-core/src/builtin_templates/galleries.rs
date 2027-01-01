@@ -629,7 +629,7 @@ pub(super) fn night_shift() -> Template {
         pieces.extend(rest);
         pieces
     };
-    sized(
+    let template = sized(
         "gallery-night-shift",
         "Gallery night shift",
         "Large lettering and a text column beside four equal night scenes.",
@@ -673,5 +673,79 @@ pub(super) fn night_shift() -> Template {
             after(0, 27, 44),
             vec![now((0, 34), 44)],
         )),
-    )
+    );
+    let keys = text_lines(&[
+        ("Tab", "finish a name"),
+        ("Ctrl+R", "search your history"),
+        ("Ctrl+A", "jump to the line start"),
+        ("Ctrl+E", "jump to the line end"),
+        ("Ctrl+L", "clear the screen"),
+        ("Ctrl+C", "stop a program"),
+        ("cd -", "the last folder"),
+        ("ls -la", "every file"),
+    ]);
+    let readings = vec![
+        line("", Field::Date),
+        line("OS", Field::Os),
+        line("Shell", Field::Shell),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Uptime", Field::Uptime),
+        line("Window", Field::TerminalSize),
+    ];
+    let quarter = |piece, id, size, cut, title, at| {
+        hung(drawn(piece, id, at, size, cut), title, ColorRole::Dim)
+    };
+    let mut pieces = vec![
+        drawn(
+            "art",
+            "headline-night-shift",
+            (0, 0),
+            (63, 18),
+            crop(0, 0, 7, 0),
+        ),
+        quarter(
+            "art-2",
+            "forest-cabin-night-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Cabin",
+            (58, 0),
+        ),
+        quarter(
+            "art-3",
+            "rocket-liftoff-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Lift off",
+            (130, 0),
+        ),
+        quarter(
+            "art-4",
+            "lighthouse-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Lighthouse",
+            (58, 25),
+        ),
+        quarter(
+            "art-5",
+            "rainy-city-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Rain in town",
+            (130, 25),
+        ),
+    ];
+    // Its last line starts above the second row of frames, so that it does not move down with it.
+    pieces.extend(after(0, 19, 56));
+    pieces.push(text_at(
+        "worth",
+        (0, 29),
+        56,
+        accented("Worth knowing", keys),
+    ));
+    pieces.push(text_at("now", (0, 40), 56, accented("Right now", readings)));
+    large(template, placed(pieces))
 }
