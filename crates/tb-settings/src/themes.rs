@@ -12,7 +12,7 @@ use tb_core::settings::Settings;
 use tb_core::theme::{Backdrop, Theme, ThemeColors};
 
 use crate::kit::{self, color};
-use crate::{Request, SettingsUi};
+use crate::{Request, SettingsUi, color_picker};
 
 const ANSI: [&str; 8] = [
     "Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White",
@@ -360,11 +360,8 @@ pub fn color_row(
 ) {
     let now = slot_color(&theme.colors, slot);
     let name = slot_name(slot);
-    let mut change = |rgb: Rgb| {
-        out.push(Request::Apply(Change::EditTheme(
-            theme.id.clone(),
-            ThemeEdit::Color(slot, rgb),
-        )));
+    let mut change = |edit: ThemeEdit| {
+        out.push(Request::Apply(Change::EditTheme(theme.id.clone(), edit)));
     };
     ui.horizontal(|ui| {
         let narrow = ui.available_width() < 250.0;
@@ -379,14 +376,19 @@ pub fn color_row(
                 FontId::proportional(12.0),
                 kit::TEXT,
             );
-        if let Some(rgb) = picker(ui, &name, now) {
-            change(rgb);
+        let colors = &theme.colors;
+        if let Some(picked) = color_picker::swatch(ui, &mut page.picker, &name, now, colors) {
+            change(if picked.same_drag {
+                ThemeEdit::DragColor(slot, picked.rgb)
+            } else {
+                ThemeEdit::Color(slot, picked.rgb)
+            });
         }
         let field = format!("{name} hex value");
         if let Some(text) = page.typing.field(ui, &field, &now.to_string(), 68.0)
             && let Ok(rgb) = text.parse::<Rgb>()
         {
-            change(rgb);
+            change(ThemeEdit::Color(slot, rgb));
         }
         if let Some((ratio, least)) = ratio(&theme.colors, slot) {
             let ink = if ratio < least { kit::WARN } else { kit::DIM };
@@ -397,36 +399,4 @@ pub fn color_row(
             );
         }
     });
-}
-
-/// A swatch that opens red, green and blue sliders, all of which work from the keyboard.
-fn picker(ui: &mut Ui, name: &str, now: Rgb) -> Option<Rgb> {
-    let (rect, swatch) = ui.allocate_exact_size(vec2(32.0, 24.0), Sense::click());
-    swatch.widget_info(|| {
-        WidgetInfo::labeled(Role::ColorWell, true, format!("{name} colour picker"))
-    });
-    ui.painter().rect(
-        rect,
-        0.0,
-        color(now),
-        Stroke::new(1.0, kit::CONTROL_EDGE),
-        StrokeKind::Inside,
-    );
-    kit::ring(ui, &swatch);
-    let mut next = now;
-    egui::Popup::from_toggle_button_response(&swatch)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| {
-            let channels = [
-                ("Red", &mut next.r),
-                ("Green", &mut next.g),
-                ("Blue", &mut next.b),
-            ];
-            for (channel, value) in channels {
-                let slider = egui::Slider::new(value, 0..=255).text(channel);
-                let response = ui.add(slider);
-                kit::ring(ui, &response);
-            }
-        });
-    (next != now).then_some(next)
 }
