@@ -1,0 +1,16 @@
+.command { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--c); align-items: start; background: var(--bg2); }
+.command pre { margin: 0; padding: 12px var(--c); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.command code { font: inherit; }
+.command code span { display: block; padding-left: 2ch; text-indent: -2ch; }
+/* Drawn, so a selection and a copy by hand leave the prompt out. */
+.command code span::before { content: attr(data-prompt) ' '; color: var(--dim); user-select: none; }
+.command .copy { min-width: calc(var(--c) * 8); height: 48px; padding: 0 var(--c); color: var(--acc); font-weight: 700; text-align: center; }
+.command .copy:hover { background: var(--fg); color: var(--bg); }
+.command .refused { grid-column: 1 / -1; padding: 0 var(--c) 12px; }
+
+/* A narrow screen gives the command the whole width, with the button under it. */
+@media (max-width: 699px) {
+  .command { grid-template-columns: minmax(0, 1fr); }
+  .command .copy { justify-self: end; }
+  .command pre { padding-bottom: 0; }
+}
