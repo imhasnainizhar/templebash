@@ -5,7 +5,8 @@
   margin-top: 12px;
 }
 
-.list { display: flex; flex-direction: column; min-width: 0; height: var(--tall); margin: 0; padding: 0 0 11px; border: 1px solid var(--faint); }
+/* The border runs through the middle of the legend: raised half a row, it is level with the preview's top. */
+.list { display: flex; flex-direction: column; min-width: 0; height: calc(var(--tall) + 12px); margin: -12px 0 0; padding: 0 0 11px; border: 1px solid var(--faint); }
 .list legend { margin-left: calc(var(--c) * 2); padding: 0 var(--c); color: var(--acc); font-weight: 700; }
 .scroll { flex: 1; min-height: 0; margin-top: 4px; }
 /* The radio covers its whole label: a click, a tap and the arrow keys are the browser's own. */
@@ -56,7 +57,7 @@
 @media (max-width: 699px) {
   /* The drawing first, then a list short enough that the two fit one screen. */
   .layout { grid-template-columns: minmax(0, 1fr); --tall: 476px; }
-  .list { height: 181px; }
+  .list { height: 181px; margin-top: 0; }
   .preview { order: -1; }
   .bar .about { display: none; }
   .sizes { width: 100%; }
@@ -68,7 +69,8 @@
 @media (max-height: 560px) and (min-width: 560px) and (orientation: landscape) {
   /* The list fits the window; the drawing is taller than it, to stay readable. */
   .layout { grid-template-columns: calc(var(--c) * 24) minmax(0, 1fr); --tall: 480px; margin-top: 24px; }
-  .list { height: calc(100vh - 101px); }
+  .list { height: calc(100vh - 101px); margin-top: -12px; }
+  .preview { order: 0; }
   .bar { flex-direction: row; justify-content: flex-end; }
   .bar .about { display: none; }
   .sizes label { height: 24px; }
