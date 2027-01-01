@@ -1,6 +1,7 @@
-//! Runs a screen's jobs off the window's thread, so that the window never waits for a tool:
-//! reads on one thread and changes on another, each in order, so that a change never waits for a
-//! list. The only part of the library with threads.
+//! Runs a screen's jobs off the window's thread, so that the window never waits for a tool.
+//! Changes run in order on one thread. Each list has a thread of its own, so that none waits for
+//! another or holds up a change, and the answers of one list come in the order it was asked for.
+//! The only part of the library with threads.
 
 use std::io;
 use std::path::PathBuf;
@@ -151,12 +152,13 @@ impl Lane {
         tools: Tools,
         folder: Option<PathBuf>,
         answer: Sender<Update>,
-        wake: impl Fn() + Send + 'static,
+        wake: Arc<Mutex<dyn Fn() + Send>>,
     ) -> io::Result<Self> {
         let (send, jobs) = mpsc::channel();
-        thread::Builder::new()
-            .name(name.into())
-            .spawn(move || work(&tools, folder.as_deref(), &jobs, &answer, &wake))?;
+        thread::Builder::new().name(name.into()).spawn(move || {
+            let wake = || wake.lock().unwrap_or_else(PoisonError::into_inner)();
+            work(&tools, folder.as_deref(), &jobs, &answer, &wake);
+        })?;
         Ok(Self {
             send: Some(send),
             stops: vec![Stop::default()],
@@ -183,8 +185,15 @@ impl Lane {
 }
 
 pub struct Runner {
-    reads: Lane,
+    tools: Tools,
+    folder: Option<PathBuf>,
+    /// One caller at a time: `wake` need not be safe to call from two threads.
+    wake: Arc<Mutex<dyn Fn() + Send>>,
+    /// `None` once no more is to run.
+    answer: Option<Sender<Update>>,
     changes: Lane,
+    /// One for each list that was asked for, made then.
+    reads: Vec<(Job, Lane)>,
     got: Receiver<Update>,
     /// Each change that has not ended holds a clone.
     changing: Arc<()>,
@@ -192,32 +201,37 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// `folder` is the view's. `wake` is called from the thread after each answer.
+    /// `folder` is the view's. `wake` is called from a thread after each answer.
     pub fn new(
         tools: Tools,
         folder: Option<PathBuf>,
         wake: impl Fn() + Send + 'static,
     ) -> io::Result<Self> {
         let (answer, got) = mpsc::channel();
-        // One caller at a time: `wake` need not be safe to call from two threads.
-        let wake = Arc::new(Mutex::new(wake));
-        let lane = |name, answer| {
-            let wake = Arc::clone(&wake);
-            let wake = move || wake.lock().unwrap_or_else(PoisonError::into_inner)();
-            Lane::new(name, tools.clone(), folder.clone(), answer, wake)
-        };
+        let wake: Arc<Mutex<dyn Fn() + Send>> = Arc::new(Mutex::new(wake));
+        let changes = Lane::new(
+            "plugin-changes",
+            tools.clone(),
+            folder.clone(),
+            answer.clone(),
+            Arc::clone(&wake),
+        )?;
         Ok(Self {
-            reads: lane("plugin-lists", answer.clone())?,
-            changes: lane("plugin-changes", answer)?,
+            tools,
+            folder,
+            wake,
+            answer: Some(answer),
+            changes,
+            reads: Vec::new(),
             got,
             changing: Arc::new(()),
             finished: false,
         })
     }
 
-    /// Runs a read after the reads before it, and a change after the changes. [`Job::Cancel`]
-    /// stops the changes, or the reads when there is no change; each still answers. What only
-    /// the window can do, such as opening a tab, is not for here.
+    /// Runs a change after the changes before it, and a list after the same list before it.
+    /// [`Job::Cancel`] stops the changes, or the lists when there is no change; each still
+    /// answers. What only the window can do, such as opening a tab, is not for here.
     pub fn push(&mut self, job: Job) {
         self.push_holding(job, None);
     }
@@ -228,13 +242,43 @@ impl Runner {
         match job {
             // The lists being read stay wanted when it is a change that is given up.
             Job::Cancel if Arc::strong_count(&self.changing) > 1 => self.changes.cancel(),
-            Job::Cancel => self.reads.cancel(),
+            Job::Cancel => self.reads.iter_mut().for_each(|(_, lane)| lane.cancel()),
             Job::Change { .. } | Job::Skill(_) => {
                 let mark = Arc::clone(&self.changing);
                 self.changes.push(job, (permit, Some(mark)));
             }
-            job => self.reads.push(job, (permit, None)),
+            job => self.read(job, (permit, None)),
         }
+    }
+
+    fn read(&mut self, job: Job, held: Held) {
+        let Some(answer) = &self.answer else {
+            return;
+        };
+        // Sources are fetched one after the other, whatever they are.
+        let list = match &job {
+            Job::Stage(_) => Job::Stage(String::new()),
+            job => job.clone(),
+        };
+        let at = match self.reads.iter().position(|(other, _)| *other == list) {
+            Some(at) => at,
+            None => {
+                let lane = Lane::new(
+                    "plugin-list",
+                    self.tools.clone(),
+                    self.folder.clone(),
+                    answer.clone(),
+                    Arc::clone(&self.wake),
+                );
+                // With no thread to be had it still runs, in line with the changes.
+                let Ok(lane) = lane else {
+                    return self.changes.push(job, held);
+                };
+                self.reads.push((list, lane));
+                self.reads.len() - 1
+            }
+        };
+        self.reads[at].1.push(job, held);
     }
 
     /// What has answered since the last call.
@@ -255,13 +299,14 @@ impl Runner {
 
     /// Ends everything that runs or waits, without waiting for it. Nothing more is run.
     pub fn close(&mut self) {
-        self.reads.close();
+        self.answer = None;
         self.changes.close();
+        self.reads.iter_mut().for_each(|(_, lane)| lane.close());
     }
 
     /// Whether [`Runner::close`] was called.
     pub fn closed(&self) -> bool {
-        self.reads.send.is_none()
+        self.answer.is_none()
     }
 
     /// The threads have ended, as [`Runner::answers`] found.

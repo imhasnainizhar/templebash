@@ -59,7 +59,8 @@ pub enum Outcome {
     Close,
 }
 
-/// Work for the caller. Run them in the order given. The comment names the answer to hand back.
+/// Work for the caller, started in the order given; only changes, and two of the same list, must
+/// end in it. The comment names the answer to hand back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
     /// `PluginAdapter::list` → [`Update::Installed`].

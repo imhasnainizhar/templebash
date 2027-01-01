@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tb_plugins::{Claude, Limits, PluginAction, PluginAdapter, Tool};
+use tb_plugins::{Claude, Codex, Limits, Listing, PluginAction, PluginAdapter, Tool};
 
 use super::{Change, Job, Runner, Tools, Update};
 
@@ -19,9 +19,9 @@ fn folder(name: &str) -> PathBuf {
     dir
 }
 
-/// A runner whose `claude` is `script`, saved in `dir`.
-fn runner(dir: &Path, script: &str) -> Runner {
-    let program = dir.join("claude");
+/// `script` saved in `dir` as the program `name`.
+fn program(dir: &Path, name: &str, script: &str) -> PathBuf {
+    let program = dir.join(name);
     // Written by a child: running a file this process still holds open can fail on Linux.
     let written = Command::new("/bin/sh")
         .args(["-c", "printf %s \"$1\" > \"$2\"", "sh", script])
@@ -30,10 +30,31 @@ fn runner(dir: &Path, script: &str) -> Runner {
         .unwrap();
     assert!(written.success());
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    program
+}
+
+/// A runner whose `claude` is `script`, saved in `dir`.
+fn runner(dir: &Path, script: &str) -> Runner {
+    runner_with(dir, script, "#!/bin/sh\nexit 1\n")
+}
+
+/// [`runner`] with a `codex` beside it.
+fn runner_with(dir: &Path, claude: &str, codex: &str) -> Runner {
+    let claude = program(dir, "claude", claude);
+    let codex = program(dir, "codex", codex);
+    let config = dir.join("config.toml");
     let tools = Tools {
         plugins: Arc::new(move || {
-            let (program, limits) = (program.clone(), Limits::default());
-            vec![Box::new(Claude { program, limits }) as Box<dyn PluginAdapter>]
+            let claude = Claude {
+                program: claude.clone(),
+                limits: Limits::default(),
+            };
+            let codex = Codex {
+                program: codex.clone(),
+                config: config.clone(),
+                limits: Limits::default(),
+            };
+            vec![Box::new(claude) as Box<dyn PluginAdapter>, Box::new(codex)]
         }),
         mcp: Arc::new(|_| Vec::new()),
         agents: Arc::new(Vec::new),
@@ -124,4 +145,32 @@ echo '[{{"id":"notes@shop","enabled":true}}]'
             .any(|u| matches!(u, Update::Done { results, .. } if results[0].1.is_err())),
         "{all:?}"
     );
+}
+
+// Bug: after a change its rows stay as they were for as long as another agent's list hangs.
+#[test]
+fn the_rows_are_read_again_while_another_agents_list_hangs() {
+    let dir = folder("again");
+    let (listing, off) = (dir.join("listing"), dir.join("off"));
+    let claude = format!(
+        r#"#!/bin/sh
+if [ "$2" = disable ]; then : > '{0}'; exit 0; fi
+if [ -e '{0}' ]; then echo '[{{"id":"notes@shop","enabled":false}}]'; else echo '[{{"id":"notes@shop","enabled":true}}]'; fi
+"#,
+        off.display()
+    );
+    let codex = format!("#!/bin/sh\n: > '{}'\nexec sleep 30\n", listing.display());
+    let mut runner = runner_with(&dir, &claude, &codex);
+    runner.push(Job::ListCatalog(Tool::Codex));
+    wait_for(&listing);
+    runner.push(turn_off());
+    answers(&mut runner, |all| !all.is_empty());
+
+    // What the screen asks for when the change has answered.
+    runner.push(Job::ListPlugins(Tool::Claude));
+    let all = answers(&mut runner, |all| !all.is_empty());
+    let [Update::Installed(Tool::Claude, Ok(Listing::Plugins(rows)))] = &all[..] else {
+        panic!("{all:?}");
+    };
+    assert!(!rows[0].enabled, "{rows:?}");
 }
