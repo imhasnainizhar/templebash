@@ -1,0 +1,33 @@
+// Written by scripts/sync-art.mjs from crates/tb-core/src/builtin_templates*. Do not edit by hand.
+export const TEMPLATES = [
+  {"id":"new-year","name":"New Year","note":"Drones write 2027 over a city, above boxes about this computer and the day.","moves":true,"boxes":["System","Machine","Today"]},
+  {"id":"departures","name":"Departures","note":"A flip board with the readings set out like a timetable.","moves":true,"boxes":["A  MACHINE","B  SYSTEM","C  SESSION","ANNOUNCEMENTS","BAGGAGE","CONNECTIONS"]},
+  {"id":"launch-pad","name":"Launch pad","note":"A pre-flight checklist beside a rocket about to leave.","moves":true,"boxes":["PRE-FLIGHT CHECKLIST","FUEL","CREW","CONTROLS","Mission control"]},
+  {"id":"neon-street","name":"Neon street","note":"A neon sign and a rainy street over one strip of facts.","moves":true,"boxes":[]},
+  {"id":"waterfall","name":"Waterfall","note":"Falling water in the middle, readings on both banks.","moves":true,"boxes":[]},
+  {"id":"lighthouse-watch","name":"Lighthouse watch","note":"A turning light over the sea, with a quiet column in the sky.","moves":true,"boxes":["THE WATCH"]},
+  {"id":"panorama","name":"Panorama","note":"A cabin across the window over boxes and a strip with the day.","moves":true,"boxes":["System","Load","Commands","Today","Colours"]},
+  {"id":"control-room","name":"Control room","note":"The Mars base over three boxes, and readings at its side.","moves":true,"boxes":["System","Load","Chips","Commands","Today","Session"]},
+  {"id":"gallery","name":"Gallery filmstrip","note":"A temple by a lake at night over three small framed pictures.","moves":true,"boxes":["01  Temple lake","02  Night train","03  Ringed planet","04  Mars windmill"]},
+  {"id":"gallery-launch-night","name":"Gallery launch night","note":"A rocket lifting off beside a temple and a night train.","moves":true,"boxes":["Lift off","Temple lake","Night train","Launch night","Right now"]},
+  {"id":"gallery-triptych","name":"Gallery triptych","note":"Three tall pictures side by side, a short caption under each.","moves":true,"boxes":["I.  Lift off","II.  Falling water","III.  Red wind"]},
+  {"id":"gallery-night-shift","name":"Gallery night shift","note":"Large lettering and a text column beside a cabin, a rocket and a lighthouse.","moves":true,"boxes":["Cabin in the pines","Lift off","Lighthouse","After dark","Worth knowing","Right now"]},
+  {"id":"moon-valley","name":"Moon valley","note":"A large moon over mountains with the boxes beside it.","moves":false,"boxes":["System","Session"]},
+  {"id":"big-temple","name":"Big temple","note":"The largest temple over two boxes.","moves":false,"boxes":["System","Session"]},
+  {"id":"big-wordmark","name":"Big wordmark","note":"The name in large letters over the facts.","moves":false,"boxes":[]},
+  {"id":"dashboard","name":"Dashboard","note":"Four boxes of everything the start screen can tell.","moves":false,"boxes":["System","Hardware","Session","Today"]},
+  {"id":"magazine","name":"Magazine","note":"Pictures and boxes change sides half way down.","moves":true,"boxes":["Today","Commands","Keys","System","Load"]},
+  {"id":"side-left","name":"Art left","note":"The picture with the facts at its right.","moves":false,"boxes":[]},
+  {"id":"side-right","name":"Art right","note":"The facts first, the picture at their right.","moves":false,"boxes":[]},
+  {"id":"center-top","name":"Above, centred","note":"The text centred under the picture.","moves":false,"boxes":[]},
+  {"id":"boxed","name":"Rounded box","note":"The facts in a rounded box beside the picture.","moves":false,"boxes":[]},
+  {"id":"wide-banner","name":"Wide banner","note":"A picture over one block of facts.","moves":false,"boxes":[]},
+  {"id":"sym-boxes","name":"Symbols and 3 boxes","note":"A temple beside Hardware, Software and Session boxes.","moves":false,"boxes":["Hardware","Software","Session"]},
+  {"id":"columns","name":"Three columns","note":"The picture, the name under it, and one row of three facts.","moves":false,"boxes":[]},
+  {"id":"note","name":"Side note","note":"A welcome beside the picture. No facts about the computer.","moves":false,"boxes":[]},
+  {"id":"card","name":"Small card","note":"The picture over a card a little wider than it.","moves":false,"boxes":["templebash"]},
+  {"id":"twin-cards","name":"Twin cards","note":"The picture over two cards.","moves":false,"boxes":["System","Session"]},
+  {"id":"art-below","name":"Art below","note":"The text first and the picture under it.","moves":false,"boxes":[]},
+] as const;
+
+export type TemplateId = (typeof TEMPLATES)[number]['id'];
