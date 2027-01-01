@@ -453,7 +453,9 @@ fn edit_theme(
                 return Err(StoreError::Invalid("a name cannot be empty"));
             }
         }
-        ThemeEdit::Color(slot, rgb) | ThemeEdit::DragColor(slot, rgb) => {
+        ThemeEdit::Color(slot, rgb)
+        | ThemeEdit::PickColor(slot, rgb)
+        | ThemeEdit::DragColor(slot, rgb) => {
             let c = &mut after.colors;
             let target = match *slot {
                 ColorSlot::Background => &mut c.background,
@@ -473,6 +475,7 @@ fn edit_theme(
                 follow(c, *slot);
             }
         }
+        ThemeEdit::Colors { colors, .. } => after.colors = *colors,
         ThemeEdit::Template(new) => {
             template(s, new)?;
             after.template = new.clone();
@@ -733,9 +736,13 @@ pub(crate) fn merge_key(change: &Change, applied: &Applied) -> Option<String> {
         Change::EditTheme(id, edit) => {
             let id = applied.new_theme.as_ref().unwrap_or(id);
             match edit {
-                ThemeEdit::Color(slot, _) | ThemeEdit::DragColor(slot, _) => {
-                    format!("theme {id:?} {slot:?}")
-                }
+                ThemeEdit::Color(slot, _)
+                | ThemeEdit::PickColor(slot, _)
+                | ThemeEdit::DragColor(slot, _)
+                | ThemeEdit::Colors {
+                    slot, joins: true, ..
+                } => format!("theme {id:?} {slot:?}"),
+                ThemeEdit::Colors { joins: false, .. } => return None,
                 ThemeEdit::Name(_) => format!("theme {id:?} name"),
                 ThemeEdit::Template(_) => format!("theme {id:?} template"),
                 ThemeEdit::Art(_) => format!("theme {id:?} art"),

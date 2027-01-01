@@ -6,7 +6,7 @@ use crate::color::Rgb;
 use crate::id::{ArtId, PieceId, TemplateId, ThemeId};
 use crate::settings::{CursorSettings, PaneStyle, ShellChoice, Suggestions, WindowSettings};
 use crate::template::{Layout, Piece, SizeClass};
-use crate::theme::{CursorStyle, Theme};
+use crate::theme::{CursorStyle, Theme, ThemeColors};
 
 /// A colour of a theme that the user can edit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -26,9 +26,19 @@ pub enum ColorSlot {
 pub enum ThemeEdit {
     Name(String),
     Color(ColorSlot, Rgb),
-    /// A later colour of the drag that made the change before: one undo step with it, however
-    /// long the drag lasts.
+    /// A colour newly picked, as a drag starts or a value is typed: never part of the undo step
+    /// before it.
+    PickColor(ColorSlot, Rgb),
+    /// A later colour of the drag or the typing that made the change before: one undo step with
+    /// it, however long it lasts.
     DragColor(ColorSlot, Rgb),
+    /// All the colours as they are to be, none worked out from another: a pick of `slot` that is
+    /// taken back. `joins` while the typing that made it goes on, else a step of its own.
+    Colors {
+        slot: ColorSlot,
+        colors: ThemeColors,
+        joins: bool,
+    },
     Template(TemplateId),
     Art(ArtId),
     Cursor(CursorStyle),

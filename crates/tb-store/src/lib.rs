@@ -185,7 +185,12 @@ impl Store {
     /// one once the file can be read again.
     pub fn apply(&mut self, change: Change) -> Result<Applied, StoreError> {
         let _lock = self.lock();
-        let closed = self.take_in()?;
+        // After a change that failed nothing joins the newest step: what would join it may
+        // belong to the change that is not there.
+        let closed = self.take_in().inspect_err(|_| self.last = None)?;
+        if matches!(change, Change::EditTheme(_, ThemeEdit::PickColor(..))) {
+            self.last = None;
+        }
         let shown = self.shown.get_mut().unwrap_or_else(PoisonError::into_inner);
         let meant = merge::rebase(&change, shown, &self.state.settings);
         let mut next = self.state.clone();
@@ -195,7 +200,7 @@ impl Store {
             return Ok(applied);
         }
         if closed.is_none() {
-            self.save(&next)?;
+            self.save(&next).inspect_err(|_| self.last = None)?;
         }
         self.follow_caller(&change);
         let before = std::mem::replace(&mut self.state, next);
@@ -212,7 +217,13 @@ impl Store {
         let now = self.clock.now();
         let key = edit::merge_key(&change, &applied);
         // A drag joins the change it began with, however long it was held still.
-        let dragging = matches!(change, Change::EditTheme(_, ThemeEdit::DragColor(..)));
+        let dragging = matches!(
+            change,
+            Change::EditTheme(
+                _,
+                ThemeEdit::DragColor(..) | ThemeEdit::Colors { joins: true, .. }
+            )
+        );
         let joins = matches!(
             (&self.last, &key),
             (Some((last, at)), Some(key))
