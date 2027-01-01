@@ -583,7 +583,7 @@ fn control_room() -> Template {
         right: 2,
         ..Crop::default()
     };
-    sized(
+    let template = sized(
         "control-room",
         "Control room",
         "The Mars base over three boxes, and readings at its side.",
@@ -621,6 +621,87 @@ fn control_room() -> Template {
                 ("session", "Session", session()),
             ],
         ),
+    );
+    // Commands that fit each box, so that the boxes are as tall as the picture beside them.
+    let with = |mut lines: Vec<BoxLine>, hints: &[(&str, &str)]| {
+        lines.extend(text_lines(hints));
+        lines
+    };
+    let about = {
+        let mut lines = machine();
+        lines.push(line("App", Field::App));
+        with(
+            lines,
+            &[
+                ("uname -a", "the whole system"),
+                ("hostnamectl", "this machine"),
+                ("env", "your settings"),
+                ("alias", "your shortcuts"),
+                ("which bash", "where it lives"),
+            ],
+        )
+    };
+    let busy = with(
+        gauges(),
+        &[
+            ("free -h", "memory in use"),
+            ("df -h", "room on disks"),
+            ("top", "watch it live"),
+            ("ps aux", "what runs"),
+            ("kill", "stop a process"),
+        ],
+    );
+    let parts = with(
+        vec![line("CPU", Field::Cpu), line("GPU", Field::Gpu)],
+        &[
+            ("lscpu", "the processor"),
+            ("lspci", "the cards"),
+            ("lsusb", "what is plugged in"),
+        ],
+    );
+    let today = with(
+        today_lines(),
+        &[
+            ("Tab", "finish a name"),
+            ("Ctrl+R", "find in history"),
+            ("Ctrl+A", "start of line"),
+            ("Ctrl+L", "clear the screen"),
+        ],
+    );
+    let here = with(
+        session(),
+        &[
+            ("history", "what you ran"),
+            ("who", "who is on"),
+            ("clear", "a clean screen"),
+            ("exit", "end the session"),
+        ],
+    );
+    let listing = with(
+        commands(4),
+        &[
+            ("tail -f", "follow a log"),
+            ("find .", "files below"),
+            ("mkdir -p", "make folders"),
+        ],
+    );
+    large(
+        template,
+        placed(vec![
+            drawn(
+                "art",
+                "mars-base-truck",
+                (0, 0),
+                (126, 34),
+                crop(2, 0, 2, 0),
+            ),
+            tile("system", "System", (124, 0), 76, 13, about),
+            tile("load", "Load", (124, 14), 76, 12, busy),
+            tile("chips", "Chips", (124, 27), 76, 7, parts),
+            tile("commands", "Commands", (0, 35), 58, 9, listing),
+            tile("today", "Today", (60, 35), 62, 9, today),
+            tile("session", "Session", (124, 35), 76, 9, here),
+        ]),
     )
 }
 
