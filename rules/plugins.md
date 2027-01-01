@@ -1,4 +1,4 @@
-Rev: 6 | Updated: 2026-12-30
+Rev: 7 | Updated: 2027-01-01
 
 # Plugins (U-05, U-06, U-08 to U-12, U-32, U-33, U-37, U-43, U-45, U-47)
 
@@ -22,3 +22,4 @@ Rev: 6 | Updated: 2026-12-30
 - BH-plug-18 The tabs are Installed, Discover, Marketplaces, in that order. The screen opens on Installed. (U-43)
 - BH-plug-19 Adding a plugin first shows the agents it can be added to. The user moves through them and ticks one or more; nothing is added until at least one is ticked and confirmed. Only agents that offer the same plugin from the same marketplace can be ticked together; the others are not offered. (U-45)
 - BR-plug-20 When a change covers several agents, each agent's own result is shown. One failing does not stop or hide the others. ASSUMED 2026-12-30
+- BR-plug-21 A change never waits for a list that is being read. The screen counts its seconds. Cancel stops the change and leaves the lists being read. After the change, also a failed or cancelled one, the lists of the agents it covered are read again at once, without waiting for the lists of other agents. (U-128) ASSUMED 2027-01-01
