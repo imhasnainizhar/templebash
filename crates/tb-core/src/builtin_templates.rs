@@ -321,7 +321,7 @@ fn big_wordmark() -> Template {
         right: 19,
         bottom: 9,
     };
-    sized(
+    let template = sized(
         "big-wordmark",
         "Big wordmark",
         "The name in large letters over the facts.",
@@ -336,6 +336,45 @@ fn big_wordmark() -> Template {
         placed(vec![
             library_art("templebash-mark", ART),
             facts((0, 13), 44),
+        ]),
+    );
+    let about = vec![
+        line("OS", Field::Os),
+        line("Kernel", Field::Kernel),
+        line("Shell", Field::Shell),
+        line("Host", Field::Host),
+        line("CPU", Field::Cpu),
+        line("GPU", Field::Gpu),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+        line("Uptime", Field::Uptime),
+        line("Window", Field::TerminalSize),
+        line("Theme", Field::ThemeName),
+        line("", Field::Date),
+        line("", Field::Tip),
+        line("", Field::ColorDots),
+    ];
+    // The banner larger, still cropped to the letters, with room for the box from 160 columns.
+    let around = Crop {
+        left: 24,
+        top: 6,
+        right: 34,
+        bottom: 18,
+    };
+    large(
+        template,
+        placed(vec![
+            drawn(
+                "art",
+                "templebash-wordmark-banner",
+                (0, 0),
+                (182, 60),
+                around,
+            ),
+            // Shorter than the word: it stands beside its middle.
+            text_at("info", (127, 9), 73, card("", LineStyle::Rounded, about)),
         ]),
     )
 }
