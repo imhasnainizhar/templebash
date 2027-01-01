@@ -116,3 +116,5 @@ the project uses them), constraint (scope, limits).
 | U-107 | "update templates also now according to this new update to look ok with this new update." | business | promoted | crates/tb-core/src/builtin_templates |
 | U-108 | "can we adjust size of each text art by hand like currently planet was exploded by u" | business | promoted | rules/start-screen.md BH-start-50 |
 | U-109 | "make it a good looking template. show me screenshots of all complex tehmapltes then pr" | business | promoted | crates/tb-core/src/builtin_templates |
+| U-110 | "gallary launch night and gallary night shift are not good. change magazine also then send me scroonshors. two separaete boxes alone below and whole big train belog is not good. something like balanced grid will look good" | business | promoted | rules/start-screen.md BH-start-29, 51 |
+| U-111 | "fix this. it should not drop mid air. one side fan will be cropped if needed." (the sea in Lighthouse watch) | business | promoted | rules/start-screen.md BH-start-52 |
