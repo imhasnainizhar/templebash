@@ -759,19 +759,13 @@ fn lighthouse_watch() -> Template {
     let dots = |at, width| text_at("dots", at, width, bare(vec![line("", Field::ColorDots)]));
     // From edge to edge, so that the sea ends nowhere in the window. Only empty sky and the deepest
     // water are cut: the lamp stays, and the two rows of sea that the boat dips into.
-    let light = |id, size, drawn: (u16, u16), cut| {
-        let mut piece = trimmed(picture("art", id, (0, 0), size), cut);
-        if let PieceKind::Art { size, .. } = &mut piece.kind {
-            *size = Some(ArtSize::new(drawn.0, drawn.1));
-        }
-        piece
-    };
-    sized(
+    let light = |id, drawn, cut| enlarged("art", id, (0, 0), drawn, cut);
+    let wide = sized(
         "lighthouse-watch",
         "Lighthouse watch",
         "A turning light over a sea as wide as the window, the readings under it.",
         vec![
-            light("lighthouse", (112, 23), (112, 34), crop(0, 5, 0, 6)),
+            light("lighthouse", (112, 34), crop(0, 5, 0, 6)),
             part(
                 "watch",
                 "THE WATCH",
@@ -787,7 +781,7 @@ fn lighthouse_watch() -> Template {
             part("gauges", "THE GAUGES", (76, 24), 36, gauges()[1..].to_vec()),
         ],
         placed(vec![
-            light("lighthouse", (76, 18), (76, 23), crop(0, 3, 0, 2)),
+            light("lighthouse", (76, 23), crop(0, 3, 0, 2)),
             part(
                 "watch",
                 "THE WATCH",
@@ -799,10 +793,43 @@ fn lighthouse_watch() -> Template {
             dots((39, 26), 37),
         ]),
         placed(vec![
-            light("lighthouse-small", (44, 15), (44, 17), crop(0, 2, 0, 0)),
+            light("lighthouse-small", (44, 17), crop(0, 2, 0, 0)),
             watch((0, 16), 44),
             tip((0, 31), 44),
             dots((0, 33), 44),
+        ]),
+    );
+    let station = vec![
+        line("Theme   ", Field::ThemeName),
+        line("Window  ", Field::TerminalSize),
+    ];
+    let watched = vec![line("", Field::Tip), line("", Field::ColorDots)];
+    let counted = vec![line("Procs   ", Field::Processes)];
+    large(
+        wide,
+        placed(vec![
+            light("lighthouse", (200, 61), crop(0, 9, 0, 11)),
+            part(
+                "watch",
+                "THE WATCH",
+                (0, 42),
+                64,
+                [head(), watched].concat(),
+            ),
+            part(
+                "facts",
+                "THE STATION",
+                (68, 42),
+                64,
+                [facts(), station].concat(),
+            ),
+            part(
+                "gauges",
+                "THE GAUGES",
+                (136, 42),
+                64,
+                [gauges(), counted].concat(),
+            ),
         ]),
     )
 }
