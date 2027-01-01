@@ -486,7 +486,11 @@ fn up_to(mut piece: Piece, columns: u16) -> Piece {
 
 /// A template whose pictures stop growing where they would get too tall, at every size.
 fn uncropped(mut template: Template) -> Template {
-    let own = [&mut template.medium, &mut template.small];
+    let own = [
+        &mut template.large,
+        &mut template.medium,
+        &mut template.small,
+    ];
     for arrangement in own.into_iter().flatten() {
         arrangement.layout.wide_art = WideArt::Whole;
     }
@@ -588,6 +592,16 @@ fn sized(
         medium: Some(medium),
         small: Some(small),
         ..Template::new(TemplateId::new(id), name, Layout::default(), wide)
+    }
+}
+
+/// `template` with a large size made by hand: `large(sized(..), placed(vec![..]))`. Its pieces
+/// count in 200 columns, for a window of 56 rows.
+#[expect(dead_code, reason = "no built-in template has a large size yet")]
+fn large(template: Template, large: Arrangement) -> Template {
+    Template {
+        large: Some(large),
+        ..template
     }
 }
 
