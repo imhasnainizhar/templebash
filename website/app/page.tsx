@@ -1,16 +1,18 @@
 import { Art } from '../components/art.tsx';
 import { Dock } from '../components/dock.tsx';
+import { DownloadLink } from '../components/download-link.tsx';
 import { GitHubLink } from '../components/github-link.tsx';
 import { Logo } from '../components/logo.tsx';
 import { Stills } from '../components/stills.tsx';
 import { TerminalProvider } from '../components/terminal.tsx';
-import { getStars } from '../lib/github.ts';
-import { GUIDE_URL, RELEASES_URL } from '../lib/links.ts';
+import { getDownloads, getStars } from '../lib/github.ts';
+import { GUIDE_URL } from '../lib/links.ts';
+import type { System } from '../lib/system.ts';
 
-const INSTALL = [
-  { os: 'Linux', files: '.deb .tar.gz .AppImage', label: 'Download for Linux: deb, tar.gz or AppImage' },
-  { os: 'Windows', files: 'setup.exe, 10 22H2+', label: 'Download for Windows 10 22H2 or newer: setup.exe' },
-  { os: 'macOS', files: '.dmg, 13+', label: 'Download for macOS 13 or newer: dmg' },
+const INSTALL: { system: System; os: string; files: string; label: string }[] = [
+  { system: 'linux', os: 'Linux', files: '.deb .tar.gz .AppImage', label: 'Download for Linux: deb, tar.gz or AppImage' },
+  { system: 'windows', os: 'Windows', files: 'setup.exe, 10 22H2+', label: 'Download for Windows 10 22H2 or newer: setup.exe' },
+  { system: 'macos', os: 'macOS', files: '.dmg, 13+', label: 'Download for macOS 13 or newer: dmg' },
 ];
 
 const AGENTS = ['Claude Code', 'Codex', 'Gemini CLI', 'Antigravity', 'Copilot CLI', 'Grok', 'Devin', 'Cursor'];
@@ -18,7 +20,7 @@ const AGENTS = ['Claude Code', 'Codex', 'Gemini CLI', 'Antigravity', 'Copilot CL
 export const revalidate = 3600;
 
 export default async function Page() {
-  const stars = await getStars();
+  const [stars, downloads] = await Promise.all([getStars(), getDownloads()]);
   return (
     <TerminalProvider>
       <div className="tb">
@@ -32,9 +34,7 @@ export default async function Page() {
               Guide
             </a>
             <GitHubLink stars={stars} />
-            <a className="get" href={RELEASES_URL}>
-              Download
-            </a>
+            <DownloadLink className="get">Download</DownloadLink>
           </nav>
         </header>
 
@@ -54,13 +54,13 @@ export default async function Page() {
             <section className="box install" aria-labelledby="h-install">
               <h2 id="h-install">Install</h2>
               <ul>
-                {INSTALL.map(({ os, files, label }) => (
+                {INSTALL.map(({ system, os, files, label }) => (
                   <li key={os}>
-                    <a href={RELEASES_URL} aria-label={label}>
+                    <DownloadLink system={system} aria-label={label}>
                       <b>{os}</b>
                       <span>{files}</span>
                       <i aria-hidden="true">↓</i>
-                    </a>
+                    </DownloadLink>
                   </li>
                 ))}
               </ul>
@@ -94,7 +94,7 @@ export default async function Page() {
           </section>
         </main>
 
-        <Dock />
+        <Dock downloads={downloads} />
       </div>
     </TerminalProvider>
   );

@@ -2,8 +2,10 @@
 
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { menuFor, suggestionFor } from '../lib/commands.ts';
-import { RELEASES_URL } from '../lib/links.ts';
+import type { Downloads } from '../lib/release.ts';
 import { PALETTES } from '../lib/themes.ts';
+import { DownloadLink } from './download-link.tsx';
+import { Printout } from './printout.tsx';
 import { ShellPrompt } from './shell-prompt.tsx';
 import { useTerminal } from './terminal.tsx';
 
@@ -13,8 +15,8 @@ function focusIfMouse(element: HTMLElement | null) {
   if (window.matchMedia('(pointer: fine)').matches) element?.focus({ preventScroll: true });
 }
 
-// The bottom of the window: the answer line, the prompt with its menu.
-export function Dock() {
+// The bottom of the window: the answer line, the prompt with its menu, and what /download prints.
+export function Dock({ downloads }: { downloads: Downloads }) {
   const terminal = useTerminal();
   const { input, selected, typing, theme, prompt, answer, printout } = terminal;
   // Where the block cursor sits, and how far the input has scrolled.
@@ -84,6 +86,8 @@ export function Dock() {
 
   return (
     <div className="dock">
+      <Printout downloads={downloads} />
+
       <div className="answer">
         {answer.kind === 'hint' && (
           <button type="button" className="hint" onMouseDown={keepFocus} onClick={() => run('/theme ocean')}>
@@ -106,7 +110,7 @@ export function Dock() {
             <>
               {answer.text}{' '}
               {answer.link?.kind === 'open' && <a href={answer.link.href}>use this link</a>}
-              {answer.link?.kind === 'download' && <a href={RELEASES_URL}>Download it</a>}
+              {answer.link?.kind === 'download' && <DownloadLink>Download it</DownloadLink>}
             </>
           )}
         </p>
@@ -119,7 +123,7 @@ export function Dock() {
         <button type="button" onClick={() => terminal.run('/art')}>
           /art
         </button>
-        <a href={RELEASES_URL}>/download</a>
+        <DownloadLink>/download</DownloadLink>
         <button type="button" aria-label="All commands" onClick={toggleMenu}>
           /
         </button>

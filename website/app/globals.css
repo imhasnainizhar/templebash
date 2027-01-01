@@ -17,7 +17,7 @@ body { margin: 0; }
 
 /* The grid: one cell is 9.6 by 24 (16px JetBrains Mono). */
 .tb {
-  --c: 9.6px; --r: 24px;
+  --c: 9.6px; --r: 24px; --dockh: 145px;
   --side: calc(var(--c) * 3);
   min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
   background: var(--bg); color: var(--fg);
@@ -117,6 +117,31 @@ h1 span { display: block; white-space: nowrap; }
 
 .field.typing input:focus ~ .cur-at .cursor { animation: none; }
 
+/* /download: printed above the prompt, over the page, so nothing beneath moves. */
+.printout { position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); max-height: calc(100vh - var(--dockh) - 48px); max-height: calc(100dvh - var(--dockh) - 48px); overflow: auto; overscroll-behavior: contain; padding: 12px var(--side); background: var(--bg); border-top: 1px solid var(--faint); animation: rise .18s ease-out; }
+.printout:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+.echo { white-space: pre-wrap; }
+.tb .downloads { width: min(100%, calc(var(--c) * 80)); margin-top: 24px; }
+.downloads table { width: 100%; border-collapse: collapse; text-align: left; }
+.downloads th, .downloads td { height: 24px; padding: 0 var(--c); vertical-align: middle; white-space: nowrap; }
+.downloads th { font-weight: 400; color: var(--dim); }
+.downloads .mark { display: inline-block; width: 2ch; }
+.downloads th.os { padding-left: calc(var(--c) * 3); }
+.downloads .size { width: calc(var(--c) * 11); text-align: right; }
+.downloads .go { width: calc(var(--c) * 6); text-align: center; }
+.downloads tr.own { background: var(--bg2); }
+.downloads tr.own .os { color: var(--acc); font-weight: 700; }
+.downloads .file a, .downloads .sums a, .unsigned a { text-decoration: underline; text-underline-offset: 4px; }
+.downloads .go a { display: block; color: var(--acc); font-weight: 700; }
+.downloads .file a:hover, .downloads .go a:hover, .downloads .sums a:hover { background: var(--fg); color: var(--bg); }
+.downloads .sums { padding: 0 var(--c); color: var(--dim); font-size: 14px; }
+.tb .downloads .shut { position: absolute; top: -12px; right: calc(var(--c) * 2); padding: 0 var(--c); background: var(--bg); color: var(--dim); line-height: 24px; white-space: nowrap; }
+.tb .downloads .shut:hover { color: var(--fg); }
+.shut b { color: var(--acc); }
+.unsigned { margin-top: 12px !important; max-width: calc(var(--c) * 100); color: var(--dim); }
+.unsigned a { color: var(--acc); white-space: nowrap; }
+
 @media (min-width: 1700px) and (min-height: 960px) {
   .screen { grid-template-columns: calc(var(--c) * 60) minmax(0, 1fr) var(--artw); }
   h1 { font-size: 80px; line-height: 96px; }
@@ -127,6 +152,7 @@ h1 span { display: block; white-space: nowrap; }
   .sub { font-size: 16px; line-height: 24px; color: var(--fg); }
 }
 @media (max-height: 800px) and (min-width: 1000px) {
+  .tb { --dockh: 97px; }
   .status { display: none; }
   .line .slash { display: block; }
   .screen { row-gap: 24px; --artw: min(60vw, calc((100vh - 265px) * 1.6364)); }
@@ -193,6 +219,27 @@ h1 span { display: block; white-space: nowrap; }
   .tb .menu li button { min-height: 44px; }
   .foot .hints { display: none; }
   .tb .foot button { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 699px) {
+  .tb .downloads { margin-top: 20px; padding-left: 0; padding-right: 0; }
+  .downloads table, .downloads tbody { display: block; }
+  .downloads thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .downloads tr { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; border-bottom: 1px solid var(--faint); }
+  .downloads tbody tr:last-child { border-bottom: 0; }
+  .downloads .os { grid-column: 1; grid-row: 1; }
+  .downloads .size { grid-column: 2; grid-row: 1; width: auto; color: var(--dim); }
+  .downloads .go { grid-column: 3; grid-row: 1 / span 2; width: auto; padding: 0; }
+  .downloads .go a { line-height: 44px; }
+  .downloads .file { grid-column: 1 / span 2; grid-row: 2; white-space: normal; height: auto; padding-left: calc(var(--c) * 3); }
+  .downloads .file a { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+  .downloads .sums { border-top: 1px solid var(--faint); }
+}
+@media (pointer: coarse), (max-width: 699px) {
+  .downloads .file a { display: flex; align-items: center; min-height: 44px; }
+  .downloads .go a { min-height: 44px; line-height: 44px; }
+  .tb .downloads .shut { top: -22px; min-height: 44px; min-width: 44px; background: linear-gradient(transparent 10px, var(--bg) 10px 34px, transparent 34px); }
+  .tb .downloads .shut b { display: none; }
+  .downloads .sums a, .unsigned a { display: inline-block; line-height: 44px; margin: -10px 0; min-width: 44px; }
 }
 @media (pointer: fine) and (min-width: 700px) { .foot button { display: none; } }
 @media (prefers-reduced-motion: reduce) {
