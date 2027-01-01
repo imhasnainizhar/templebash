@@ -7,7 +7,7 @@ use tb_core::geom::CELL_ADVANCE;
 use tb_core::id::{ArtId, PieceId, TemplateId};
 use tb_core::layout;
 use tb_core::settings::Settings;
-use tb_core::start::{Canvas, Screen, compose};
+use tb_core::start::{Canvas, CommandValues, Screen, compose, in_view};
 use tb_core::template::{
     Anchor, Arrangement, ArtColor, ArtSize, ArtSource, BoxLine, Charset, Crop, Field, Layout,
     LayoutMode, LineValue, Piece, PieceKind, SizeClass, Template, TextBox, WideArt,
@@ -295,4 +295,76 @@ fn a_picture_keeps_its_size_beside_another_under_a_maximum_width() {
     let placed = layout::arrange(&own, 200);
     let left = placed.iter().find(|p| p.piece == PieceId::new("left"));
     assert_eq!(left.unwrap().rect.size.cols, 31);
+}
+
+/// BH-start-55. Bug: a box that has nothing to say counts as left out, so that the large size gives
+/// way to the wide one in a window that holds all of it.
+#[test]
+fn a_box_with_nothing_to_say_does_not_send_the_large_size_away() {
+    let mut reading = word("GPU", (60, 0));
+    if let PieceKind::Text(text) = &mut reading.kind {
+        text.lines[0].value = LineValue::Field(Field::GpuTemp);
+    }
+    let pieces = vec![word("LARGE", (0, 0)), reading];
+    let mine = with_large(template(vec![word("WIDE", (0, 0))]), pieces);
+    let values = HashMap::new();
+    let none = CommandValues::new();
+    let screen = Screen {
+        template: &mine,
+        columns: 200,
+        rows: 56,
+        cell_width: 8.4,
+        theme_art: &builtin::default_theme().art,
+        own_art: &[],
+        values: &values,
+        time_ms: 0,
+    };
+    let shown = in_view(&screen, &values, &none, &none, 24);
+    assert_eq!((shown.size, shown.left_out), (SizeClass::Large, 0));
+}
+
+/// Bug: under a maximum width, pictures beside each other in a large size keep their widths and
+/// land under each other.
+#[test]
+fn pictures_of_a_large_size_shrink_side_by_side_under_a_maximum_width() {
+    let mut mine = builtin::templates()
+        .iter()
+        .find(|t| t.id.as_str() == "gallery-triptych")
+        .unwrap()
+        .clone();
+    let large = mine.large.as_mut().unwrap();
+    large.layout.mode = LayoutMode::MaxWidth;
+    large.layout.max_width_px = 720;
+    let art: Vec<PieceId> = large
+        .pieces
+        .iter()
+        .filter(|p| matches!(p.kind, PieceKind::Art { .. }))
+        .map(|p| p.id.clone())
+        .collect();
+    let placed = layout::arrange(&mine, 200);
+    let rows: Vec<u16> = placed
+        .iter()
+        .filter(|p| art.contains(&p.piece))
+        .map(|p| p.rect.origin.row)
+        .collect();
+    assert_eq!(rows, [rows[0]; 3]);
+}
+
+/// Bug: a picture cropped to a strip grows to a whole of millions of cells, and the start screen
+/// takes gigabytes.
+#[test]
+fn a_picture_cropped_to_a_strip_grows_within_the_largest_size() {
+    let mut strip = picture("temple-full", (0, 0));
+    strip.width = 10;
+    if let PieceKind::Art { crop, size, .. } = &mut strip.kind {
+        (crop.left, crop.right) = (51, 51);
+        *size = Some(ArtSize::new(112, 30));
+    }
+    let settled = Settings::default().settled(&template(vec![strip]), SizeClass::Large);
+    let PieceKind::Art { size, .. } = settled.pieces[0].kind else {
+        panic!("a picture");
+    };
+    let size = size.unwrap();
+    assert!(size.columns <= ArtSize::MAX_CELLS, "{size:?}");
+    assert!(size.rows <= ArtSize::MAX_CELLS, "{size:?}");
 }

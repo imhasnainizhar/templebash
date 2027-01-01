@@ -80,6 +80,14 @@ pub(super) struct Base<'a> {
 pub(super) fn grown(base: Base<'_>, part: GridSize) -> (ArtSize, Crop) {
     let was = base.size.cells();
     let old = base.crop.of(was);
+    // The whole is held to the largest size: a strip grown across a window would otherwise be
+    // millions of cells.
+    let longest = u32::from(was.cols.max(was.rows).max(1));
+    let most = u32::from(old.cols) * u32::from(ArtSize::MAX_CELLS) / longest;
+    let part = GridSize::new(
+        part.cols.min(u16::try_from(most).unwrap_or(u16::MAX)),
+        part.rows,
+    );
     let times = |v: u16| {
         let of = u32::from(old.cols.max(1));
         let v = (u32::from(v) * u32::from(part.cols) + of / 2) / of;
