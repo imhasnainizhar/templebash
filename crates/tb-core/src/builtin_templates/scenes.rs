@@ -3,7 +3,7 @@
 
 use crate::color::ColorRole;
 use crate::template::{
-    BoxLine, Crop, Field, Fill, LineStyle, Piece, PieceKind, Template, TextAlign, TextBox,
+    ArtSize, BoxLine, Crop, Field, Fill, LineStyle, Piece, PieceKind, Template, TextAlign, TextBox,
 };
 
 use super::{
@@ -561,7 +561,7 @@ fn waterfall() -> Template {
     )
 }
 
-/// A turning light over the sea, with the readings in the sky beside it.
+/// A turning light over a sea as wide as the window, with the readings under it.
 fn lighthouse_watch() -> Template {
     let head = || vec![line("", Field::Greeting), line("", Field::Date)];
     let facts = || {
@@ -590,64 +590,54 @@ fn lighthouse_watch() -> Template {
         let lines = [head(), dot(), facts(), dot(), gauges()].concat();
         part("watch", "THE WATCH", at, width, lines)
     };
-    // Three boxes for the wide size: the rows between them take up the long values, so that the
-    // column does not reach down and push the sea.
-    let column = || {
-        [
-            part("watch", "THE WATCH", (74, 0), 38, head()),
-            part("facts", "", (74, 4), 38, facts()),
-            part("gauges", "", (74, 9), 38, gauges()),
-        ]
-    };
     let tip = |at, width| text_at("tip", at, width, bare(vec![line("", Field::Tip)]));
     let dots = |at, width| text_at("dots", at, width, bare(vec![line("", Field::ColorDots)]));
-    // Short of the last columns of its beam, so that the readings stay beside it in any wide window.
-    // Its first two rows of sea are kept: the boat dips into them, also in the small version.
-    let light = Crop {
-        right: 7,
-        bottom: 4,
-        ..Crop::default()
+    // From edge to edge, so that the sea ends nowhere in the window. Only empty sky and the deepest
+    // water are cut: the lamp stays, and the two rows of sea that the boat dips into.
+    let light = |id, size, drawn: (u16, u16), cut| {
+        let mut piece = trimmed(picture("art", id, (0, 0), size), cut);
+        if let PieceKind::Art { size, .. } = &mut piece.kind {
+            *size = Some(ArtSize::new(drawn.0, drawn.1));
+        }
+        piece
     };
-    // The rest of the sea in one box, so that no line of it has a joint. The rows are shorter than
-    // the narrowest wide window, so that none goes on to a second row.
-    let sea = {
-        let rows = [
-            "~~-   ~~~   -~~     ~~-   ~~~   -~~     ~~-   ~~~   -~~     ~~-   ~~~   -~~     ~~-   ~~~   -~~",
-            "~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~ ~   --~~~",
-            "~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -   ~  -~ -",
-            "-~~  -    ~~  -     -~~  -    ~~  -     -~~  -    ~~  -     -~~  -    ~~  -     -~~  -    ~~  -",
-        ];
-        let lines = text_lines(&rows.map(|row| ("", row)));
-        let text = TextBox {
-            value_color: ColorRole::Blue,
-            ..bare(lines)
-        };
-        text_at("sea", (0, 18), 112, text)
-    };
-    let small = || picture("art", "lighthouse-small", (0, 0), ART);
     sized(
         "lighthouse-watch",
         "Lighthouse watch",
-        "A turning light over the sea, with a quiet column in the sky.",
-        [
-            trimmed(picture("art", "lighthouse", (0, 0), (65, 18)), light),
-            sea,
-        ]
-        .into_iter()
-        .chain(column())
-        .chain([tip((0, 23), 72), dots((74, 23), 38)])
-        .collect(),
+        "A turning light over a sea as wide as the window, the readings under it.",
+        vec![
+            light("lighthouse", (112, 23), (112, 34), crop(0, 5, 0, 6)),
+            part(
+                "watch",
+                "THE WATCH",
+                (0, 24),
+                36,
+                [
+                    head(),
+                    vec![line("", Field::Tip), line("", Field::ColorDots)],
+                ]
+                .concat(),
+            ),
+            part("facts", "THE STATION", (38, 24), 36, facts()),
+            part("gauges", "THE GAUGES", (76, 24), 36, gauges()[1..].to_vec()),
+        ],
         placed(vec![
-            small(),
-            watch((38, 0), 38),
-            tip((0, 15), 36),
-            dots((38, 15), 38),
+            light("lighthouse", (76, 18), (76, 23), crop(0, 3, 0, 2)),
+            part(
+                "watch",
+                "THE WATCH",
+                (0, 19),
+                37,
+                [head(), facts()].concat(),
+            ),
+            part("gauges", "THE GAUGES", (39, 19), 37, gauges()),
+            dots((39, 26), 37),
         ]),
         placed(vec![
-            small(),
-            watch((0, 13), 44),
-            tip((0, 28), 44),
-            dots((0, 30), 44),
+            light("lighthouse-small", (44, 15), (44, 17), crop(0, 2, 0, 0)),
+            watch((0, 16), 44),
+            tip((0, 31), 44),
+            dots((0, 33), 44),
         ]),
     )
 }
