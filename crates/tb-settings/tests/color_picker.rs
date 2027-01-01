@@ -1,62 +1,137 @@
-//! The one colour picker of Settings (BH-set-16), driven by pointer and keys.
+//! The one colour picker of Settings (BH-set-16), driven by pointer and keys, with the real
+//! store behind it.
+
+use std::sync::Arc;
 
 use tb_core::builtin;
-use tb_core::change::{Change, ThemeEdit};
+use tb_core::change::{Change, ColorSlot, ThemeEdit};
+use tb_core::clock::ManualClock;
 use tb_core::color::Rgb;
 use tb_core::id::ThemeId;
-use tb_core::input::{Key as Pressed, KeyEvent, Modifiers as Held};
+use tb_core::input::{COMMAND, Key as Pressed, KeyEvent, Modifiers as Held};
 use tb_core::settings::Settings;
+use tb_core::theme::{Theme, ThemeColors};
 use tb_settings::egui::accesskit::{Action, ActionRequest, TreeUpdate};
 use tb_settings::egui::{
     self, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2,
 };
 use tb_settings::{History, Request, Section, SettingsUi};
+use tb_store::Store;
 
 const START: Rgb = Rgb::hex(0x0033_cc99);
+
+fn built_in(id: &str) -> Theme {
+    let id = ThemeId::new(id);
+    let theme = builtin::themes().iter().find(|t| t.id == id);
+    theme.expect("a built-in theme").clone()
+}
 
 struct Window {
     context: egui::Context,
     ui: SettingsUi,
-    settings: Settings,
-    /// Each colour that was asked for.
-    asked: Vec<ThemeEdit>,
+    store: Store,
+    settings: Arc<Settings>,
 }
 
 impl Window {
-    /// Settings with the picker of the accent of a theme of the user's own open.
-    fn with_picker() -> Self {
-        let mut theme = builtin::default_theme().clone();
-        theme.id = ThemeId::new("mine");
-        theme.colors.accent = START;
+    /// Settings on the Themes page, on a store that `first` has set up. The clock stands still,
+    /// so that every change is close in time to the one before.
+    fn open(first: impl FnOnce(&mut Store)) -> Self {
+        let mut store = Store::unsaved(Arc::new(ManualClock::default()));
+        first(&mut store);
         let context = egui::Context::default();
         context.enable_accesskit();
         let mut ui = SettingsUi::default();
         ui.open(Section::Themes);
+        let settings = store.snapshot();
         let mut window = Self {
             context,
             ui,
-            settings: Settings {
-                theme: theme.id.clone(),
-                own_themes: vec![theme],
-                ..Settings::default()
-            },
-            asked: Vec::new(),
+            store,
+            settings,
         };
-        for _ in 0..3 {
-            window.frame(Vec::new());
-        }
-        window.act(Action::Click, "Accent colour picker");
-        for _ in 0..3 {
-            window.frame(Vec::new());
-        }
+        window.wait();
         window
     }
 
-    fn accent(&self) -> Rgb {
-        self.settings.own_themes[0].colors.accent
+    /// With a theme of the user's own in use, made from `theme`.
+    fn with_own(theme: Theme) -> Self {
+        Self::open(|store| {
+            let added = store.apply(Change::AddTheme(theme)).expect("added");
+            let id = added.new_theme.expect("its id");
+            store.apply(Change::SelectTheme(id)).expect("selected");
+        })
     }
 
-    /// One frame of a tall window. What is asked of the accent is applied.
+    /// With the picker of the accent of a theme of the user's own open.
+    fn with_picker() -> Self {
+        let mut theme = built_in("midnight");
+        theme.colors.accent = START;
+        let mut window = Self::with_own(theme);
+        window.pick_open("Accent");
+        window
+    }
+
+    fn pick_open(&mut self, name: &str) {
+        self.act(Action::Click, &format!("{name} colour picker"));
+        self.wait();
+    }
+
+    fn colors(&self) -> ThemeColors {
+        let theme = self.settings.find_theme(&self.settings.theme);
+        theme.expect("the theme in use").colors
+    }
+
+    fn accent(&self) -> Rgb {
+        self.colors().accent
+    }
+
+    fn carry_out(&mut self, requests: Vec<Request>) {
+        for request in requests {
+            match request {
+                Request::Apply(change) => {
+                    self.store.apply(change).expect("applied");
+                }
+                Request::Undo => {
+                    self.store.undo().expect("undone");
+                }
+                _ => {}
+            }
+        }
+        self.settings = self.store.snapshot();
+    }
+
+    /// A change that comes from elsewhere: another window, or a menu.
+    fn outside(&mut self, change: Change) {
+        self.carry_out(vec![Request::Apply(change)]);
+        self.wait();
+    }
+
+    /// Ctrl+Z, as the program hands it to Settings.
+    fn undo_key(&mut self) {
+        let z = KeyEvent {
+            key: Pressed::Char('z'),
+            mods: COMMAND,
+            text: None,
+            repeat: false,
+        };
+        let requests = self.ui.key(&z, &self.settings).expect("taken by Settings");
+        self.carry_out(requests);
+        self.wait();
+    }
+
+    fn undo(&mut self) {
+        self.carry_out(vec![Request::Undo]);
+        self.wait();
+    }
+
+    fn wait(&mut self) {
+        for _ in 0..3 {
+            self.frame(Vec::new());
+        }
+    }
+
+    /// One frame of a tall window.
     fn frame(&mut self, events: Vec<Event>) -> TreeUpdate {
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1100.0, 3000.0))),
@@ -68,14 +143,7 @@ impl Window {
             requests.extend(self.ui.show(root, &self.settings, History::default()));
         });
         output.textures_delta.clear();
-        for request in requests {
-            if let Request::Apply(Change::EditTheme(_, edit)) = request {
-                if let ThemeEdit::Color(_, rgb) | ThemeEdit::DragColor(_, rgb) = edit {
-                    self.settings.own_themes[0].colors.accent = rgb;
-                }
-                self.asked.push(edit);
-            }
-        }
+        self.carry_out(requests);
         output.platform_output.accesskit_update.expect("a tree")
     }
 
@@ -180,41 +248,138 @@ fn esc_goes_back_to_the_old_colour_and_closes_only_the_picker() {
     assert!(!window.picker_is_open());
 }
 
-// Bug: each move of a drag is a change of its own kind, so that a long drag is several undo
-// steps; or a new drag joins the one before it.
+// Bug: Ctrl+Z takes back the choice of a theme while its picker is open, and Esc then writes
+// that theme's colour into the theme that came back, which also loses the redo.
 #[test]
-fn only_the_moves_after_the_first_of_a_drag_join_it() {
+fn esc_writes_nothing_into_another_theme() {
+    let mut window = Window::open(|store| {
+        let mars = Change::SelectTheme(ThemeId::new("mars"));
+        store.apply(mars).expect("selected");
+    });
+    window.pick_open("Accent");
+    window.undo_key();
+    window.key(Key::Escape, Modifiers::NONE);
+    assert_eq!(window.settings.theme, ThemeId::new("midnight"));
+    assert!(window.settings.own_themes.is_empty());
+    assert!(window.store.can_redo());
+}
+
+// Bug: Esc brings back a colour that was just undone, and loses the redo.
+#[test]
+fn esc_does_not_bring_back_what_was_undone() {
+    let mut theme = built_in("midnight");
+    theme.colors.accent = START;
+    let mut window = Window::with_own(theme);
+    let id = window.settings.theme.clone();
+    let later = ThemeEdit::Color(ColorSlot::Accent, Rgb::hex(0x00ff_0000));
+    window.outside(Change::EditTheme(id, later));
+    window.pick_open("Accent");
+    window.undo_key();
+    assert!(window.picker_is_open());
+    window.key(Key::Escape, Modifiers::NONE);
+    assert_eq!(window.accent(), START);
+    assert!(window.store.can_redo());
+}
+
+// Bug: a drag, a swatch or a typed value soon after a drag joins it, so that one undo goes back
+// over both.
+#[test]
+fn each_new_pick_is_an_undo_step_of_its_own() {
     let mut window = Window::with_picker();
     let square = window.bounds("Accent: saturation and brightness");
-    for _ in 0..2 {
-        window.asked.clear();
-        let from = square.center();
-        window.drag(&[from, from + vec2(20.0, 5.0), from + vec2(40.0, 10.0)]);
-        let joins: Vec<bool> = window
-            .asked
-            .iter()
-            .map(|e| matches!(e, ThemeEdit::DragColor(..)))
-            .collect();
-        assert!(joins.len() > 1, "{joins:?}");
-        assert!(!joins[0] && joins[1..].iter().all(|&j| j), "{joins:?}");
+    let strip = window.bounds("Accent: hue");
+    let from = square.center();
+    window.drag(&[from, from + vec2(20.0, 5.0), from + vec2(40.0, 10.0)]);
+    let first = window.accent();
+    window.drag(&[strip.center(), strip.center() + vec2(0.0, 20.0)]);
+    let second = window.accent();
+    let red = window.colors().ansi[1];
+    window.act(Action::Click, &format!("Theme colour {red}"));
+    window.act(Action::Focus, "Accent colour as hex");
+    window.key(Key::A, Modifiers::COMMAND);
+    window.frame(vec![Event::Text("f80".into())]);
+    window.key(Key::Enter, Modifiers::NONE);
+    window.drag(&[from, from + vec2(20.0, 5.0)]);
+
+    for before in [Rgb::hex(0x00ff_8800), red, second, first, START] {
+        window.undo();
+        assert_eq!(window.accent(), before);
     }
 }
 
-// Bug: the first letters of a wrong value are a short colour, and stay.
+// Bug: the panel colours are worked out anew from the Background that Esc, or the old colour,
+// puts back, so that a theme with panels of its own is changed by a pick that was cancelled.
+#[test]
+fn going_back_brings_every_colour_of_the_theme_back() {
+    let ocean = built_in("ocean");
+    for own in [true, false] {
+        for by_esc in [true, false] {
+            let mut window = if own {
+                Window::with_own(ocean.clone())
+            } else {
+                Window::open(|store| {
+                    let id = Change::SelectTheme(ocean.id.clone());
+                    store.apply(id).expect("selected");
+                })
+            };
+            window.pick_open("Background");
+            let square = window.bounds("Background: saturation and brightness");
+            window.drag(&[square.center(), square.right_top() + vec2(-20.0, 20.0)]);
+            let tried = window.colors();
+            if by_esc {
+                window.key(Key::Escape, Modifiers::NONE);
+            } else {
+                let old = ocean.colors.background;
+                window.act(Action::Click, &format!("Back to the old colour {old}"));
+            }
+            assert_eq!(window.colors(), ocean.colors, "own {own}, Esc {by_esc}");
+            // Going back is one step: one undo shows what was tried.
+            window.undo();
+            assert_eq!(window.colors(), tried, "own {own}, Esc {by_esc}");
+        }
+    }
+}
+
+// Bug: the first letters of a wrong value are a short colour, and stay, or leave the panel
+// colours that were worked out from it.
 #[test]
 fn a_wrong_hex_value_changes_nothing() {
-    let mut window = Window::with_picker();
-    window.act(Action::Focus, "Accent colour as hex");
+    let ocean = built_in("ocean");
+    let mut window = Window::with_own(ocean.clone());
+    window.pick_open("Background");
+    window.act(Action::Focus, "Background colour as hex");
     window.key(Key::A, Modifiers::COMMAND);
     for letter in ["#", "1", "2", "3", "4", "5"] {
         window.frame(vec![Event::Text(letter.into())]);
     }
-    assert_eq!(window.accent(), START);
+    assert_eq!(window.colors(), ocean.colors);
     window.key(Key::Enter, Modifiers::NONE);
-    assert_eq!(window.accent(), START);
+    assert_eq!(window.colors(), ocean.colors);
 
-    window.act(Action::Focus, "Accent colour as hex");
+    window.act(Action::Focus, "Background colour as hex");
     window.key(Key::A, Modifiers::COMMAND);
     window.frame(vec![Event::Text("f80".into())]);
-    assert_eq!(window.accent(), Rgb::hex(0x00ff_8800));
+    assert_eq!(window.colors().background, Rgb::hex(0x00ff_8800));
+}
+
+// Bug: wrong text stays in the field over a colour that came from elsewhere, and the next key
+// in it puts the colour from before the typing back.
+#[test]
+fn a_change_from_outside_clears_wrong_text_in_the_field() {
+    let mut window = Window::with_picker();
+    window.act(Action::Focus, "Accent colour as hex");
+    window.key(Key::A, Modifiers::COMMAND);
+    window.frame(vec![Event::Text("#12zz".into())]);
+    window.key(Key::Enter, Modifiers::NONE);
+
+    let id = window.settings.theme.clone();
+    let red = Rgb::hex(0x00ff_0000);
+    let edit = ThemeEdit::Color(ColorSlot::Accent, red);
+    window.outside(Change::EditTheme(id, edit));
+    let tree = window.frame(Vec::new());
+    let field = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Accent colour as hex"));
+    assert_eq!(field.and_then(|(_, n)| n.value()), Some("#ff0000"));
 }
