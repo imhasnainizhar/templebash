@@ -221,7 +221,7 @@ fn clamp_values(s: &mut Settings) {
 
 /// The layout and the pieces of every size a template holds, the wide one first.
 fn sizes(t: &mut Template) -> impl Iterator<Item = (&mut Layout, &mut Vec<Piece>)> {
-    let own = t.medium.iter_mut().chain(&mut t.small);
+    let own = t.large.iter_mut().chain(&mut t.medium).chain(&mut t.small);
     std::iter::once((&mut t.layout, &mut t.pieces))
         .chain(own.map(|a| (&mut a.layout, &mut a.pieces)))
 }
@@ -599,6 +599,7 @@ fn edit_template(
         }
         TemplateEdit::At(size, edit) => {
             let own = match size {
+                SizeClass::Large => Some(&mut after.large),
                 SizeClass::Wide => None,
                 SizeClass::Medium => Some(&mut after.medium),
                 SizeClass::Small => Some(&mut after.small),
@@ -611,9 +612,7 @@ fn edit_template(
                     size.design_columns(),
                 )?,
                 Some(own) => {
-                    let start = own
-                        .clone()
-                        .unwrap_or_else(|| layout::settled(before, *size, s.narrowest_box));
+                    let start = own.clone().unwrap_or_else(|| s.settled(before, *size));
                     let mut next = start.clone();
                     let design = size.design_columns();
                     edit_size(&mut next.layout, &mut next.pieces, edit, design)?;
@@ -630,6 +629,7 @@ fn edit_template(
         TemplateEdit::ResetSize(SizeClass::Wide) => {
             return Err(StoreError::Invalid("the wide size cannot be reset"));
         }
+        TemplateEdit::ResetSize(SizeClass::Large) => after.large = None,
         TemplateEdit::ResetSize(SizeClass::Medium) => after.medium = None,
         TemplateEdit::ResetSize(SizeClass::Small) => after.small = None,
     }

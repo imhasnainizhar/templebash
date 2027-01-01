@@ -4,9 +4,7 @@
 
 use super::{Placed, area};
 use crate::geom::{CellRect, GridSize};
-use crate::template::{
-    Anchor, LayoutMode, Piece, PieceKind, SizeClass, StackAlign, Template, WideArt,
-};
+use crate::template::{Anchor, LayoutMode, Piece, PieceKind, StackAlign, Template, WideArt};
 
 /// Rows at the bottom of the view that a growing picture leaves to the prompt and what it prints.
 const PROMPT_ROWS: u16 = 6;
@@ -126,14 +124,14 @@ pub fn grow(
     placed: Vec<Placed>,
     widest: impl Fn(&Piece) -> u16,
 ) -> Vec<Placed> {
-    let size = SizeClass::of(columns);
+    let size = template.drawn(columns);
     let arranged = template.at(size);
     let layout = arranged.layout;
     let wider = columns.saturating_sub(size.design_columns());
     if wider == 0 || layout.mode != LayoutMode::Responsive {
         return placed;
     }
-    let both = if area(layout, columns, cell_width).stacked {
+    let both = if area(template, columns, cell_width).stacked {
         layout.stack_align == StackAlign::Center
     } else {
         layout.anchor != Anchor::Left

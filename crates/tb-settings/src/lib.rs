@@ -7,6 +7,7 @@ mod layout_art;
 mod layout_box;
 mod layout_canvas;
 mod layout_screen;
+mod layout_view;
 mod scrollbar;
 mod setup;
 mod shortcuts;
@@ -24,17 +25,23 @@ mod commands;
 pub mod context_menu;
 pub use context_menu::ContextMenu;
 
+use std::collections::HashMap;
+
 use egui::{
     Align, Layout, Order, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, vec2,
 };
 use tb_core::action::{Action, KeyChord};
 use tb_core::change::Change;
+use tb_core::geom::GridSize;
 use tb_core::id::ThemeId;
 use tb_core::input::{COMMAND, Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
+use tb_core::start::{Canvas, CommandValues, Screen};
+use tb_core::template::{Field, SizeClass};
 use tb_core::theme::ThemeColors;
 
 pub use egui;
+pub use layout_screen::{large_canvas, sample_values};
 pub use setup::{Claude, Found, Install, InstallRow, InstallState};
 pub use text_art::{ArtJob, ArtOptions, ArtPaint, ArtStyle, PREVIEW_ID};
 pub use window::ShellEntry;
@@ -106,6 +113,10 @@ pub enum Request {
     TakeBackCommand(String),
 }
 
+/// How the terminal composes a start screen in a view of [`Screen::rows`] rows, with what the
+/// allowed commands say and the narrowest text box.
+pub type Composer = fn(&Screen<'_>, &CommandValues, u16) -> Canvas;
+
 /// What the system and the program around Settings allow.
 #[derive(Debug, Clone, Default)]
 pub struct Environment {
@@ -123,6 +134,8 @@ pub struct Environment {
     pub offer_wsl: bool,
     /// The other shells that were found.
     pub shells: Vec<ShellEntry>,
+    /// The terminal's composer, for "As in this window" on Layout.
+    pub as_in_view: Option<Composer>,
 }
 
 /// The Settings window. Owns which section is open and unfinished input.
@@ -133,6 +146,10 @@ pub struct SettingsUi {
     fresh: bool,
     section: Section,
     environment: Environment,
+    /// The cells of the terminal view that shows the start screen.
+    view: Option<GridSize>,
+    /// What its boxes say there.
+    readings: Option<(HashMap<Field, String>, CommandValues)>,
     typing: kit::Typing,
     layout: layout::State,
     templates: templates::State,
@@ -194,6 +211,48 @@ impl SettingsUi {
 
     pub fn set_environment(&mut self, environment: Environment) {
         self.environment = environment;
+    }
+
+    /// The cells of the terminal view that shows the start screen, as it is now. Without them
+    /// Layout cannot show the start screen as in this window.
+    pub fn set_view(&mut self, view: Option<GridSize>) {
+        self.view = view;
+    }
+
+    /// What the boxes of the start screen say in that view. Without them, what Settings makes up
+    /// stands in.
+    pub fn set_readings(&mut self, readings: Option<(HashMap<Field, String>, CommandValues)>) {
+        self.readings = readings;
+    }
+
+    /// The size that Layout opens on, and that a page edits before one is chosen there: the one
+    /// that the terminal window shows, where that is the large or the wide one.
+    pub fn opening_size(&self, settings: &Settings) -> SizeClass {
+        let opening = layout::opening(self.view);
+        let Some(view) = self.view.filter(|_| opening == SizeClass::Large) else {
+            return opening;
+        };
+        let template = layout_screen::current(settings);
+        let (values, commands) = self.readings.clone().unwrap_or_else(|| {
+            let values = layout_screen::sample_values();
+            (values, CommandValues::new())
+        });
+        let screen = Screen {
+            template,
+            columns: view.cols,
+            rows: view.rows,
+            cell_width: layout_screen::cell_width(settings),
+            theme_art: &themes::current(settings).art,
+            own_art: &settings.own_art,
+            values: &values,
+            time_ms: 0,
+        };
+        tb_core::start::size_in_view(&screen, &commands, settings.narrowest_box)
+    }
+
+    /// What "As in this window" composes, where it can be shown.
+    fn as_in_view(&self) -> Option<(GridSize, Composer)> {
+        self.view.zip(self.environment.as_in_view)
     }
 
     /// The path typed for import and export.

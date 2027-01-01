@@ -32,7 +32,13 @@ pub struct Pictures {
 /// The sizes of the user's pictures that the template in use shows, and `dragged`.
 fn wanted(settings: &Settings, dragged: Option<(&ArtSource, ArtSize)>) -> Vec<Wanted> {
     let template = settings.find_template(&settings.template);
-    let arranged = [SizeClass::Wide, SizeClass::Medium, SizeClass::Small]
+    let sizes = [
+        SizeClass::Large,
+        SizeClass::Wide,
+        SizeClass::Medium,
+        SizeClass::Small,
+    ];
+    let arranged = sizes
         .into_iter()
         .filter_map(|size| template.map(|t| t.at(size).pieces))
         .flatten();

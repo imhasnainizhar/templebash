@@ -54,6 +54,7 @@ fn layout_of(own_art: Vec<art::TextArt>, shown: &str) -> Vec<String> {
         note: String::new(),
         layout: Layout::default(),
         pieces: vec![piece],
+        large: None,
         medium: None,
         small: None,
     };

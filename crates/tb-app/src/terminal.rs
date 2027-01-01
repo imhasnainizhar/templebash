@@ -15,6 +15,7 @@ mod suggest;
 mod views;
 
 pub use scroll::Scrolled;
+pub use start::as_in_view;
 
 use std::cell::Cell;
 use std::collections::HashMap;

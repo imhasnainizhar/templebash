@@ -19,12 +19,6 @@ const PICTURE_ROWS: f32 = 10.0;
 const CARD_MIN: f32 = 290.0;
 const CARD_GAP: f32 = 8.0;
 
-const SIZES: [(SizeClass, &str); 3] = [
-    (SizeClass::Wide, "Wide"),
-    (SizeClass::Medium, "Medium"),
-    (SizeClass::Small, "Small"),
-];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     System,
@@ -60,8 +54,8 @@ const KINDS: [(Option<Kind>, &str); 6] = [
 pub struct State {
     find: String,
     kind: Option<Kind>,
-    /// Which of [`SIZES`] a box is added to.
-    size: usize,
+    /// The size a box is added to, if one was chosen. Until then, the one of the window.
+    size: Option<SizeClass>,
 }
 
 impl State {
@@ -97,6 +91,12 @@ fn said(ui: &Ui, settings: &Settings, ready: &Ready) -> String {
 const FULL: &str =
     "This size of the template is full: it holds 14 pieces. Remove one on Layout to add a box.";
 
+/// The size a box is added to: the chosen one, else the one the window shows.
+fn edited(page: &SettingsUi, settings: &Settings) -> SizeClass {
+    let chosen = page.text_boxes.size;
+    chosen.unwrap_or_else(|| page.opening_size(settings))
+}
+
 pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut Vec<Request>) {
     let found: Vec<&Ready> = all()
         .iter()
@@ -129,8 +129,8 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
     });
 
     let whole = screen::current(settings);
-    let size = SIZES[page.text_boxes.size].0;
-    let shown = screen::sized(whole, size, settings.narrowest_box);
+    let size = edited(page, settings);
+    let shown = screen::sized(whole, size, settings);
     kit::group(ui, "Add to the start screen", |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label("Template");
@@ -143,10 +143,10 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             ui.label(egui::RichText::new(whose).color(kit::DIM));
         });
         kit::row(ui, "Add to", |ui| {
-            for (i, (each, label)) in SIZES.iter().enumerate() {
+            for (each, label) in layout::SIZES {
                 let label = format!("{label} ({})", each.design_columns());
-                if kit::choice(ui, page.text_boxes.size == i, &label).clicked() {
-                    page.text_boxes.size = i;
+                if kit::choice(ui, edited(page, settings) == each, &label).clicked() {
+                    page.text_boxes.size = Some(each);
                 }
             }
         });
@@ -202,7 +202,7 @@ fn card(
     shown: &Template,
     out: &mut Vec<Request>,
 ) {
-    let size = SIZES[page.text_boxes.size];
+    let size = name_of(edited(page, settings));
     let on = |p: &Piece| matches!(&p.kind, PieceKind::Text(text) if text == ready.text());
     let added = shown.pieces.iter().any(on);
     let edge = if added {
@@ -227,7 +227,7 @@ fn card(
             picture(ui, settings, ready);
             kit::hint(ui, ready.note);
             let label = if added {
-                format!("Added to {}", size.1)
+                format!("Added to {size}")
             } else {
                 "Add to start screen".to_owned()
             };
@@ -236,15 +236,21 @@ fn card(
             });
             let button = button.inner;
             let said = if added {
-                format!("{} added to {}", ready.name, size.1)
+                format!("{} added to {size}", ready.name)
             } else {
-                format!("Add {} to the start screen, {} size", ready.name, size.1)
+                format!("Add {} to the start screen, {size} size", ready.name)
             };
             button.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, &said));
             if button.clicked() && !added {
                 add(page, settings, ready, shown, out);
             }
         });
+}
+
+/// What `size` is called.
+fn name_of(size: SizeClass) -> &'static str {
+    let found = layout::SIZES.iter().find(|(each, _)| *each == size);
+    found.map_or("", |(_, name)| name)
 }
 
 /// The box as the start screen draws it, with the values Settings shows everywhere.
@@ -283,7 +289,8 @@ fn add(
     shown: &Template,
     out: &mut Vec<Request>,
 ) {
-    let (size, label) = SIZES[page.text_boxes.size];
+    let size = edited(page, settings);
+    let label = name_of(size);
     if shown.pieces.len() >= MAX_PIECES {
         page.say(FULL, true);
         return;

@@ -7,7 +7,6 @@ use serde_json::Value;
 
 use tb_core::change::{Change, SizeEdit, TemplateEdit};
 use tb_core::id::TemplateId;
-use tb_core::layout;
 use tb_core::settings::Settings;
 use tb_core::template::{Arrangement, SizeClass};
 
@@ -105,11 +104,9 @@ fn at_size(s: &Settings, id: &TemplateId, size: SizeClass) -> Option<Arrangement
                 pieces: template.pieces.clone(),
             });
         }
+        SizeClass::Large => &template.large,
         SizeClass::Medium => &template.medium,
         SizeClass::Small => &template.small,
     };
-    Some(
-        own.clone()
-            .unwrap_or_else(|| layout::settled(template, size, s.narrowest_box)),
-    )
+    Some(own.clone().unwrap_or_else(|| s.settled(template, size)))
 }

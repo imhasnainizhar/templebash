@@ -7,8 +7,8 @@ use crate::template::{
 };
 
 use super::{
-    ART, aligned, card, crop, headed, line, picture, placed, sized, text_at, text_lines, trimmed,
-    uncropped, up_to,
+    ART, aligned, card, crop, headed, large, line, picture, placed, sized, text_at, text_lines,
+    trimmed, uncropped, up_to,
 };
 
 pub(super) fn build() -> Vec<Template> {
@@ -20,6 +20,27 @@ pub(super) fn build() -> Vec<Template> {
         waterfall(),
         lighthouse_watch(),
     ]
+}
+
+/// A picture drawn at `drawn` from its largest drawing, less what `cut` takes off it.
+fn enlarged(piece: &str, id: &str, at: (u16, u16), drawn: (u16, u16), cut: Crop) -> Piece {
+    let shown = (
+        drawn.0 - cut.left - cut.right,
+        drawn.1 - cut.top - cut.bottom,
+    );
+    let mut piece = trimmed(picture(piece, id, at, shown), cut);
+    if let PieceKind::Art { size, .. } = &mut piece.kind {
+        *size = Some(ArtSize::new(drawn.0, drawn.1));
+    }
+    piece
+}
+
+/// `piece` with `more` lines under its own, for the large size.
+fn with(mut piece: Piece, more: Vec<BoxLine>) -> Piece {
+    if let PieceKind::Text(text) = &mut piece.kind {
+        text.lines.extend(more);
+    }
+    piece
 }
 
 /// The drone show on top, over boxes about the system, the machine and the day.
@@ -55,7 +76,7 @@ fn new_year() -> Template {
         ];
         part("today", "Today", at, width, lines)
     };
-    let template = sized(
+    let wide = sized(
         "new-year",
         "New Year",
         "Drones write 2027 over a city, above boxes about this computer and the day.",
@@ -75,6 +96,36 @@ fn new_year() -> Template {
             picture("art", "new-year-small", (4, 0), ART),
             today((0, 13), 44),
             system((0, 18), 44),
+        ]),
+    );
+    // Of one height again, each with two lines more.
+    let tall = |piece, more| Piece {
+        height: 8,
+        ..with(piece, more)
+    };
+    let template = large(
+        wide,
+        placed(vec![
+            // Across all the columns: the city is wider than its height asks for.
+            enlarged("art", "new-year", (0, 0), (200, 42), Crop::default()),
+            tall(
+                system((0, 42), 64),
+                vec![
+                    line("Window", Field::TerminalSize),
+                    line("Theme", Field::ThemeName),
+                ],
+            ),
+            tall(
+                machine((66, 42), 66),
+                vec![
+                    line("Load", Field::Load),
+                    line("Processes", Field::Processes),
+                ],
+            ),
+            tall(
+                today((134, 42), 66),
+                vec![line("Up", Field::Uptime), line("", Field::Tip)],
+            ),
         ]),
     );
     // The homes at its foot stay in view in a low window.
@@ -160,7 +211,7 @@ fn departures() -> Template {
         };
         trimmed(picture("art", "split-flap-small", (0, 0), (29, 9)), crop)
     };
-    let template = sized(
+    let wide = sized(
         "departures",
         "Departures",
         "A flip board with the readings set out like a timetable.",
@@ -195,6 +246,30 @@ fn departures() -> Template {
             rule((0, 28), 44),
             announcements((0, 30), 44),
             baggage((0, 35), 44),
+        ]),
+    );
+    // One key more than the wide size has room for.
+    let more_keys = text_lines(&[("Ctrl+L   ", "clear the screen")]);
+    // Low enough for a window of 45 rows, so that the words are not cut there, and narrow enough
+    // for the readings to stay beside it in any large window.
+    let template = large(
+        wide,
+        placed(vec![
+            enlarged(
+                "art",
+                "split-flap-large",
+                (0, 0),
+                (144, 36),
+                crop(10, 0, 10, 0),
+            ),
+            // Each level with a row of flaps.
+            machine((136, 2), 64),
+            with(system((136, 14), 64), vec![line("Terminal ", Field::App)]),
+            session((136, 26), 64),
+            rule((0, 36), 200),
+            announcements((0, 38), 68),
+            baggage((82, 38), 44),
+            with(connections((136, 38), 64), more_keys),
         ]),
     );
     // All three words stay on the board.
@@ -264,7 +339,7 @@ fn launch_pad() -> Template {
         text_at("mission", at, width, text)
     };
     let rocket = |at| picture("art", "rocket-launch-small", at, ART);
-    sized(
+    let wide = sized(
         "launch-pad",
         "Launch pad",
         "A pre-flight checklist beside a rocket about to leave.",
@@ -295,6 +370,41 @@ fn launch_pad() -> Template {
             preflight((0, 18), 44),
             fuel((0, 26), 44),
             crew((0, 31), 44),
+        ]),
+    );
+    let more_checks = vec![
+        line("[x] Theme     ", Field::ThemeName),
+        line("[x] Terminal  ", Field::App),
+    ];
+    let more_keys = text_lines(&[
+        ("[ ] Ctrl+L    ", "clear the screen"),
+        ("[ ] Ctrl+A    ", "start of line"),
+    ]);
+    large(
+        wide,
+        placed(vec![
+            // The checklist is spread down the height of the rocket and its strip, the keys level with
+            // the strip. The rocket is narrow enough for it to stay beside it in any large window.
+            with(preflight((0, 1), 56), more_checks),
+            fuel((0, 17), 56),
+            crew((0, 29), 56),
+            with(controls((0, 42), 56), more_keys),
+            // It grows to the edge of a window of 223 columns, and no further from its strip.
+            up_to(
+                enlarged(
+                    "art",
+                    "rocket-launch-large",
+                    (72, 0),
+                    (132, 40),
+                    crop(7, 0, 7, 0),
+                ),
+                151,
+            ),
+            // As tall as the keys beside it.
+            Piece {
+                height: 6,
+                ..with(mission((62, 42), 136), vec![line("", Field::Tip)])
+            },
         ]),
     )
 }
@@ -373,7 +483,7 @@ fn neon_street() -> Template {
         bottom: 1,
         ..crop(5, 0, 5, 0)
     };
-    sized(
+    let wide = sized(
         "neon-street",
         "Neon street",
         "A neon sign and a rainy street over one strip of facts.",
@@ -412,6 +522,33 @@ fn neon_street() -> Template {
             level(machine((0, 25), 44)),
             level(session((0, 28), 44)),
             today((0, 31), 44),
+        ]),
+    );
+    large(
+        wide,
+        placed(vec![
+            enlarged(
+                "art",
+                "neon-sign-large",
+                (0, 1),
+                (132, 44),
+                crop(10, 0, 10, 2),
+            ),
+            // No wider than here: a taller city would push the strip away from under the sign.
+            up_to(
+                enlarged(
+                    "art-2",
+                    "rainy-city",
+                    (126, 0),
+                    (144, 44),
+                    crop(43, 0, 27, 0),
+                ),
+                74,
+            ),
+            with(system((0, 45), 55), vec![line(" App   ", Field::App)]),
+            with(machine((55, 45), 50), vec![line(" CPU   ", Field::Cpu)]),
+            with(session((105, 45), 48), vec![line(" GPU   ", Field::Gpu)]),
+            with(today((153, 45), 47), vec![line(" Date     ", Field::Date)]),
         ]),
     )
 }
@@ -493,7 +630,7 @@ fn waterfall() -> Template {
         top: 1,
         ..Crop::default()
     };
-    sized(
+    let wide = sized(
         "waterfall",
         "Waterfall",
         "Falling water in the middle, readings on both banks.",
@@ -558,6 +695,34 @@ fn waterfall() -> Template {
             ),
             session((0, 33), 44),
         ]),
+    );
+    let more_keys = text_lines(&[("Ctrl+A   ", "start of line")]);
+    // The right column is set in, so that the readings stay beside the falls in any large window
+    // and its headings end at the edge.
+    let machine_rule = "MACHINE ──────────────────";
+    let system_rule = "SYSTEM ───────────────────";
+    let session_rule = "────────────────── SESSION";
+    let keys_rule = "───────────────────── KEYS";
+    large(
+        wide,
+        placed(vec![
+            enlarged(
+                "art",
+                "waterfall-large",
+                (58, 0),
+                (152, 42),
+                crop(34, 0, 34, 0),
+            ),
+            heading("h-machine", (0, 8), 32, machine_rule, left),
+            machine((0, 10), 40),
+            heading("h-system", (0, 27), 32, system_rule, left),
+            with(system((0, 29), 40), vec![line("Terminal ", Field::App)]),
+            heading("h-session", (168, 8), 32, session_rule, right),
+            session((168, 10), 32),
+            heading("h-keys", (168, 27), 32, keys_rule, right),
+            with(keys((168, 29), 32), more_keys),
+            hello((58, 43), 84),
+        ]),
     )
 }
 
@@ -594,19 +759,13 @@ fn lighthouse_watch() -> Template {
     let dots = |at, width| text_at("dots", at, width, bare(vec![line("", Field::ColorDots)]));
     // From edge to edge, so that the sea ends nowhere in the window. Only empty sky and the deepest
     // water are cut: the lamp stays, and the two rows of sea that the boat dips into.
-    let light = |id, size, drawn: (u16, u16), cut| {
-        let mut piece = trimmed(picture("art", id, (0, 0), size), cut);
-        if let PieceKind::Art { size, .. } = &mut piece.kind {
-            *size = Some(ArtSize::new(drawn.0, drawn.1));
-        }
-        piece
-    };
-    sized(
+    let light = |id, drawn, cut| enlarged("art", id, (0, 0), drawn, cut);
+    let wide = sized(
         "lighthouse-watch",
         "Lighthouse watch",
         "A turning light over a sea as wide as the window, the readings under it.",
         vec![
-            light("lighthouse", (112, 23), (112, 34), crop(0, 5, 0, 6)),
+            light("lighthouse", (112, 34), crop(0, 5, 0, 6)),
             part(
                 "watch",
                 "THE WATCH",
@@ -622,7 +781,7 @@ fn lighthouse_watch() -> Template {
             part("gauges", "THE GAUGES", (76, 24), 36, gauges()[1..].to_vec()),
         ],
         placed(vec![
-            light("lighthouse", (76, 18), (76, 23), crop(0, 3, 0, 2)),
+            light("lighthouse", (76, 23), crop(0, 3, 0, 2)),
             part(
                 "watch",
                 "THE WATCH",
@@ -634,10 +793,43 @@ fn lighthouse_watch() -> Template {
             dots((39, 26), 37),
         ]),
         placed(vec![
-            light("lighthouse-small", (44, 15), (44, 17), crop(0, 2, 0, 0)),
+            light("lighthouse-small", (44, 17), crop(0, 2, 0, 0)),
             watch((0, 16), 44),
             tip((0, 31), 44),
             dots((0, 33), 44),
+        ]),
+    );
+    let station = vec![
+        line("Theme   ", Field::ThemeName),
+        line("Window  ", Field::TerminalSize),
+    ];
+    let watched = vec![line("", Field::Tip), line("", Field::ColorDots)];
+    let counted = vec![line("Procs   ", Field::Processes)];
+    large(
+        wide,
+        placed(vec![
+            light("lighthouse", (200, 61), crop(0, 9, 0, 11)),
+            part(
+                "watch",
+                "THE WATCH",
+                (0, 42),
+                64,
+                [head(), watched].concat(),
+            ),
+            part(
+                "facts",
+                "THE STATION",
+                (68, 42),
+                64,
+                [facts(), station].concat(),
+            ),
+            part(
+                "gauges",
+                "THE GAUGES",
+                (136, 42),
+                64,
+                [gauges(), counted].concat(),
+            ),
         ]),
     )
 }

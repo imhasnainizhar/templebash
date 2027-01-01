@@ -39,7 +39,7 @@ pub fn fit_readable(
     width: u16,
     rows: u16,
 ) -> Option<(ArtSize, Crop)> {
-    let size = ArtSize::new(size.columns, size.rows);
+    let (size, crop) = super::bounded(size, crop);
     let floor = readable(whole, own, size.columns);
     let plain = fit(size, crop, width, rows);
     if plain.is_some_and(|(drawn, _)| drawn.columns >= floor) {
@@ -80,6 +80,14 @@ pub(super) struct Base<'a> {
 pub(super) fn grown(base: Base<'_>, part: GridSize) -> (ArtSize, Crop) {
     let was = base.size.cells();
     let old = base.crop.of(was);
+    // The whole is held to the largest size: a strip grown across a window would otherwise be
+    // millions of cells.
+    let longest = u32::from(was.cols.max(was.rows).max(1));
+    let most = u32::from(old.cols) * u32::from(ArtSize::MAX_CELLS) / longest;
+    let part = GridSize::new(
+        part.cols.min(u16::try_from(most).unwrap_or(u16::MAX)),
+        part.rows,
+    );
     let times = |v: u16| {
         let of = u32::from(old.cols.max(1));
         let v = (u32::from(v) * u32::from(part.cols) + of / 2) / of;
@@ -102,15 +110,4 @@ pub(super) fn grown(base: Base<'_>, part: GridSize) -> (ArtSize, Crop) {
         rows: tall.saturating_add(down),
     };
     (size, base.art.focus.crop_rows(size.cells(), cut, part.rows))
-}
-
-/// `base` drawn larger, as it is at `ms`, and its crop.
-pub(super) fn draw_grown(
-    base: Base<'_>,
-    part: GridSize,
-    own: &[TextArt],
-    ms: u64,
-) -> (std::sync::Arc<TextArt>, Crop) {
-    let (size, crop) = grown(base, part);
-    (art::drawn(art::largest(base.art, own), size, ms), crop)
 }

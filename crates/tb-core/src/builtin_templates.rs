@@ -1,6 +1,6 @@
-//! The twenty-eight built-in templates, each placed by hand for the wide, medium and small sizes.
-//! `x` and `width` count in the columns of their size: 112, 76 and 44. All of them start at the left
-//! edge of the window and stay there, however wide it is.
+//! The twenty-eight built-in templates, each placed by hand for the wide, medium and small sizes, the
+//! bigger ones for the large size too. `x` and `width` count in the columns of their size: 112, 76,
+//! 44 and 200. All of them start at the left edge of the window and stay there, however wide it is.
 
 use crate::art;
 use crate::color::ColorRole;
@@ -82,7 +82,95 @@ fn dashboard() -> Template {
         ];
         tile("today", "Today", at, width, lines)
     };
-    sized(
+    // The same four boxes with more to tell, as tall together as the picture.
+    let large_boxes = {
+        let tile = |id, title, at, fields: Vec<BoxLine>, hints: &[(&str, &str)]| {
+            let mut lines = fields;
+            lines.extend(text_lines(hints));
+            self::tile(id, title, at, 59, 12, lines)
+        };
+        let system = vec![
+            line("OS", Field::Os),
+            line("Kernel", Field::Kernel),
+            line("Shell", Field::Shell),
+            line("Window", Field::TerminalSize),
+            line("Theme", Field::ThemeName),
+            line("App", Field::App),
+            line("Colors", Field::ColorDots),
+        ];
+        let hardware = vec![
+            line("Host", Field::Host),
+            line("CPU", Field::Cpu),
+            line("GPU", Field::Gpu),
+            line("Memory", Field::Memory),
+            line("Disk", Field::Disk),
+            line("Load", Field::Load),
+            line("Processes", Field::Processes),
+        ];
+        let session = vec![line("User", Field::User), line("Uptime", Field::Uptime)];
+        vec![
+            tile(
+                "system",
+                "System",
+                (80, 0),
+                system,
+                &[
+                    ("uname -a", "the whole system"),
+                    ("env", "your settings"),
+                    ("alias", "your shortcuts"),
+                ],
+            ),
+            tile(
+                "hardware",
+                "Hardware",
+                (141, 0),
+                hardware,
+                &[
+                    ("free -h", "memory in use"),
+                    ("df -h", "room on disks"),
+                    ("lscpu", "the processor"),
+                ],
+            ),
+            tile(
+                "session",
+                "Session",
+                (80, 12),
+                session,
+                &[
+                    ("Tab", "finish a name"),
+                    ("Ctrl+R", "find in history"),
+                    ("Ctrl+A", "start of line"),
+                    ("Ctrl+E", "end of line"),
+                    ("Ctrl+L", "clear the screen"),
+                    ("Ctrl+C", "stop a program"),
+                    ("history", "what you ran"),
+                    ("exit", "end the session"),
+                ],
+            ),
+            tile(
+                "today",
+                "Today",
+                (141, 12),
+                today_lines(),
+                &[
+                    ("ls -la", "all files"),
+                    ("cd -", "last folder"),
+                    ("du -sh *", "folder sizes"),
+                    ("grep -rn", "search files"),
+                    ("tail -f", "follow a log"),
+                    ("find .", "files below"),
+                    ("mkdir -p", "make folders"),
+                ],
+            ),
+        ]
+    };
+    let mut large_pieces = vec![Piece {
+        width: 62,
+        height: 24,
+        ..resized(art_at(0, 0), (62, 24))
+    }];
+    large_pieces.extend(large_boxes);
+    let template = sized(
         "dashboard",
         "Dashboard",
         "Four boxes of everything the start screen can tell.",
@@ -107,7 +195,8 @@ fn dashboard() -> Template {
             session((0, 25), 44),
             today((0, 31), 44),
         ]),
-    )
+    );
+    large(template, placed(large_pieces))
 }
 
 /// A box about the computer and one about this session, for the big pictures.
@@ -139,7 +228,7 @@ fn library_art(id: &str, size: (u16, u16)) -> Piece {
 /// The largest temple, as wide as the window, over two boxes. A lower window takes a smaller one and
 /// the boxes move up with it.
 fn big_temple() -> Template {
-    sized(
+    let template = sized(
         "big-temple",
         "Big temple",
         "The largest temple over two boxes.",
@@ -158,6 +247,42 @@ fn big_temple() -> Template {
             system_box((0, 13), 44),
             session_box((0, 18), 44),
         ]),
+    );
+    // The temple over the whole width, without the sky above its roof.
+    let sky = Crop {
+        top: 7,
+        ..Crop::default()
+    };
+    let system = vec![
+        line("OS", Field::Os),
+        line("Kernel", Field::Kernel),
+        line("Shell", Field::Shell),
+        line("CPU", Field::Cpu),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+    ];
+    let session = vec![
+        line("Uptime", Field::Uptime),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+        line("Window", Field::TerminalSize),
+        line("Theme", Field::ThemeName),
+        line("", Field::Date),
+    ];
+    // Boxes this wide under a symmetric picture keep their lines in the middle.
+    let centred = |mut piece: Piece| {
+        if let PieceKind::Text(text) = &mut piece.kind {
+            text.align = TextAlign::Center;
+        }
+        piece
+    };
+    large(
+        template,
+        placed(vec![
+            drawn("art", "temple-full", (0, 0), (200, 48), sky),
+            centred(tile("system", "System", (0, 42), 99, 8, system)),
+            centred(tile("session", "Session", (101, 42), 99, 8, session)),
+        ]),
     )
 }
 
@@ -167,7 +292,7 @@ fn moon_valley() -> Template {
         let lines = vec![line("", Field::Greeting), line("", Field::Date)];
         text_at("hello", at, width, card("", LineStyle::Rounded, lines))
     };
-    sized(
+    let template = sized(
         "moon-valley",
         "Moon valley",
         "A large moon over mountains with the boxes beside it.",
@@ -195,6 +320,70 @@ fn moon_valley() -> Template {
             system_box((0, 13), 44),
             session_box((0, 18), 44),
         ]),
+    );
+    let greeting = vec![
+        line("", Field::Greeting),
+        line("", Field::Date),
+        line("", Field::Tip),
+        line("", Field::ColorDots),
+    ];
+    let mut system = vec![
+        line("OS", Field::Os),
+        line("Kernel", Field::Kernel),
+        line("Shell", Field::Shell),
+        line("Host", Field::Host),
+        line("CPU", Field::Cpu),
+        line("GPU", Field::Gpu),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+    ];
+    system.extend(text_lines(&[
+        ("free -h", "memory in use"),
+        ("df -h", "room on disks"),
+        ("du -sh *", "folder sizes"),
+        ("lscpu", "the processor"),
+    ]));
+    let mut session = vec![
+        line("User", Field::User),
+        line("Uptime", Field::Uptime),
+        line("Window", Field::TerminalSize),
+        line("Theme", Field::ThemeName),
+        line("App", Field::App),
+    ];
+    session.extend(text_lines(&[
+        ("Tab", "finish a name"),
+        ("Ctrl+R", "find in history"),
+        ("Ctrl+A", "start of line"),
+        ("Ctrl+L", "clear the screen"),
+        ("Ctrl+C", "stop a program"),
+        ("cd -", "last folder"),
+        ("ls -la", "all files"),
+    ]));
+    let moon = (124, 38);
+    large(
+        template,
+        placed(vec![
+            drawn(
+                "art",
+                "midnight-moon-mountains-large",
+                (0, 0),
+                moon,
+                Crop::default(),
+            ),
+            Piece {
+                height: 6,
+                ..text_at(
+                    "hello",
+                    (127, 0),
+                    73,
+                    card("", LineStyle::Rounded, greeting),
+                )
+            },
+            tile("system", "System", (127, 7), 73, 16, system),
+            tile("session", "Session", (127, 24), 73, 14, session),
+        ]),
     )
 }
 
@@ -221,7 +410,7 @@ fn big_wordmark() -> Template {
         right: 19,
         bottom: 9,
     };
-    sized(
+    let template = sized(
         "big-wordmark",
         "Big wordmark",
         "The name in large letters over the facts.",
@@ -236,6 +425,45 @@ fn big_wordmark() -> Template {
         placed(vec![
             library_art("templebash-mark", ART),
             facts((0, 13), 44),
+        ]),
+    );
+    let about = vec![
+        line("OS", Field::Os),
+        line("Kernel", Field::Kernel),
+        line("Shell", Field::Shell),
+        line("Host", Field::Host),
+        line("CPU", Field::Cpu),
+        line("GPU", Field::Gpu),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+        line("Uptime", Field::Uptime),
+        line("Window", Field::TerminalSize),
+        line("Theme", Field::ThemeName),
+        line("", Field::Date),
+        line("", Field::Tip),
+        line("", Field::ColorDots),
+    ];
+    // The banner larger, still cropped to the letters, with room for the box from 160 columns.
+    let around = Crop {
+        left: 24,
+        top: 6,
+        right: 34,
+        bottom: 18,
+    };
+    large(
+        template,
+        placed(vec![
+            drawn(
+                "art",
+                "templebash-wordmark-banner",
+                (0, 0),
+                (182, 60),
+                around,
+            ),
+            // Shorter than the word: it stands beside its middle.
+            text_at("info", (127, 9), 73, card("", LineStyle::Rounded, about)),
         ]),
     )
 }
@@ -254,7 +482,7 @@ fn panorama() -> Template {
         top: 5,
         ..Crop::default()
     };
-    sized(
+    let template = sized(
         "panorama",
         "Panorama",
         "A cabin across the window over boxes and a strip with the day.",
@@ -286,6 +514,43 @@ fn panorama() -> Template {
                 ("colours", "Colours", colour_lines()),
             ],
         ),
+    );
+    let machine = {
+        let mut lines = system_lines();
+        lines.push(line("Host", Field::Host));
+        lines
+    };
+    let gauges = {
+        let mut lines = load_lines();
+        lines.push(line("Processes", Field::Processes));
+        lines
+    };
+    let colours = {
+        let mut lines = vec![line("", Field::App)];
+        lines.extend(colour_lines());
+        lines
+    };
+    // The wide crop, twice as large.
+    let sides = Crop {
+        left: 4,
+        top: 24,
+        right: 4,
+        bottom: 0,
+    };
+    large(
+        template,
+        placed(vec![
+            drawn("art", "forest-cabin-night", (0, 0), (208, 60), sides),
+            tile("system", "System", (0, 37), 72, 7, machine),
+            tile("load", "Load", (74, 37), 62, 7, gauges),
+            tile("commands", "Commands", (138, 37), 62, 7, {
+                let mut lines = commands(4);
+                lines.push(text_lines(&[("tail -f", "follow a log")]).remove(0));
+                lines
+            }),
+            tile("today", "Today", (0, 45), 148, 5, today_lines()),
+            tile("colours", "Colours", (150, 45), 50, 5, colours),
+        ]),
     )
 }
 
@@ -318,7 +583,7 @@ fn control_room() -> Template {
         right: 2,
         ..Crop::default()
     };
-    sized(
+    let template = sized(
         "control-room",
         "Control room",
         "The Mars base over three boxes, and readings at its side.",
@@ -356,6 +621,87 @@ fn control_room() -> Template {
                 ("session", "Session", session()),
             ],
         ),
+    );
+    // Commands that fit each box, so that the boxes are as tall as the picture beside them.
+    let with = |mut lines: Vec<BoxLine>, hints: &[(&str, &str)]| {
+        lines.extend(text_lines(hints));
+        lines
+    };
+    let about = {
+        let mut lines = machine();
+        lines.push(line("App", Field::App));
+        with(
+            lines,
+            &[
+                ("uname -a", "the whole system"),
+                ("hostnamectl", "this machine"),
+                ("env", "your settings"),
+                ("alias", "your shortcuts"),
+                ("which bash", "where it lives"),
+            ],
+        )
+    };
+    let busy = with(
+        gauges(),
+        &[
+            ("free -h", "memory in use"),
+            ("df -h", "room on disks"),
+            ("top", "watch it live"),
+            ("ps aux", "what runs"),
+            ("kill", "stop a process"),
+        ],
+    );
+    let parts = with(
+        vec![line("CPU", Field::Cpu), line("GPU", Field::Gpu)],
+        &[
+            ("lscpu", "the processor"),
+            ("lspci", "the cards"),
+            ("lsusb", "what is plugged in"),
+        ],
+    );
+    let today = with(
+        today_lines(),
+        &[
+            ("Tab", "finish a name"),
+            ("Ctrl+R", "find in history"),
+            ("Ctrl+A", "start of line"),
+            ("Ctrl+L", "clear the screen"),
+        ],
+    );
+    let here = with(
+        session(),
+        &[
+            ("history", "what you ran"),
+            ("who", "who is on"),
+            ("clear", "a clean screen"),
+            ("exit", "end the session"),
+        ],
+    );
+    let listing = with(
+        commands(4),
+        &[
+            ("tail -f", "follow a log"),
+            ("find .", "files below"),
+            ("mkdir -p", "make folders"),
+        ],
+    );
+    large(
+        template,
+        placed(vec![
+            drawn(
+                "art",
+                "mars-base-truck",
+                (0, 0),
+                (126, 34),
+                crop(2, 0, 2, 0),
+            ),
+            tile("system", "System", (124, 0), 76, 13, about),
+            tile("load", "Load", (124, 14), 76, 12, busy),
+            tile("chips", "Chips", (124, 27), 76, 7, parts),
+            tile("commands", "Commands", (0, 35), 58, 9, listing),
+            tile("today", "Today", (60, 35), 62, 9, today),
+            tile("session", "Session", (124, 35), 76, 9, here),
+        ]),
     )
 }
 
@@ -389,7 +735,7 @@ fn magazine() -> Template {
             ("Ctrl+C", "stop a program"),
         ])
     };
-    sized(
+    let template = sized(
         "magazine",
         "Magazine",
         "Four pictures in a grid beside a column of boxes.",
@@ -431,6 +777,50 @@ fn magazine() -> Template {
                 ("keys", "Keys", keys()),
             ],
         ),
+    );
+    let more_about = {
+        let mut lines = system_lines();
+        lines.extend([
+            line("User", Field::User),
+            line("Theme", Field::ThemeName),
+            line("App", Field::App),
+            line("", Field::Date),
+            line("", Field::ColorDots),
+        ]);
+        lines
+    };
+    let more_session = {
+        let mut lines = load_lines();
+        lines.extend([
+            line("Processes", Field::Processes),
+            line("Host", Field::Host),
+            line("CPU", Field::Cpu),
+            line("GPU", Field::Gpu),
+        ]);
+        lines
+    };
+    // Four pictures of 70 by 22 beside the planet and the boxes, which end in the same row.
+    let quarter = |piece, id, at| drawn(piece, id, at, (70, 22), Crop::default());
+    large(
+        template,
+        placed(vec![
+            up_to(
+                drawn(
+                    "art",
+                    "ringed-planet-small",
+                    (0, 0),
+                    (56, 21),
+                    Crop::default(),
+                ),
+                56,
+            ),
+            tile("system", "System", (0, 22), 56, 11, more_about),
+            tile("load", "Load", (0, 34), 56, 11, more_session),
+            quarter("art-2", "night-train-small", (58, 0)),
+            quarter("art-3", "windmill-small", (130, 0)),
+            quarter("art-4", "waterfall-small", (58, 23)),
+            quarter("art-5", "temple-lake-small", (130, 23)),
+        ]),
     )
 }
 
@@ -486,7 +876,11 @@ fn up_to(mut piece: Piece, columns: u16) -> Piece {
 
 /// A template whose pictures stop growing where they would get too tall, at every size.
 fn uncropped(mut template: Template) -> Template {
-    let own = [&mut template.medium, &mut template.small];
+    let own = [
+        &mut template.large,
+        &mut template.medium,
+        &mut template.small,
+    ];
     for arrangement in own.into_iter().flatten() {
         arrangement.layout.wide_art = WideArt::Whole;
     }
@@ -589,6 +983,29 @@ fn sized(
         small: Some(small),
         ..Template::new(TemplateId::new(id), name, Layout::default(), wide)
     }
+}
+
+/// `template` with a large size made by hand: `large(sized(..), placed(vec![..]))`. Its pieces
+/// count in 200 columns, for a window of 56 rows.
+fn large(template: Template, large: Arrangement) -> Template {
+    Template {
+        large: Some(large),
+        ..template
+    }
+}
+
+/// One of the library's pictures for a large size: drawn at `size` with `cut` off its edges. The
+/// piece is as large as what shows, and shrinks in proportion in a narrower window.
+fn drawn(piece: &str, id: &str, at: (u16, u16), size: (u16, u16), cut: Crop) -> Piece {
+    let shown = (size.0 - cut.left - cut.right, size.1 - cut.top - cut.bottom);
+    resized(trimmed(picture(piece, id, at, shown), cut), size)
+}
+
+fn resized(mut piece: Piece, to: (u16, u16)) -> Piece {
+    if let PieceKind::Art { size, .. } = &mut piece.kind {
+        *size = Some(ArtSize::new(to.0, to.1));
+    }
+    piece
 }
 
 /// An own size whose pieces stand where they are put, at any width of the size.

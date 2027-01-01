@@ -13,13 +13,13 @@ use tb_core::layout::{self, Area, Placed};
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, CommandValues, Screen, WIDE_REST};
 use tb_core::template::{
-    Anchor, ArtSource, DESIGN_COLUMNS, Field, Fill, Layout, LayoutMode, MAX_PIECE_X, MAX_PIECE_Y,
-    Piece, PieceKind, SizeClass, Template,
+    ArtSource, DESIGN_COLUMNS, Field, Fill, LARGE_COLUMNS, LARGE_ROWS, Layout, LayoutMode,
+    MAX_PIECE_X, MAX_PIECE_Y, Piece, PieceKind, SizeClass, StackAlign, Template,
 };
 use tb_core::theme::Theme;
 
 use crate::kit::color;
-use crate::themes;
+use crate::{Composer, themes};
 
 pub fn is_builtin(template: &Template) -> bool {
     builtin::templates().iter().any(|t| t.id == template.id)
@@ -35,28 +35,30 @@ pub fn current(settings: &Settings) -> &Template {
 /// `template` as Settings edits its `size`. An automatic size is shown as the arrangement that its
 /// first edit gives it, so that nothing moves then. That arrangement is put in every field that
 /// drawing and editing read.
-pub fn sized(template: &Template, size: SizeClass, narrowest: u16) -> Template {
+pub fn sized(template: &Template, size: SizeClass, settings: &Settings) -> Template {
     let own = match size {
         SizeClass::Wide => return template.clone(),
+        SizeClass::Large => template.large.as_ref(),
         SizeClass::Medium => template.medium.as_ref(),
         SizeClass::Small => template.small.as_ref(),
     };
     let own = own
         .cloned()
-        .unwrap_or_else(|| layout::settled(template, size, narrowest));
+        .unwrap_or_else(|| settings.settled(template, size));
     Template {
         id: template.id.clone(),
         name: template.name.clone(),
         note: template.note.clone(),
         layout: own.layout,
         pieces: own.pieces.clone(),
+        large: Some(own.clone()),
         medium: Some(own.clone()),
         small: Some(own),
     }
 }
 
 /// What the fields say in Settings: made up, so that no detail of this computer is shown.
-fn sample_values() -> HashMap<Field, String> {
+pub fn sample_values() -> HashMap<Field, String> {
     use Field::*;
     [
         (App, env!("CARGO_PKG_VERSION")),
@@ -92,13 +94,12 @@ fn sample_values() -> HashMap<Field, String> {
     .collect()
 }
 
-fn cell_width(settings: &Settings) -> f32 {
+pub(crate) fn cell_width(settings: &Settings) -> f32 {
     f32::from(settings.font_size) * CELL_ADVANCE
 }
 
 pub fn area(template: &Template, settings: &Settings, columns: u16) -> Area {
-    let arranged = template.at(SizeClass::of(columns));
-    layout::area(arranged.layout, columns, cell_width(settings))
+    layout::area(template, columns, cell_width(settings))
 }
 
 /// Where a frame of Settings keeps whether moving art may move in it.
@@ -136,38 +137,83 @@ pub fn preview_commands(ctx: &egui::Context, allowed: &BTreeSet<String>) {
     ctx.data_mut(|d| d.insert_temp(allowed_commands(), Arc::new(values)));
 }
 
-/// [`compose_at`] for the frame that moving art shows now.
+/// [`compose_at`] for the frame that moving art shows now, with no art giving way.
 pub fn compose_now(
     ui: &egui::Ui,
     template: &Template,
     settings: &Settings,
     columns: u16,
 ) -> Canvas {
+    compose_in(ui, template, settings, columns, u16::MAX)
+}
+
+/// [`compose_now`] for a canvas, in the rows of the window it stands for.
+pub fn compose_canvas(
+    ui: &egui::Ui,
+    template: &Template,
+    settings: &Settings,
+    columns: u16,
+) -> Canvas {
+    let rows = window_rows(columns).unwrap_or(u16::MAX);
+    compose_in(ui, template, settings, columns, rows)
+}
+
+fn compose_in(
+    ui: &egui::Ui,
+    template: &Template,
+    settings: &Settings,
+    columns: u16,
+    rows: u16,
+) -> Canvas {
     let theme_art = &themes::current(settings).art;
     let pace = start::pace(template, theme_art, &settings.own_art);
-    let commands: Option<Arc<CommandValues>> = ui.data(|d| d.get_temp(allowed_commands()));
-    let commands = commands.unwrap_or_default();
-    compose_at(template, settings, columns, moment(ui, pace), &commands)
+    let time = moment(ui, pace);
+    compose_at(template, settings, columns, rows, time, &previewed(ui))
+}
+
+/// What the allowed commands say in the previews of this frame.
+fn previewed(ui: &egui::Ui) -> Arc<CommandValues> {
+    let commands = ui.data(|d| d.get_temp(allowed_commands()));
+    commands.unwrap_or_default()
+}
+
+/// The rows of the window that a canvas of `columns` stands for. Only the large size has them: its
+/// pictures get lower to fit (BH-start-55).
+pub fn window_rows(columns: u16) -> Option<u16> {
+    (SizeClass::of(columns) == SizeClass::Large).then_some(LARGE_ROWS)
+}
+
+/// What the canvas of the large size shows of `template`, with moving art at its first frame and no
+/// command allowed: the cells that a terminal of 200 by 56 shows (BH-set-15).
+pub fn large_canvas(template: &Template, settings: &Settings) -> Canvas {
+    let shown = sized(template, SizeClass::Large, settings);
+    let commands = CommandValues::new();
+    compose_at(&shown, settings, LARGE_COLUMNS, LARGE_ROWS, 0, &commands)
 }
 
 /// The start screen at `columns` with moving art at its first frame.
 fn compose(template: &Template, settings: &Settings, columns: u16) -> Canvas {
-    compose_at(template, settings, columns, 0, &CommandValues::new())
+    let commands = CommandValues::new();
+    compose_at(template, settings, columns, u16::MAX, 0, &commands)
 }
 
-/// The start screen at `columns`, in a view tall enough that no art gives way.
+/// The start screen at `columns` in a window of `rows`. With `u16::MAX` no art gives way.
 fn compose_at(
     template: &Template,
     settings: &Settings,
     columns: u16,
+    rows: u16,
     time_ms: u64,
     commands: &CommandValues,
 ) -> Canvas {
-    let values = sample_values();
+    let mut values = sample_values();
+    if rows != u16::MAX {
+        values.insert(Field::TerminalSize, format!("{columns}×{rows}"));
+    }
     let screen = Screen {
         template,
         columns,
-        rows: u16::MAX,
+        rows,
         cell_width: cell_width(settings),
         theme_art: &themes::current(settings).art,
         own_art: &settings.own_art,
@@ -176,6 +222,32 @@ fn compose_at(
     };
     let narrowest = settings.narrowest_box;
     start::compose_narrowest_with(&screen, &values, commands, commands, narrowest)
+}
+
+/// `template` as a view of `view` cells shows it, with the values Settings shows and moving art at
+/// the frame of now. `as_in` is the terminal's own way to compose it.
+pub fn compose_view(
+    ui: &egui::Ui,
+    template: &Template,
+    settings: &Settings,
+    view: GridSize,
+    as_in: Composer,
+) -> Canvas {
+    let theme_art = &themes::current(settings).art;
+    let pace = start::pace(template, theme_art, &settings.own_art);
+    let mut values = sample_values();
+    values.insert(Field::TerminalSize, format!("{}×{}", view.cols, view.rows));
+    let screen = Screen {
+        template,
+        columns: view.cols,
+        rows: view.rows,
+        cell_width: cell_width(settings),
+        theme_art,
+        own_art: &settings.own_art,
+        values: &values,
+        time_ms: moment(ui, pace),
+    };
+    as_in(&screen, &previewed(ui), settings.narrowest_box)
 }
 
 /// The art the user made, then the pieces of the library, as the start screen looks them up.
@@ -239,12 +311,7 @@ fn size(piece: &Piece, settings: &Settings, width: u16, may_crop: bool) -> Optio
             let alone = Template::new(
                 tb_core::id::TemplateId::new("measure"),
                 String::new(),
-                Layout {
-                    mode: LayoutMode::Responsive,
-                    anchor: Anchor::Spread,
-                    stack_when_small: false,
-                    ..Layout::default()
-                },
+                one_column(),
                 vec![Piece {
                     visible: true,
                     x: 0,
@@ -256,6 +323,15 @@ fn size(piece: &Piece, settings: &Settings, width: u16, may_crop: bool) -> Optio
             let rows = compose(&alone, settings, width).rows().len() as u16;
             (rows > 0).then(|| GridSize::new(width, rows))
         }
+    }
+}
+
+/// A layout whose pieces can take all of any window, past the columns of the wide size.
+pub fn one_column() -> Layout {
+    Layout {
+        mode: LayoutMode::Stacked,
+        stack_align: StackAlign::Left,
+        ..Layout::default()
     }
 }
 
@@ -276,15 +352,40 @@ fn place(template: &Template, settings: &Settings, columns: u16, sizes: &mut Siz
     })
 }
 
+/// The piece shows a picture that is words, which gets smaller in place of cropped.
+pub(crate) fn is_lettering(settings: &Settings, piece: &Piece) -> bool {
+    let PieceKind::Art { source, .. } = &piece.kind else {
+        return false;
+    };
+    art_of(settings, source).is_some_and(|picture| art::is_lettering(&picture.id))
+}
+
 /// Where each visible piece is drawn by [`compose`].
 pub fn placements(template: &Template, settings: &Settings, columns: u16) -> Vec<Placed> {
     place(template, settings, columns, &mut Sizes::new())
 }
 
+/// Where each piece is on the canvas: [`placements`], with the pictures as low as a large size
+/// that is too tall for its window draws them. Positions are edited in [`placements`].
+pub fn drawn_placements(template: &Template, settings: &Settings, columns: u16) -> Vec<Placed> {
+    let mut placed = placements(template, settings, columns);
+    let large = template.drawn(columns) == SizeClass::Large;
+    if let Some(rows) = window_rows(columns).filter(|_| large) {
+        let arranged = template.at(SizeClass::Large);
+        let most = rows.saturating_sub(2);
+        layout::lower(&mut placed, most, arranged.layout, arranged.pieces, |at| {
+            let piece = arranged.pieces.iter().find(|p| p.id == at.piece);
+            piece.is_some_and(|p| is_lettering(settings, p))
+        });
+    }
+    placed
+}
+
 /// `template` with `piece` in the place of the piece that has its id.
 pub fn with(template: &Template, piece: &Piece) -> Template {
     let mut next = template.clone();
-    let others = next.medium.iter_mut().chain(&mut next.small);
+    let others = next.large.iter_mut().chain(&mut next.medium);
+    let others = others.chain(&mut next.small);
     let all = others
         .map(|own| &mut own.pieces)
         .chain(std::iter::once(&mut next.pieces));

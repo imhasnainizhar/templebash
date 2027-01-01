@@ -3,6 +3,8 @@
 
 #[cfg(unix)]
 mod command;
+#[cfg(test)]
+mod large_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod line_tests;
 mod motion;
@@ -27,14 +29,14 @@ use tb_core::art::TextArt;
 use tb_core::color::{ColorRole, Rgb};
 use tb_core::geom::{CELL_ADVANCE, GridSize};
 use tb_core::id::ArtId;
-use tb_core::layout;
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, Cell, CommandValues, Screen, WIDE_REST, char_width};
-use tb_core::template::{Field, Fill, Piece, PieceKind, SizeClass, Template};
+use tb_core::template::{Field, Fill, Template};
 use tb_core::theme::ThemeColors;
 use tb_term::Space;
 
 pub(super) use motion::Motion;
+pub use motion::Readings;
 use motion::{Shared, lock};
 pub(super) use refresh::Refresh;
 
@@ -197,6 +199,24 @@ impl Terminal {
     }
 }
 
+impl Terminal {
+    /// The cells of the view that shows the start screen: the one in front if it does, else
+    /// another that does, else the one in front.
+    pub fn start_view_size(&self) -> Option<GridSize> {
+        let shows = |view: &&tb_term::View| view.has_opening();
+        let mut views = self.tabs.sessions.values().filter_map(Session::view);
+        let front = self.view();
+        let view = front.filter(shows).or_else(|| views.find(shows)).or(front);
+        view.map(|view| view.snapshot().size())
+    }
+
+    /// What the boxes of the start screen say, once it has been laid out.
+    pub fn start_readings(&self) -> Option<Readings> {
+        let laid = lock(&self.start_motion.shared.laid);
+        (!laid.0.is_empty()).then(|| laid.clone())
+    }
+}
+
 /// [`composer_within`] for the whole of a view.
 #[cfg(test)]
 fn composer(
@@ -253,81 +273,28 @@ fn composer_within(
         } else {
             laid.clone_from(&now);
             laid_commands.clone_from(&commands);
+            *lock(&shared.laid) = (laid.clone(), laid_commands.clone());
         }
-        let compose = |template: &Template| {
-            let screen = Screen {
-                template,
-                columns: size.cols,
-                // It leaves room for the blank line and the prompt under it.
-                rows: rows.saturating_add(1),
-                cell_width,
-                theme_art: &theme.art,
-                own_art: &own_art,
-                values: &now,
-                time_ms,
-            };
-            start::compose_narrowest_with(&screen, &laid, &laid_commands, &commands, narrowest)
+        let screen = Screen {
+            template,
+            columns: size.cols,
+            // It leaves room for the blank line and the prompt under it.
+            rows: rows.saturating_add(1),
+            cell_width,
+            theme_art: &theme.art,
+            own_art: &own_art,
+            values: &now,
+            time_ms,
         };
-        let mut canvas = compose(template);
-        // With the blank line under it, it would scroll away at the top.
-        let too_tall = |canvas: &Canvas| canvas.rows().len() + 1 > usize::from(rows);
-        if too_tall(&canvas) {
-            let mut bare = without_art(template);
-            canvas = compose(&bare);
-            let arranged = bare.at(SizeClass::of(size.cols));
-            let stacked = layout::area(arranged.layout, size.cols, cell_width).stacked;
-            while too_tall(&canvas) && drop_lowest(&mut bare, stacked) {
-                canvas = compose(&bare);
-            }
-        }
+        let canvas = start::in_view(&screen, &laid, &laid_commands, &commands, narrowest).canvas;
         ansi(&canvas, &theme.colors).into_bytes()
     }
 }
 
-/// The pieces of the wide size and of each own size, with the columns their positions count in.
-fn sizes(template: &mut Template) -> impl Iterator<Item = (&mut Vec<Piece>, u16)> {
-    let wide = (&mut template.pieces, SizeClass::Wide.design_columns());
-    let medium = template.medium.as_mut().map(|a| (a, SizeClass::Medium));
-    let small = template.small.as_mut().map(|a| (a, SizeClass::Small));
-    let own = medium.into_iter().chain(small);
-    let own = own.map(|(a, size)| (&mut a.pieces, size.design_columns()));
-    std::iter::once(wide).chain(own)
-}
-
-/// `template` without its art, the boxes moved up into its place and across the whole width: for a
-/// view too low for both (BR-start-09).
-fn without_art(template: &Template) -> Template {
-    let mut bare = template.clone();
-    let art = |p: &Piece| p.visible && matches!(p.kind, PieceKind::Art { .. });
-    for (pieces, design_columns) in sizes(&mut bare) {
-        let had_art = pieces.iter().any(art);
-        pieces.retain(|p| p.visible && !matches!(p.kind, PieceKind::Art { .. }));
-        let top = pieces.iter().map(|p| p.y).min().unwrap_or(0);
-        for piece in pieces {
-            piece.y -= top;
-            // As `layout::place` does when it is the one that leaves the art out.
-            if had_art {
-                (piece.x, piece.width) = (0, design_columns);
-            }
-        }
-    }
-    bare
-}
-
-/// Takes the lowest box out of every size of a template [`without_art`]: for a view too low for all
-/// of them. `stacked` is that of the size the view takes: stacked boxes follow the template's order,
-/// the others their row. `false` when none is left.
-fn drop_lowest(template: &mut Template, stacked: bool) -> bool {
-    let mut dropped = false;
-    for (pieces, _) in sizes(template) {
-        let each = pieces.iter().enumerate();
-        let lowest = each.max_by_key(|(at, p)| if stacked { (0, *at) } else { (p.y, *at) });
-        if let Some(at) = lowest.map(|(at, _)| at) {
-            pieces.remove(at);
-            dropped = true;
-        }
-    }
-    dropped
+/// [`start::in_view`] of a screen that is composed anew: what "As in this window" of Settings
+/// shows.
+pub fn as_in_view(screen: &Screen<'_>, commands: &CommandValues, narrowest: u16) -> Canvas {
+    start::in_view(screen, screen.values, commands, commands, narrowest).canvas
 }
 
 /// What the fields of `template` say. A value that the system does not give in time is left out.

@@ -15,7 +15,13 @@ fn places(template: &Template, columns: u16) -> Vec<(u16, u16, u16)> {
 #[test]
 fn every_built_in_template_stays_at_the_left() {
     for template in builtin::templates() {
-        for (design, wider) in [(44, 59), (76, 99), (112, 400)] {
+        // A size arranged by hand for large windows starts where the wide one ends.
+        let sizes: &[(u16, u16)] = if template.large.is_some() {
+            &[(44, 59), (76, 99), (112, 159), (200, 400)]
+        } else {
+            &[(44, 59), (76, 99), (112, 400)]
+        };
+        for &(design, wider) in sizes {
             let own = places(template, design);
             let wide = places(template, wider);
             let starts = |all: &[(u16, u16, u16)]| -> Vec<_> {

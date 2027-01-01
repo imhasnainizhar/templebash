@@ -53,7 +53,7 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 | `settings` | `Settings` (serde, missing keys take defaults), `CursorSettings`, `WindowSettings`, `PaneStyle`, `ShellChoice`; limits `MIN_FONT_SIZE`, `MAX_FONT_SIZE`, `MIN_CURSOR_SPEED`, `MAX_CURSOR_SPEED`, `MAX_BLUR` |
 | `change` | `Change`, `ThemeEdit`, `TemplateEdit`, `SizeEdit` (0.6.0), `ColorSlot` |
 | `builtin` | `themes()`, `templates()`; `DEFAULT_THEME`, `DEFAULT_TEMPLATE`, `default_theme()`, `default_template()` (new settings, and what stands in for one that is gone) |
-| `layout` | `arrange(&Template, columns) -> Vec<Placed>`, `area(&Layout, columns, cell_width) -> Area`, `place(&Template, columns, cell_width, size) -> Vec<Placed>`, `settled(&Template, SizeClass) -> Arrangement` (0.6.0) |
+| `layout` | `arrange(&Template, columns) -> Vec<Placed>`, `area(&Template, columns, cell_width) -> Area`, `place(&Template, columns, cell_width, size) -> Vec<Placed>`, `settled(&Template, SizeClass, narrowest, theme_art, own_art) -> Arrangement` (0.6.0; `Settings::settled` fills in the last three), `lower(&mut [Placed], most_rows, spare)`, `Template::drawn(columns) -> SizeClass` ("Sizes" below) |
 | `start` | `compose(&Screen) -> Canvas`: the start screen as cells with colour roles, moving art at `Screen::time_ms`; `pace(&Template, theme_art, own_art) -> Option<u16>`: how long a frame shows, `None` when nothing moves |
 
 ### Grid snapshot
@@ -71,38 +71,56 @@ Dependencies: every library depends on `tb-core` only (of ours). `tb-app` depend
 - Cursor: `pos`, `visible`, and `shape`/`blink` only when the program asked.
 - Selection: viewport cells, inclusive, clipped to the screen, `block` for rectangles.
 
-### Sizes (0.6.0; BH-start-05, BR-start-13 to 18)
+### Sizes (0.6.0, large 1.2.0; BH-start-05, BH-start-53, BH-start-55, BR-start-13 to 18)
 
 ```rust
-enum SizeClass { Wide, Medium, Small }
-  SizeClass::of(columns: u16) -> SizeClass      // 100 or more, 60 to 99, under 60: the view's own width
-  design_columns(self) -> u16                   // 112, 76, 44: what x and width of its pieces count in
+enum SizeClass { Large, Wide, Medium, Small }
+  SizeClass::of(columns: u16) -> SizeClass      // 160 or more, 100 to 159, 60 to 99, under 60: the view's own width
+  design_columns(self) -> u16                   // 200, 112, 76, 44: what x and width of its pieces count in
 struct Arrangement { layout: Layout, pieces: Vec<Piece> }
 struct Template { id, name, layout, pieces,     // as before: the wide size
+                  large: Option<Arrangement>,
                   medium: Option<Arrangement>, small: Option<Arrangement> }   // None: automatic
 struct Arranged<'a> { layout: &'a Layout, pieces: &'a [Piece], design_columns: u16, automatic: bool }
-  Template::new(id, name, layout, pieces) -> Template          // both others automatic
+  Template::new(id, name, layout, pieces) -> Template          // the other three automatic
   Template::at(&self, SizeClass) -> Arranged<'_>
+  Template::drawn(&self, columns) -> SizeClass      // of(columns), but Wide for an automatic large size
+  Template::own_sizes(&self) -> impl Iterator<Item = &Arrangement>
 LayoutMode::{Responsive, MaxWidth, Stacked}     // Stacked: always one column
 enum TemplateEdit { Name(String), At(SizeClass, SizeEdit), ResetSize(SizeClass) }
 enum SizeEdit { Layout(..), AddPiece(..), UpdatePiece(..), RemovePiece(..), ReorderPiece(..) }   // as TemplateEdit had
 ```
 
 - `arrange`, `place` and `start::compose` keep their signatures. They pick the size from `columns` through
-  `at` and scale by its `design_columns`. Nothing else reads `medium` or `small`.
+  `at` and scale by its `design_columns`. Only drawing, editing and what goes over all sizes read the own
+  sizes.
 - An automatic size gives the wide pieces with 112 design columns, so it is drawn exactly as 0.5.0 draws
   that width. There is no second arranging rule.
+- An automatic large size is the wide size in all but name: `Template::drawn` says `Wide`, so its pictures
+  grow from 112 columns as they did before there was a large size. Why: existing templates must look the
+  same on big windows after the update, and a second growth rule would drift from the first.
+- An own large size is designed for 200 by 56 (`LARGE_COLUMNS`, `LARGE_ROWS`; it starts at `LARGE_FROM`).
+  From 160 to 199 columns it shrinks as the other sizes do under their design width; above 200 its
+  pictures grow. With too few rows `start::compose` places its pictures at full height and `layout::lower`
+  takes out rows in which only pictures stand, so that they are cropped round their best point and what is
+  under them moves up; only then does anything give way as in the other sizes. A user's crop is kept and
+  cut further. The other sizes are not changed by this.
+- `PerSize` values (suggestion lists) stay three, in the file too: the large size takes the wide one.
 - Each own size holds full copies of its pieces, text and art too. A piece keeps its `PieceId` in every size,
   but a size may have pieces the others lack.
 - The first edit of an automatic size makes it own: the store puts in `layout::settled`, today's placement at
   76 or 44 columns written as positions (`Stacked` when it was stacked; order, hidden pieces and height 0
   kept), and then makes the edit. The look at the design width does not jump.
+- For the large size `settled` takes what is drawn at 200 by 56: positions, the height of each picture, the
+  `size` and `crop` of pictures that grew, and the smaller version where one was used. That is why it needs
+  the pictures (`theme_art`, `own_art`). It takes every reading as present, as it cannot know them.
+  An `ArtSize` may therefore be larger than a piece, up to `MAX_WIDEST` each way.
 - `stack_when_small` counts only for the wide size and what follows it. The store keeps it false in own
-  medium and small sizes.
-- `ResetSize(Medium | Small)` makes the size automatic again; `ResetSize(Wide)` is `StoreError::Invalid`.
+  large, medium and small sizes.
+- `ResetSize(Large | Medium | Small)` makes the size automatic again; `ResetSize(Wide)` is `StoreError::Invalid`.
   Limits, repair and "remove this picture" go over all sizes. The 800 ms merge key holds the size, so edits
   of two sizes are two undo steps. Undo itself is unchanged: it restores whole settings.
-- Editing any size of a built-in edits a copy, with the built-in's three sizes in it.
+- Editing any size of a built-in edits a copy, with the built-in's own sizes in it.
 
 File form, by `#[serde(from, into)]` on a private file struct in `template.rs`:
 
@@ -114,7 +132,12 @@ File form, by `#[serde(from, into)]` on a private file struct in `template.rs`:
   `tests/newer_template.rs`). `"stacked"` has the same effect. `SETTINGS_VERSION` stays.
 - 0.7.0: with an `anchor` other than spread, or a `crop`, in any size, `layout.mode` is `"anchored"` in the
   same way, so 0.6.0 and older leave the template alone. A layout without `anchor` spreads out, as it always did.
-- Reading takes `medium` and `small` also without `"by_size"`; `"by_size"` without `wide_mode` is responsive.
+- 1.2.0: with an own large size, `layout.mode` is `"large"` in the same way, before any other of these
+  modes, and `large` holds `{layout, pieces}`. Why: 1.1.0 knows `framed`, `sized`, `anchored` and
+  `by_size`, would read such a template without the `large` key and drop it on its next save. With a mode
+  it does not know it leaves the whole template alone. Without a large size the file is as 1.1.0 writes it.
+- Reading takes `large`, `medium` and `small` also without these modes; `"by_size"` without `wide_mode` is
+  responsive.
 
 Rejected: three whole templates per size under one id (three places for the name); only differences from the
 wide size (an edit of wide would change the others, against BR-start-13); plain new fields (0.5.0 drops them
@@ -273,7 +296,7 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
   an alias, needs handling in `tb-store/src/newer.rs`, and a new struct needs its place in `STRUCTS`
   there. A new field inside a theme, template, piece or shortcut is still dropped on save, so it
   needs a new `SETTINGS_VERSION`, or a value beside it that old versions do not know ("Sizes" does
-  that).
+  that, also for the large size, which is a new field of a template).
 - Piece `x`, `y`, `width` and `height` are limited to `template::MAX_PIECE_*`. A linked settings
   file is followed, also when its target is not there yet or is damaged.
 - `LoadProblem`: `Damaged { kept_as, reason }`, `Newer { version: u32 }`, `Unreadable`. A missing

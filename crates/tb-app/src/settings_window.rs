@@ -76,6 +76,7 @@ impl SettingsWindow {
             reduced_motion,
             reserved: reserved(),
             transparency_limit: Some(tb_render::transparency_limit),
+            as_in_view: Some(crate::terminal::as_in_view),
             ..Environment::default()
         };
         ui.set_environment(environment.clone());
