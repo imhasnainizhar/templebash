@@ -35,14 +35,14 @@ These thirteen fill a wide window with large art and text:
 | Launch pad | A pre-flight checklist beside a rocket about to leave. |
 | Neon street | A neon sign and a rainy street over one strip of facts. |
 | Waterfall | Falling water in the middle, readings on both banks. |
-| Lighthouse watch | A turning light over the sea, with a quiet column in the sky. |
+| Lighthouse watch | A turning light over a sea as wide as the window, with the readings under it. |
 | Panorama | A cabin at night across the window, over boxes and a strip with the day. Smoke, light, stars and trees move. |
 | Control room | The Mars base over three boxes, and readings at its side. In wide and medium windows, a pickup truck drives past the base. |
 | Gallery filmstrip | A temple by a lake at night over three small framed pictures. |
-| Gallery launch night | A rocket lifting off beside a temple and a night train. |
+| Gallery launch night | A rocket lifting off and a temple by a lake, in two equal frames beside a column of text. |
 | Gallery triptych | Three tall pictures side by side, with a short caption under each. |
-| Gallery night shift | Large lettering and a text column beside a cabin, a rocket and a lighthouse. |
-| Magazine | Pictures and boxes that change sides half way down. |
+| Gallery night shift | Large lettering and a text column beside four equal frames: a cabin, a rocket, a lighthouse and a rainy town. |
+| Magazine | Four pictures in a grid beside a column of boxes. |
 
 A start screen has a wide, a medium and a small size, for windows and splits of different widths. Pick the size in **Layout** and edit it by itself. A size you have not edited follows the wide one. On Linux and macOS the start screen rearranges while you resize.
 
