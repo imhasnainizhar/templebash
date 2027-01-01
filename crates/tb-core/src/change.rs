@@ -6,7 +6,7 @@ use crate::color::Rgb;
 use crate::id::{ArtId, PieceId, TemplateId, ThemeId};
 use crate::settings::{CursorSettings, PaneStyle, ShellChoice, Suggestions, WindowSettings};
 use crate::template::{Layout, Piece, SizeClass};
-use crate::theme::{CursorStyle, Theme, ThemeColors};
+use crate::theme::{CursorStyle, Theme};
 
 /// A colour of a theme that the user can edit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,6 +22,16 @@ pub enum ColorSlot {
     Ansi(u8),
 }
 
+/// One colour of a theme, and those that may be worked out from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColorGroup {
+    pub color: Rgb,
+    pub surface: Rgb,
+    pub surface_high: Rgb,
+    pub accent_text: Rgb,
+    pub settings_accent: Rgb,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ThemeEdit {
     Name(String),
@@ -32,11 +42,12 @@ pub enum ThemeEdit {
     /// A later colour of the drag or the typing that made the change before: one undo step with
     /// it, however long it lasts.
     DragColor(ColorSlot, Rgb),
-    /// All the colours as they are to be, none worked out from another: a pick of `slot` that is
-    /// taken back. `joins` while the typing that made it goes on, else a step of its own.
-    Colors {
+    /// A pick of `slot` that is taken back: that colour and what is worked out from it are as in
+    /// `was` again, and no other colour changes. `joins` while the typing that made the pick
+    /// goes on, else a step of its own.
+    Restore {
         slot: ColorSlot,
-        colors: ThemeColors,
+        was: ColorGroup,
         joins: bool,
     },
     Template(TemplateId),

@@ -1,6 +1,8 @@
 //! The one colour picker of Settings (BH-set-16), driven by pointer and keys, with the real
 //! store behind it.
 
+use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 
 use tb_core::builtin;
@@ -37,7 +39,11 @@ impl Window {
     /// Settings on the Themes page, on a store that `first` has set up. The clock stands still,
     /// so that every change is close in time to the one before.
     fn open(first: impl FnOnce(&mut Store)) -> Self {
-        let mut store = Store::unsaved(Arc::new(ManualClock::default()));
+        let store = Store::unsaved(Arc::new(ManualClock::default()));
+        Self::on(store, first)
+    }
+
+    fn on(mut store: Store, first: impl FnOnce(&mut Store)) -> Self {
         first(&mut store);
         let context = egui::Context::default();
         context.enable_accesskit();
@@ -382,4 +388,62 @@ fn a_change_from_outside_clears_wrong_text_in_the_field() {
         .iter()
         .find(|(_, n)| n.label() == Some("Accent colour as hex"));
     assert_eq!(field.and_then(|(_, n)| n.value()), Some("#ff0000"));
+}
+
+// Bug: Esc puts every colour of the theme back, and drops one that another templebash saved in
+// the meantime.
+#[test]
+fn esc_keeps_what_another_process_saved_meanwhile() {
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("picker-two-stores.json");
+    let _ = fs::remove_file(&path);
+    let clock = Arc::new(ManualClock::default());
+    let (store, _) = Store::open(path.clone(), clock.clone());
+    let mut theme = built_in("ocean");
+    theme.colors.accent = START;
+    let mut window = Window::on(store, |store| {
+        let added = store.apply(Change::AddTheme(theme.clone())).expect("added");
+        let id = added.new_theme.expect("its id");
+        store.apply(Change::SelectTheme(id)).expect("selected");
+    });
+    let id = window.settings.theme.clone();
+    let before = window.colors();
+    window.pick_open("Accent");
+    let square = window.bounds("Accent: saturation and brightness");
+    window.drag(&[square.center(), square.left_top() + vec2(20.0, 20.0)]);
+    assert_ne!(window.accent(), START);
+
+    let (mut other, _) = Store::open(path.clone(), clock.clone());
+    let text = Rgb::hex(0x00ff_ee00);
+    let edit = ThemeEdit::Color(ColorSlot::Text, text);
+    other
+        .apply(Change::EditTheme(id, edit))
+        .expect("saved by the other");
+    window.key(Key::Escape, Modifiers::NONE);
+
+    let saved = window.colors();
+    assert_eq!(saved.text, text);
+    assert_eq!(
+        (saved.accent, saved.accent_text, saved.settings_accent),
+        (START, before.accent_text, before.settings_accent)
+    );
+}
+
+// Bug: a value typed in the row soon after a drag joins it, so that one undo goes back over
+// both.
+#[test]
+fn a_value_typed_in_the_row_is_not_part_of_the_drag_before() {
+    let mut window = Window::with_picker();
+    let square = window.bounds("Accent: saturation and brightness");
+    window.drag(&[square.center(), square.center() + vec2(30.0, 10.0)]);
+    let dragged = window.accent();
+    window.act(Action::Click, "Accent colour picker");
+    window.act(Action::Focus, "Accent hex value");
+    window.key(Key::A, Modifiers::COMMAND);
+    for letter in ["#", "a", "b", "c", "d", "e", "f"] {
+        window.frame(vec![Event::Text(letter.into())]);
+    }
+    assert_eq!(window.accent(), Rgb::hex(0x00ab_cdef));
+
+    window.undo();
+    assert_eq!(window.accent(), dragged);
 }

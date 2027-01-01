@@ -9,7 +9,7 @@ use egui::{
     widgets::text_edit::TextEditState,
 };
 use tb_core::builtin;
-use tb_core::change::{ColorSlot, ThemeEdit};
+use tb_core::change::{ColorGroup, ColorSlot, ThemeEdit};
 use tb_core::color::Rgb;
 use tb_core::id::ThemeId;
 use tb_core::theme::{Theme, ThemeColors};
@@ -215,8 +215,8 @@ impl Open {
         *out = Some(edit);
     }
 
-    /// Every colour of the theme as it was in `colors`, where the slot or one worked out from it
-    /// differs now.
+    /// The slot and what is worked out from it as they were in `colors`, where they may differ
+    /// now.
     fn go_back(
         &mut self,
         colors: ThemeColors,
@@ -232,9 +232,15 @@ impl Open {
         self.asked = true;
         self.dragged = false;
         self.arrows = false;
-        Some(ThemeEdit::Colors {
+        Some(ThemeEdit::Restore {
             slot: self.slot,
-            colors,
+            was: ColorGroup {
+                color: rgb,
+                surface: colors.surface,
+                surface_high: colors.surface_high,
+                accent_text: colors.accent_text,
+                settings_accent: colors.settings_accent,
+            },
             joins,
         })
     }

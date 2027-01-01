@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tb_core::art::{MAX_PICTURE_NAME, TextArt};
 use tb_core::builtin;
 use tb_core::change::{Change, ColorSlot, SizeEdit, TemplateEdit, ThemeEdit};
+use tb_core::color::Rgb;
 use tb_core::id::{ArtId, TemplateId, ThemeId};
 use tb_core::layout;
 use tb_core::settings::{
@@ -17,10 +18,10 @@ use tb_core::template::{
     MAX_PIECE_X, MAX_PIECE_Y, MAX_PIECES, MIN_LAYOUT_WIDTH_PX, Piece, PieceKind, SizeClass,
     Template,
 };
-use tb_core::theme::Theme;
+use tb_core::theme::{Theme, ThemeColors};
 
 use crate::merge::merged;
-use crate::theme_file::{MAX_THEME_NAME, clean_name, follow};
+use crate::theme_file::{MAX_THEME_NAME, clean_name, follow, follow_back};
 use crate::{Applied, StoreError};
 
 const MAX_TEMPLATE_NAME: usize = 28;
@@ -437,6 +438,22 @@ pub(crate) fn apply(state: &mut State, change: &Change) -> Result<Applied, Store
     Ok(applied)
 }
 
+fn slot_mut(c: &mut ThemeColors, slot: ColorSlot) -> Result<&mut Rgb, StoreError> {
+    Ok(match slot {
+        ColorSlot::Background => &mut c.background,
+        ColorSlot::Text => &mut c.text,
+        ColorSlot::Dim => &mut c.dim,
+        ColorSlot::Faint => &mut c.faint,
+        ColorSlot::Accent => &mut c.accent,
+        ColorSlot::Cursor => &mut c.cursor,
+        ColorSlot::Selection => &mut c.selection,
+        ColorSlot::Ansi(i) => c
+            .ansi
+            .get_mut(usize::from(i))
+            .ok_or(StoreError::Invalid("ANSI colours are 0 to 15"))?,
+    })
+}
+
 /// Returns the id of the copy, when the theme was a built-in.
 fn edit_theme(
     s: &mut Settings,
@@ -457,25 +474,16 @@ fn edit_theme(
         | ThemeEdit::PickColor(slot, rgb)
         | ThemeEdit::DragColor(slot, rgb) => {
             let c = &mut after.colors;
-            let target = match *slot {
-                ColorSlot::Background => &mut c.background,
-                ColorSlot::Text => &mut c.text,
-                ColorSlot::Dim => &mut c.dim,
-                ColorSlot::Faint => &mut c.faint,
-                ColorSlot::Accent => &mut c.accent,
-                ColorSlot::Cursor => &mut c.cursor,
-                ColorSlot::Selection => &mut c.selection,
-                ColorSlot::Ansi(i) => c
-                    .ansi
-                    .get_mut(usize::from(i))
-                    .ok_or(StoreError::Invalid("ANSI colours are 0 to 15"))?,
-            };
+            let target = slot_mut(c, *slot)?;
             if *target != *rgb {
                 *target = *rgb;
                 follow(c, *slot);
             }
         }
-        ThemeEdit::Colors { colors, .. } => after.colors = *colors,
+        ThemeEdit::Restore { slot, was, .. } => {
+            *slot_mut(&mut after.colors, *slot)? = was.color;
+            follow_back(&mut after.colors, *slot, was);
+        }
         ThemeEdit::Template(new) => {
             template(s, new)?;
             after.template = new.clone();
@@ -739,10 +747,10 @@ pub(crate) fn merge_key(change: &Change, applied: &Applied) -> Option<String> {
                 ThemeEdit::Color(slot, _)
                 | ThemeEdit::PickColor(slot, _)
                 | ThemeEdit::DragColor(slot, _)
-                | ThemeEdit::Colors {
+                | ThemeEdit::Restore {
                     slot, joins: true, ..
                 } => format!("theme {id:?} {slot:?}"),
-                ThemeEdit::Colors { joins: false, .. } => return None,
+                ThemeEdit::Restore { joins: false, .. } => return None,
                 ThemeEdit::Name(_) => format!("theme {id:?} name"),
                 ThemeEdit::Template(_) => format!("theme {id:?} template"),
                 ThemeEdit::Art(_) => format!("theme {id:?} art"),

@@ -221,7 +221,7 @@ impl Store {
             change,
             Change::EditTheme(
                 _,
-                ThemeEdit::DragColor(..) | ThemeEdit::Colors { joins: true, .. }
+                ThemeEdit::DragColor(..) | ThemeEdit::Restore { joins: true, .. }
             )
         );
         let joins = matches!(
