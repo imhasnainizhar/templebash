@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::{Canvas, CommandValues, Screen, compose_counted};
+use super::{Canvas, CommandValues, Screen, Values, compose_counted, silent};
 use crate::layout;
 use crate::template::{Field, Piece, PieceKind, SizeClass, Template};
 
@@ -89,7 +89,15 @@ fn trimmed(
         }
     }
     let arranged = screen.template.at(screen.template.drawn(screen.columns));
-    let pieces = arranged.pieces.iter().filter(|p| p.visible).count();
+    // A box with nothing to say is not one that found no room.
+    let laid = Values {
+        fields: laid,
+        commands: laid_commands,
+    };
+    let pieces = arranged.pieces.iter().filter(|p| p.visible);
+    let pieces = pieces
+        .filter(|p| !matches!(&p.kind, PieceKind::Text(text) if silent(laid, text)))
+        .count();
     InView {
         canvas,
         size: SizeClass::of(screen.columns),

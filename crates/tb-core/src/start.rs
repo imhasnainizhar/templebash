@@ -903,6 +903,13 @@ fn border(style: LineStyle) -> Option<[char; 6]> {
 
 /// `None` when the box has lines and none of them has a value. The rows and columns are those of
 /// the values in `laid`; what they say is from the screen.
+/// Whether a box has lines and none of them a value, so that it is not drawn.
+fn silent(values: Values<'_>, text: &TextBox) -> bool {
+    let mut lines = text.lines.iter();
+    !text.lines.is_empty()
+        && lines.all(|l| value_runs(values, &l.value, text.value_color).is_none())
+}
+
 fn text_box(
     laid: Values<'_>,
     now_values: Values<'_>,
