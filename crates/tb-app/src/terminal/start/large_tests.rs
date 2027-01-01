@@ -41,8 +41,7 @@ fn left_out(template: &Template, columns: u16, rows: u16) -> usize {
     let screen = Screen {
         template,
         columns,
-        // As the composer of a view of these rows counts them.
-        rows: rows + 1,
+        rows,
         cell_width: 8.4,
         theme_art: &builtin::default_theme().art,
         own_art: &[],
