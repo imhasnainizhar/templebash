@@ -483,7 +483,7 @@ fn neon_street() -> Template {
         bottom: 1,
         ..crop(5, 0, 5, 0)
     };
-    sized(
+    let wide = sized(
         "neon-street",
         "Neon street",
         "A neon sign and a rainy street over one strip of facts.",
@@ -522,6 +522,33 @@ fn neon_street() -> Template {
             level(machine((0, 25), 44)),
             level(session((0, 28), 44)),
             today((0, 31), 44),
+        ]),
+    );
+    large(
+        wide,
+        placed(vec![
+            enlarged(
+                "art",
+                "neon-sign-large",
+                (0, 1),
+                (132, 44),
+                crop(10, 0, 10, 2),
+            ),
+            // No wider than here: a taller city would push the strip away from under the sign.
+            up_to(
+                enlarged(
+                    "art-2",
+                    "rainy-city",
+                    (126, 0),
+                    (144, 44),
+                    crop(43, 0, 27, 0),
+                ),
+                74,
+            ),
+            with(system((0, 45), 55), vec![line(" App   ", Field::App)]),
+            with(machine((55, 45), 50), vec![line(" CPU   ", Field::Cpu)]),
+            with(session((105, 45), 48), vec![line(" GPU   ", Field::Gpu)]),
+            with(today((153, 45), 47), vec![line(" Date     ", Field::Date)]),
         ]),
     )
 }
