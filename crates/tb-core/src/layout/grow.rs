@@ -22,23 +22,19 @@ fn bottom(rect: CellRect) -> u16 {
     rect.origin.row.saturating_add(rect.size.rows)
 }
 
-/// The columns from and to which the picture at `at` can grow, past what stands beside it. Its left
-/// side moves only with `both`.
-fn free(placed: &[Placed], at: usize, columns: u16, wider: u16, both: bool) -> (u16, u16) {
-    let me = placed[at].rect;
+/// The columns from and to which the pictures of `row` can grow, past what stands beside them.
+/// Their left side moves only with `both`.
+fn free(placed: &[Placed], row: &[usize], columns: u16, wider: u16, both: bool) -> (u16, u16) {
+    let me = placed[row[0]].rect;
+    let end = right(placed[row[row.len() - 1]].rect);
     let step = wider.saturating_mul(PACE);
-    let beside = || {
-        let others = placed.iter().enumerate().filter(move |(i, _)| *i != at);
-        others
-            .map(|(_, p)| p.rect)
-            .filter(move |other| other.origin.row < bottom(me) && me.origin.row < bottom(*other))
-    };
-    let to = if beside().any(|other| other.origin.col > me.origin.col) {
-        right(me)
+    let beside = || beside(placed, me).filter(|(i, _)| !row.contains(i));
+    let to = if beside().any(|(_, other)| other.origin.col > me.origin.col) {
+        end
     } else {
-        right(me).saturating_add(step).min(columns).max(right(me))
+        end.saturating_add(step).min(columns).max(end)
     };
-    let from = if !both || beside().any(|other| other.origin.col <= me.origin.col) {
+    let from = if !both || beside().any(|(_, other)| other.origin.col <= me.origin.col) {
         me.origin.col
     } else {
         me.origin.col.saturating_sub(step)
@@ -46,14 +42,41 @@ fn free(placed: &[Placed], at: usize, columns: u16, wider: u16, both: bool) -> (
     (from, to)
 }
 
-/// The pieces that move down when the picture at `at` gets taller in the columns `from` to `to`:
+/// The pieces that have a row in common with `me`, `me` itself included.
+fn beside(placed: &[Placed], me: CellRect) -> impl Iterator<Item = (usize, CellRect)> + '_ {
+    let all = placed.iter().enumerate().map(|(i, p)| (i, p.rect));
+    all.filter(move |(_, other)| other.origin.row < bottom(me) && me.origin.row < bottom(*other))
+}
+
+/// The picture at `at` with those to its right that grow together with it, from left to right: they
+/// start in one row, are of one height, and nothing else is beside them there. A text box over or
+/// under one that would move keeps them apart, since it stays in its columns.
+fn in_row(placed: &[Placed], at: usize, grows: impl Fn(usize) -> bool) -> Vec<usize> {
+    let me = placed[at].rect;
+    let mut row: Vec<(usize, CellRect)> = beside(placed, me)
+        .filter(|(i, other)| *i != at && other.origin.col > me.origin.col)
+        .collect();
+    row.sort_by_key(|(_, rect)| rect.origin.col);
+    let shared = grows(at)
+        && row.iter().all(|&(i, rect)| {
+            let level = rect.origin.row == me.origin.row && rect.size.rows == me.size.rows;
+            let alone = placed.iter().enumerate().all(|(other, p)| {
+                let apart = right(p.rect) <= rect.origin.col || right(rect) <= p.rect.origin.col;
+                apart || grows(other)
+            });
+            level && grows(i) && alone
+        });
+    let others = row.into_iter().filter(|_| shared).map(|(i, _)| i);
+    std::iter::once(at).chain(others).collect()
+}
+
+/// The pieces that move down when a picture that ends at the row `end` gets taller in the columns `from` to `to`:
 /// what stands under it there, what stands under those, and what starts in the same row as one of
 /// them. Everything else keeps its place.
-fn pushed(placed: &[Placed], at: usize, from: u16, to: u16) -> Vec<usize> {
-    let end = bottom(placed[at].rect);
+fn pushed(placed: &[Placed], end: u16, from: u16, to: u16) -> Vec<usize> {
     let across = |a: CellRect, from: u16, to: u16| a.origin.col < to && from < right(a);
     let mut left: Vec<usize> = (0..placed.len())
-        .filter(|&i| i != at && placed[i].rect.origin.row >= end)
+        .filter(|&i| placed[i].rect.origin.row >= end)
         .collect();
     let mut moved: Vec<usize> = Vec::new();
     loop {
@@ -93,7 +116,8 @@ fn grown(part: GridSize, columns: u16, rows: u16, whole: bool) -> GridSize {
 
 /// `placed`, as [`super::place_narrowest`] gives it, with its pictures grown into the free width of
 /// a window of `columns` and `rows`. What stands under a picture moves down with its end. `widest`
-/// gives the most columns that a picture grows to.
+/// gives the most columns that a picture grows to. Pictures side by side in a level row grow together
+/// at one height, and rows of pictures share the free rows.
 pub fn grow(
     template: &Template,
     columns: u16,
@@ -124,42 +148,116 @@ pub fn grow(
         .filter(|&i| piece_of(&placed[i]).is_some_and(|p| matches!(p.kind, PieceKind::Art { .. })))
         .collect();
     pictures.sort_by_key(|&i| (placed[i].rect.origin.row, placed[i].rect.origin.col));
+    let grows = |placed: &[Placed], i: usize| {
+        piece_of(&placed[i]).is_some_and(|piece| {
+            matches!(piece.kind, PieceKind::Art { .. }) && widest(piece) > placed[i].rect.size.cols
+        })
+    };
+    let mut done: Vec<usize> = Vec::new();
     for at in pictures {
-        let Some(piece) = piece_of(&placed[at]) else {
+        if done.contains(&at) {
             continue;
+        }
+        let row = if both {
+            vec![at]
+        } else {
+            in_row(&placed, at, |i| grows(&placed, i))
         };
+        done.extend(&row);
+        // The pictures of the row with the part of them that shows, without their frames.
+        let members: Vec<(usize, &Piece, GridSize)> = row
+            .iter()
+            .filter_map(|&i| {
+                let piece = piece_of(&placed[i])?;
+                Some((i, piece, piece.kind.inner(placed[i].rect.size)))
+            })
+            .collect();
+        if members
+            .iter()
+            .any(|(.., part)| part.cols == 0 || part.rows == 0)
+        {
+            continue;
+        }
         let was = placed[at].rect;
-        let (from, to) = free(&placed, at, columns, wider, both);
-        let room = (to - from).min(widest(piece));
+        let (from, to) = free(&placed, &row, columns, wider, both);
+        // The gaps between them stay; the rest of the width is shared in proportion.
+        let have: u16 = row.iter().map(|&i| placed[i].rect.size.cols).sum();
+        let gaps = right(placed[row[row.len() - 1]].rect) - was.origin.col - have;
+        let share = (to - from).saturating_sub(gaps);
+        let mut left = share;
+        let mut rooms: Vec<u16> = Vec::new();
+        for (n, (i, piece, _)) in members.iter().enumerate() {
+            let cols = placed[*i].rect.size.cols;
+            let part = if n + 1 == members.len() {
+                left
+            } else {
+                let part = u32::from(share) * u32::from(cols) / u32::from(have.max(1));
+                u16::try_from(part).unwrap_or(u16::MAX)
+            };
+            left -= part;
+            rooms.push(part.min(widest(piece)));
+        }
         // In the middle, the picture may end up anywhere in its free columns.
-        let end = if both { to } else { from.saturating_add(room) };
-        let under = pushed(&placed, at, from, end.max(right(was)));
+        let end = if both || row.len() > 1 {
+            to
+        } else {
+            from.saturating_add(rooms[0])
+        };
+        let under = pushed(&placed, bottom(was), from, end.max(right(was)));
         let deepest = under.iter().map(|&i| bottom(placed[i].rect));
         let deepest = deepest.max().unwrap_or(0).max(bottom(was));
         let spare = rows.saturating_sub(PROMPT_ROWS).saturating_sub(deepest);
-        // The frame keeps its width of one cell: only the picture in it grows.
-        let part = piece.kind.inner(was.size);
-        let room = piece.kind.inner(GridSize::new(room, 0)).cols;
-        if part.cols == 0 || part.rows == 0 || room <= part.cols {
+        // Rows of pictures under this one get their part of the free rows.
+        let mut below: Vec<(u16, u16)> = under
+            .iter()
+            .filter(|&&i| grows(&placed, i))
+            .map(|&i| (placed[i].rect.origin.row, placed[i].rect.size.rows))
+            .collect();
+        below.sort_unstable();
+        below.dedup_by_key(|(row, _)| *row);
+        let all = below.iter().map(|(_, rows)| u32::from(*rows)).sum::<u32>();
+        let all = all + u32::from(was.size.rows);
+        let spare = u32::from(spare) * u32::from(was.size.rows) / all.max(1);
+        let spare = u16::try_from(spare).unwrap_or(u16::MAX);
+        // All of the row get one height: that of the tallest or, whole, that of the lowest.
+        let wanted = |rows: u16, whole: bool| {
+            members
+                .iter()
+                .zip(&rooms)
+                .map(move |((_, piece, part), room)| {
+                    let room = piece.kind.inner(GridSize::new(*room, 0)).cols;
+                    grown(*part, room.max(part.cols), rows, whole)
+                })
+        };
+        let most = members[0].2.rows.saturating_add(spare);
+        let heights = wanted(most, whole).map(|part| part.rows);
+        let height = if whole { heights.min() } else { heights.max() };
+        let height = height.unwrap_or(most);
+        let next: Vec<GridSize> = wanted(height, whole)
+            .zip(&members)
+            .map(|(part, (_, piece, _))| piece.kind.outer(GridSize::new(part.cols, height)))
+            .collect();
+        if next.iter().map(|size| size.cols).sum::<u16>() <= have {
             continue;
         }
-        let part = grown(part, room, part.rows.saturating_add(spare), whole);
-        let next = piece.kind.outer(part);
-        if next.cols <= was.size.cols {
-            continue;
-        }
-        let down = next.rows.saturating_sub(was.size.rows);
+        let down = next[0].rows.saturating_sub(was.size.rows);
         for i in under {
             let row = &mut placed[i].rect.origin.row;
             *row = row.saturating_add(down);
         }
-        let rect = &mut placed[at].rect;
-        rect.size = next;
+        let mut moved = 0;
+        for (&i, next) in row.iter().zip(&next) {
+            let rect = &mut placed[i].rect;
+            let wider = next.cols.saturating_sub(rect.size.cols);
+            rect.origin.col += moved;
+            rect.size = *next;
+            moved += wider;
+        }
         if both {
             // Round the middle it had, as far as the free columns allow.
             let middle = was.origin.col.saturating_add(was.size.cols / 2);
-            let col = middle.saturating_sub(next.cols / 2);
-            rect.origin.col = col.clamp(from, to - next.cols);
+            let col = middle.saturating_sub(next[0].cols / 2);
+            placed[at].rect.origin.col = col.clamp(from, to - next[0].cols);
         }
     }
     placed
