@@ -11,7 +11,7 @@ export const TEMPLATES = [
   {"id":"gallery","name":"Gallery filmstrip","note":"A temple by a lake at night over three small framed pictures.","moves":true,"boxes":["01  Temple lake","02  Night train","03  Ringed planet","04  Mars windmill"]},
   {"id":"gallery-launch-night","name":"Gallery launch night","note":"A rocket and a temple in two equal frames beside a column of text.","moves":true,"boxes":["Lift off","Temple lake","Launch night","Right now","Worth knowing"]},
   {"id":"gallery-triptych","name":"Gallery triptych","note":"Three tall pictures side by side, a short caption under each.","moves":true,"boxes":["I.  Lift off","II.  Falling water","III.  Red wind"]},
-  {"id":"gallery-night-shift","name":"Gallery night shift","note":"Large lettering and a text column beside a cabin, a rocket and a lighthouse.","moves":true,"boxes":["Cabin in the pines","Lift off","Lighthouse","After dark","Worth knowing","Right now"]},
+  {"id":"gallery-night-shift","name":"Gallery night shift","note":"Large lettering and a text column beside four equal night scenes.","moves":true,"boxes":["Cabin","Lift off","Lighthouse","Rain in town","After dark","Worth knowing","Right now"]},
   {"id":"moon-valley","name":"Moon valley","note":"A large moon over mountains with the boxes beside it.","moves":false,"boxes":["System","Session"]},
   {"id":"big-temple","name":"Big temple","note":"The largest temple over two boxes.","moves":false,"boxes":["System","Session"]},
   {"id":"big-wordmark","name":"Big wordmark","note":"The name in large letters over the facts.","moves":false,"boxes":[]},
