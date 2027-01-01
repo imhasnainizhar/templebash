@@ -203,7 +203,7 @@ fn moon_valley() -> Template {
         let lines = vec![line("", Field::Greeting), line("", Field::Date)];
         text_at("hello", at, width, card("", LineStyle::Rounded, lines))
     };
-    sized(
+    let template = sized(
         "moon-valley",
         "Moon valley",
         "A large moon over mountains with the boxes beside it.",
@@ -230,6 +230,70 @@ fn moon_valley() -> Template {
             library_art("midnight-moon", ART),
             system_box((0, 13), 44),
             session_box((0, 18), 44),
+        ]),
+    );
+    let greeting = vec![
+        line("", Field::Greeting),
+        line("", Field::Date),
+        line("", Field::Tip),
+        line("", Field::ColorDots),
+    ];
+    let mut system = vec![
+        line("OS", Field::Os),
+        line("Kernel", Field::Kernel),
+        line("Shell", Field::Shell),
+        line("Host", Field::Host),
+        line("CPU", Field::Cpu),
+        line("GPU", Field::Gpu),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+    ];
+    system.extend(text_lines(&[
+        ("free -h", "memory in use"),
+        ("df -h", "room on disks"),
+        ("du -sh *", "folder sizes"),
+        ("lscpu", "the processor"),
+    ]));
+    let mut session = vec![
+        line("User", Field::User),
+        line("Uptime", Field::Uptime),
+        line("Window", Field::TerminalSize),
+        line("Theme", Field::ThemeName),
+        line("App", Field::App),
+    ];
+    session.extend(text_lines(&[
+        ("Tab", "finish a name"),
+        ("Ctrl+R", "find in history"),
+        ("Ctrl+A", "start of line"),
+        ("Ctrl+L", "clear the screen"),
+        ("Ctrl+C", "stop a program"),
+        ("cd -", "last folder"),
+        ("ls -la", "all files"),
+    ]));
+    let moon = (124, 38);
+    large(
+        template,
+        placed(vec![
+            drawn(
+                "art",
+                "midnight-moon-mountains-large",
+                (0, 0),
+                moon,
+                Crop::default(),
+            ),
+            Piece {
+                height: 6,
+                ..text_at(
+                    "hello",
+                    (127, 0),
+                    73,
+                    card("", LineStyle::Rounded, greeting),
+                )
+            },
+            tile("system", "System", (127, 7), 73, 16, system),
+            tile("session", "Session", (127, 24), 73, 14, session),
         ]),
     )
 }
