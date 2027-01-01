@@ -91,6 +91,7 @@ h1 span { display: block; white-space: nowrap; }
 /* Says there is more below, and links to it. */
 .more { display: flex; flex: none; white-space: pre; }
 .more a { display: inline-block; line-height: 48px; color: var(--dim); }
+.more .label { line-height: 48px; }
 .tb .more a { text-decoration: none; margin: 0; min-width: 44px; }
 .tb .more a:hover { color: var(--acc); }
 .more i { font-style: normal; line-height: 48px; }
@@ -327,4 +328,62 @@ html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
   :root { transition: none; }
   .printout { animation: none; }
   .field input:focus ~ .cur-at .cursor { animation: none; }
+}
+
+/* Short landscape windows. The first screen is the headline and downloads beside a piece that keeps a
+   readable size, over a one-row dock; the rest of the opener is reached by scrolling. components/art.tsx
+   picks the small piece with the same queries. */
+@media (max-height: 560px) and (min-width: 560px) and (orientation: landscape) {
+  /* The dock grows by a row only while there is an answer to show. */
+  html { --barh: 44px; --dockh: 45px; --first: calc(100vh - 89px); }
+  html:has(.answer-text) { --dockh: 89px; }
+
+  .tb .screen {
+    --left: clamp(280px, 36vw, calc(var(--c) * 50));
+    min-height: 0; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: var(--first) auto;
+    align-content: start; column-gap: var(--side); row-gap: 24px; padding: 0 var(--side);
+  }
+  .screen .left { display: flex; flex-direction: column; justify-content: center; gap: clamp(8px, 3vh, 12px); grid-column: 1; grid-row: 1; min-width: 0; }
+  .screen h1 { font-size: clamp(32px, min(11vh, 4.4vw), 56px); line-height: 1.15; }
+  .screen h1 span { display: block; white-space: nowrap; }
+  .screen .sub { font-size: 16px; line-height: 24px; color: var(--fg); margin-top: 8px !important; }
+  .screen .sub span { display: inline; white-space: normal; }
+  .screen .install ul { display: flex; justify-content: space-between; }
+  .screen .install li { flex: 1; }
+  .screen .install a { display: flex; justify-content: center; gap: var(--c); height: 44px; min-height: 44px; padding: 0; }
+  .screen .install a span { display: none; }
+  .screen .art { grid-column: 2; grid-row: 1; order: 0; align-self: center; justify-self: center; margin: 0; width: min(100%, calc((var(--first) - 16px) * 1.6364)); }
+  .screen .agents { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: var(--left) minmax(0, 1fr); margin: 0 0 24px; }
+  .screen .agents .names { margin-top: 0; }
+
+  .dock .keys, .dock .status { display: none; }
+  .answer { height: 44px; padding: 0 var(--side); }
+  .answer-hint, .answer-printed { height: 0; }
+  .tb .answer-hint .hint, .answer-hint .more { display: none; }
+  .dock .line { height: 44px; padding: 0 var(--side); }
+  .line label { line-height: 44px; }
+  .field, .field input { height: 44px; }
+  .over { top: 10px; }
+  .line .more { display: flex; margin-left: var(--c); }
+  .line .more .label, .line .more a:not(:first-of-type) { display: none; }
+  .line .more a, .line .more i { line-height: 44px; }
+  .tb .line .slash { display: block; height: 44px; }
+  .menu { max-height: calc(100vh - 101px); max-height: calc(100dvh - 101px); }
+  .menu-scroll { max-height: calc(100vh - 147px); max-height: calc(100dvh - 147px); }
+}
+/* The left column is too narrow here for the long note beside the box's title. */
+@media (max-height: 560px) and (min-width: 560px) and (max-width: 1199px) and (orientation: landscape) {
+  .screen .install .note .full { display: none; }
+  .screen .install .note .short { display: inline; }
+}
+@supports (height: 100svh) {
+  @media (max-height: 560px) and (min-width: 560px) and (orientation: landscape) {
+    html { --first: calc(100svh - 89px); }
+  }
+}
+@media (max-height: 480px) and (min-width: 560px) and (orientation: landscape),
+  (max-height: 560px) and (min-width: 560px) and (max-width: 999px) and (orientation: landscape) {
+  .screen .art { aspect-ratio: 34 / 24; width: min(100%, calc((var(--first) - 16px) * 1.4167)); }
+  .art .wide { display: none; }
+  .art .narrow { display: block; }
 }

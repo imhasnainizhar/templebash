@@ -13,6 +13,13 @@ async function loadPiece(id: PieceId): Promise<Piece> {
   return piece;
 }
 
+// Phones and short windows show the small scenes. globals.css sizes the box with the same queries.
+const SMALL_ART = [
+  '(max-width: 699px)',
+  '(max-height: 480px) and (min-width: 560px) and (orientation: landscape)',
+  '(max-height: 560px) and (min-width: 560px) and (max-width: 999px) and (orientation: landscape)',
+].join(', ');
+
 const title = (piece: Piece) => piece.name.replace(/ (large|small|full)$/, '').toLowerCase();
 
 // The moving scene. The children are its first frame as text, shown until the canvas can draw.
@@ -35,10 +42,10 @@ export function Art({ children }: { children: ReactNode }) {
     let latest = 0;
     // A piece asked for by name stays until /art moves on.
     let asked: PieceId | null = null;
-    const phone = window.matchMedia('(max-width: 699px)');
+    const small = window.matchMedia(SMALL_ART);
 
     async function show(): Promise<string> {
-      const list = phone.matches ? SMALL_PIECES : WIDE_PIECES;
+      const list = small.matches ? SMALL_PIECES : WIDE_PIECES;
       const id = asked ?? list[scene % list.length] ?? 'night-train';
       const request = ++latest;
       const [piece, { play }] = await Promise.all([loadPiece(id), import('../lib/tbart.ts')]);
@@ -56,7 +63,7 @@ export function Art({ children }: { children: ReactNode }) {
     const failed = () => {
       if (alive) say('The moving art did not load. The rest of the page works.');
     };
-    const onWidth = () => void show().catch(failed);
+    const onSize = () => void show().catch(failed);
 
     show().then(() => {
       if (!alive) return;
@@ -71,13 +78,13 @@ export function Art({ children }: { children: ReactNode }) {
           return show();
         },
       };
-      phone.addEventListener('change', onWidth);
+      small.addEventListener('change', onSize);
     }, failed);
 
     return () => {
       alive = false;
       art.current = null;
-      phone.removeEventListener('change', onWidth);
+      small.removeEventListener('change', onSize);
       player.current?.destroy();
       player.current = null;
     };
