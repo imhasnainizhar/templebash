@@ -211,7 +211,7 @@ fn departures() -> Template {
         };
         trimmed(picture("art", "split-flap-small", (0, 0), (29, 9)), crop)
     };
-    let template = sized(
+    let wide = sized(
         "departures",
         "Departures",
         "A flip board with the readings set out like a timetable.",
@@ -246,6 +246,30 @@ fn departures() -> Template {
             rule((0, 28), 44),
             announcements((0, 30), 44),
             baggage((0, 35), 44),
+        ]),
+    );
+    // One key more than the wide size has room for.
+    let more_keys = text_lines(&[("Ctrl+L   ", "clear the screen")]);
+    // Low enough for a window of 45 rows, so that the words are not cut there, and narrow enough
+    // for the readings to stay beside it in any large window.
+    let template = large(
+        wide,
+        placed(vec![
+            enlarged(
+                "art",
+                "split-flap-large",
+                (0, 0),
+                (144, 36),
+                crop(10, 0, 10, 0),
+            ),
+            // Each level with a row of flaps.
+            machine((136, 2), 64),
+            with(system((136, 14), 64), vec![line("Terminal ", Field::App)]),
+            session((136, 26), 64),
+            rule((0, 36), 200),
+            announcements((0, 38), 68),
+            baggage((82, 38), 44),
+            with(connections((136, 38), 64), more_keys),
         ]),
     );
     // All three words stay on the board.
