@@ -62,6 +62,7 @@ fn with(pieces: Vec<Piece>) -> Settings {
             ..Layout::default()
         },
         pieces,
+        large: None,
         medium: None,
         small: None,
     };
