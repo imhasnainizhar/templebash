@@ -12,7 +12,9 @@ use crate::template::{
     TextBox,
 };
 
-use super::{aligned, crop, headed, line, picture, placed, sized, text_at, text_lines, trimmed};
+use super::{
+    aligned, crop, headed, line, picture, placed, sized, text_at, text_lines, trimmed, up_to,
+};
 
 /// `piece` in a thin frame with `title` in it.
 fn framed(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
@@ -74,15 +76,16 @@ pub(super) fn filmstrip() -> Template {
 
     let train = |at, size, crop| {
         let art = trimmed(picture("art-2", "night-train-small", at, size), crop);
-        framed(art, "02  Night train", ColorRole::Dim)
+        up_to(framed(art, "02  Night train", ColorRole::Dim), size.0)
     };
     let planet = |at, size, crop| {
         let art = trimmed(picture("art-3", "ringed-planet-small", at, size), crop);
-        framed(art, "03  Ringed planet", ColorRole::Dim)
+        up_to(framed(art, "03  Ringed planet", ColorRole::Dim), size.0)
     };
     let windmill = |title, at, size, crop| {
         let art = trimmed(picture("art-4", "mars-windmill-small", at, size), crop);
-        framed(art, title, ColorRole::Dim)
+        // The pictures of the row keep one size in a wider window; the temple takes its width.
+        up_to(framed(art, title, ColorRole::Dim), size.0)
     };
     let lake = |art: Piece| framed(art, "01  Temple lake", ColorRole::Text);
     sized(
@@ -139,7 +142,8 @@ pub(super) fn launch_night() -> Template {
     };
     let train = |id, at, size, crop| {
         let art = trimmed(picture("art-3", id, at, size), crop);
-        framed(art, "Night train", ColorRole::Dim)
+        // The temple over it takes the width of a wider window.
+        up_to(framed(art, "Night train", ColorRole::Dim), size.0)
     };
     // The three parts stand one right under the other, `(x, y)` being the first.
     let story = |x: u16, y: u16, width| {
@@ -215,15 +219,16 @@ pub(super) fn launch_night() -> Template {
 pub(super) fn triptych() -> Template {
     let rocket = |id, size, crop| {
         let art = trimmed(picture("art", id, (0, 0), size), crop);
-        framed(art, "I.  Lift off", ColorRole::Text)
+        up_to(framed(art, "I.  Lift off", ColorRole::Text), size.0)
     };
     let water = |id, at, size, crop| {
         let art = trimmed(picture("art-2", id, at, size), crop);
-        framed(art, "II.  Falling water", ColorRole::Text)
+        up_to(framed(art, "II.  Falling water", ColorRole::Text), size.0)
     };
     let mill = |at, size, crop| {
         let art = trimmed(picture("art-3", "mars-windmill", at, size), crop);
-        framed(art, "III.  Red wind", ColorRole::Text)
+        // The three stay of one size in a wider window.
+        up_to(framed(art, "III.  Red wind", ColorRole::Text), size.0)
     };
     // A caption is its first lines in the text colour and the rest, right under them, dim.
     let caption = |id: &str, at: (u16, u16), width, first: &[&str], rest: &[&str]| {
@@ -446,13 +451,16 @@ pub(super) fn night_shift() -> Template {
                     "Lift off",
                     ColorRole::Dim,
                 ),
-                framed(
-                    trimmed(
-                        picture("art-4", "lighthouse-small", (76, 20), (32, 12)),
-                        crop(6, 1, 0, 1),
+                up_to(
+                    framed(
+                        trimmed(
+                            picture("art-4", "lighthouse-small", (76, 20), (32, 12)),
+                            crop(6, 1, 0, 1),
+                        ),
+                        "Lighthouse",
+                        ColorRole::Dim,
                     ),
-                    "Lighthouse",
-                    ColorRole::Dim,
+                    32,
                 ),
             ],
             after(0, 12, 37),

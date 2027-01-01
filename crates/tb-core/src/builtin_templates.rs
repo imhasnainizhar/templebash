@@ -6,7 +6,7 @@ use crate::color::ColorRole;
 use crate::id::{ArtId, PieceId, TemplateId};
 use crate::template::{
     Arrangement, ArtColor, ArtSource, BoxLine, Charset, Crop, Field, Layout, LineStyle, LineValue,
-    Piece, PieceKind, Template, TextAlign, TextBox,
+    Piece, PieceKind, Template, TextAlign, TextBox, WideArt,
 };
 
 #[path = "builtin_templates/basics.rs"]
@@ -458,6 +458,24 @@ fn trimmed(mut piece: Piece, cut: Crop) -> Piece {
     piece
 }
 
+/// A picture that grows to `columns` at most in a wide window, its frame counted.
+fn up_to(mut piece: Piece, columns: u16) -> Piece {
+    if let PieceKind::Art { widest, .. } = &mut piece.kind {
+        *widest = Some(columns);
+    }
+    piece
+}
+
+/// A template whose pictures stop growing where they would get too tall, at every size.
+fn uncropped(mut template: Template) -> Template {
+    let own = [&mut template.medium, &mut template.small];
+    for arrangement in own.into_iter().flatten() {
+        arrangement.layout.wide_art = WideArt::Whole;
+    }
+    template.layout.wide_art = WideArt::Whole;
+    template
+}
+
 /// A card of a set height, so that the boxes of a row stay level when a value is missing.
 fn tile(
     id: &str,
@@ -584,6 +602,7 @@ fn art_piece(source: ArtSource, color: ArtColor, at: (u16, u16), size: (u16, u16
             crop: Crop::default(),
             size: None,
             frame: None,
+            widest: None,
         },
     }
 }

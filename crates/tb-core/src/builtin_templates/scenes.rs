@@ -8,6 +8,7 @@ use crate::template::{
 
 use super::{
     ART, aligned, card, crop, headed, line, picture, placed, sized, text_at, text_lines, trimmed,
+    uncropped, up_to,
 };
 
 pub(super) fn build() -> Vec<Template> {
@@ -54,7 +55,7 @@ fn new_year() -> Template {
         ];
         part("today", "Today", at, width, lines)
     };
-    sized(
+    let template = sized(
         "new-year",
         "New Year",
         "Drones write 2027 over a city, above boxes about this computer and the day.",
@@ -75,7 +76,9 @@ fn new_year() -> Template {
             today((0, 13), 44),
             system((0, 18), 44),
         ]),
-    )
+    );
+    // The homes at its foot stay in view in a low window.
+    uncropped(template)
 }
 
 /// A flip board over a timetable of readings.
@@ -157,7 +160,7 @@ fn departures() -> Template {
         };
         trimmed(picture("art", "split-flap-small", (0, 0), (29, 9)), crop)
     };
-    sized(
+    let template = sized(
         "departures",
         "Departures",
         "A flip board with the readings set out like a timetable.",
@@ -193,7 +196,9 @@ fn departures() -> Template {
             announcements((0, 30), 44),
             baggage((0, 35), 44),
         ]),
-    )
+    );
+    // All three words stay on the board.
+    uncropped(template)
 }
 
 /// A checklist at the left of a rocket on its pad.
@@ -377,9 +382,13 @@ fn neon_street() -> Template {
                 picture("art", "neon-sign-large", (0, 1), (62, 21)),
                 wide_sign,
             ),
-            trimmed(
-                picture("art-2", "rainy-city", (74, 0), (38, 22)),
-                crop(21, 0, 13, 0),
+            // Twice as wide at most in a wider window, so that whole houses are left of it.
+            up_to(
+                trimmed(
+                    picture("art-2", "rainy-city", (74, 0), (38, 22)),
+                    crop(21, 0, 13, 0),
+                ),
+                76,
             ),
             // A column is free in the middle of the strip, so that rounding in a narrower
             // window does not run one box into the next.
