@@ -17,6 +17,8 @@ mod json_tests;
 #[cfg(all(test, unix))]
 mod lane_tests;
 #[cfg(test)]
+mod order_tests;
+#[cfg(test)]
 mod review_tests;
 #[cfg(test)]
 mod screen_tests;
@@ -300,8 +302,23 @@ impl Library {
     /// Takes what a job answered.
     pub fn update(&mut self, update: Update) {
         match update {
-            Update::Installed(tool, result) => self.installed(tool, result),
-            Update::Catalog(tool, result) => self.catalog(tool, result),
+            Update::Installed(tool, result) => {
+                self.installed(tool, result);
+                // With the offers from before: they say what was just removed has gone.
+                self.fill_targets();
+                self.prune();
+                if let Some(held) = self.side_mut(tool).and_then(|side| side.held.take()) {
+                    self.catalog(tool, held);
+                }
+            }
+            Update::Catalog(tool, result) => match self.side_mut(tool) {
+                // Read again, the offers can answer first, and what was just added would then be
+                // in neither list.
+                Some(side) if side.reading && !matches!(side.installed, state::Load::Waiting) => {
+                    side.held = Some(result);
+                }
+                _ => self.catalog(tool, result),
+            },
             Update::Marketplaces(tool, result) => self.marketplaces(tool, result),
             Update::Servers(tool, result) => self.servers(tool, result),
             Update::Checks(tool, result) => self.checked(tool, result),
@@ -373,11 +390,16 @@ impl Library {
             return;
         }
         match self.page {
-            Page::Plugins => self.jobs.extend([
-                Job::ListPlugins(tool),
-                Job::ListCatalog(tool),
-                Job::ListMarketplaces(tool),
-            ]),
+            Page::Plugins => {
+                if let Some(side) = self.side_mut(tool) {
+                    side.read_again();
+                }
+                self.jobs.extend([
+                    Job::ListPlugins(tool),
+                    Job::ListCatalog(tool),
+                    Job::ListMarketplaces(tool),
+                ]);
+            }
             Page::Mcp => self.jobs.push(Job::ListServers(tool)),
             Page::Skills => {}
         }

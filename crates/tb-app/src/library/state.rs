@@ -80,6 +80,10 @@ pub(super) struct Side {
     pub servers: Load<McpServer>,
     /// `None` until a check is asked for.
     pub checks: Option<Load<McpCheck>>,
+    /// The installed list has been asked for and has not answered.
+    pub reading: bool,
+    /// Offers that answered before it did.
+    pub held: Option<Result<Catalog, PluginError>>,
 }
 
 impl Side {
@@ -91,7 +95,15 @@ impl Side {
             sources: Load::Waiting,
             servers: Load::Waiting,
             checks: None,
+            reading: false,
+            held: None,
         }
+    }
+
+    /// The installed list and the offers are asked for; offers still held are out of date.
+    pub fn read_again(&mut self) {
+        self.reading = true;
+        self.held = None;
     }
 
     /// Any list said the tool is not there.
@@ -696,7 +708,7 @@ impl Library {
         self.sides.iter().find(|side| side.tool == tool)
     }
 
-    fn side_mut(&mut self, tool: Tool) -> Option<&mut Side> {
+    pub(super) fn side_mut(&mut self, tool: Tool) -> Option<&mut Side> {
         self.sides.iter_mut().find(|side| side.tool == tool)
     }
 
@@ -790,6 +802,7 @@ impl Library {
         });
         if let Some(side) = self.side_mut(tool) {
             side.installed = load;
+            side.reading = false;
         }
     }
 
