@@ -138,6 +138,7 @@ fn the_first_edit_of_a_large_size_does_not_jump() {
     for built_in in builtin::templates() {
         for anchor in [built_in.layout.anchor, Anchor::Center] {
             let mut automatic = built_in.clone();
+            automatic.large = None;
             automatic.layout.anchor = anchor;
             let settled = layout::settled(&automatic, SizeClass::Large, 24, &theme.art, &[]);
             let mut own = automatic.clone();

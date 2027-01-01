@@ -26,6 +26,7 @@ fn only(id: &str, crop: Crop) -> Template {
         (*source, *cut) = (ArtSource::Piece(ArtId::new(id)), crop);
     }
     (template.medium, template.small) = (None, None);
+    template.large = None;
     template.layout.stack_when_small = false;
     template
 }
