@@ -1,5 +1,6 @@
 // Server only. The browser never calls GitHub: the page is rebuilt with fresh answers at most once an hour.
 import { REPO } from './links.ts';
+import { downloadsFrom, type Downloads } from './release.ts';
 
 async function api(path: string): Promise<unknown> {
   try {
@@ -19,4 +20,8 @@ export async function getStars(): Promise<number | null> {
   if (typeof repo !== 'object' || repo === null || !('stargazers_count' in repo)) return null;
   const stars = repo.stargazers_count;
   return typeof stars === 'number' && Number.isInteger(stars) && stars > 0 ? stars : null;
+}
+
+export async function getDownloads(): Promise<Downloads> {
+  return downloadsFrom(await api('/releases/latest'));
 }
