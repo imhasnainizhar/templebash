@@ -46,6 +46,34 @@ fn free(placed: &[Placed], at: usize, columns: u16, wider: u16, both: bool) -> (
     (from, to)
 }
 
+/// The pieces that move down when the picture at `at` gets taller in the columns `from` to `to`:
+/// what stands under it there, what stands under those, and what starts in the same row as one of
+/// them. Everything else keeps its place.
+fn pushed(placed: &[Placed], at: usize, from: u16, to: u16) -> Vec<usize> {
+    let end = bottom(placed[at].rect);
+    let across = |a: CellRect, from: u16, to: u16| a.origin.col < to && from < right(a);
+    let mut left: Vec<usize> = (0..placed.len())
+        .filter(|&i| i != at && placed[i].rect.origin.row >= end)
+        .collect();
+    let mut moved: Vec<usize> = Vec::new();
+    loop {
+        let (more, rest): (Vec<usize>, Vec<usize>) = left.into_iter().partition(|&i| {
+            let rect = placed[i].rect;
+            across(rect, from, to)
+                || moved.iter().map(|&m| placed[m].rect).any(|above| {
+                    rect.origin.row == above.origin.row
+                        || (rect.origin.row > above.origin.row
+                            && across(rect, above.origin.col, right(above)))
+                })
+        });
+        if more.is_empty() {
+            return moved;
+        }
+        moved.extend(more);
+        left = rest;
+    }
+}
+
 /// The size of a picture of `part` cells made `columns` wide with its proportions, in `rows` at
 /// most. What is too tall is cut off or, with `whole`, the picture stays narrower.
 fn grown(part: GridSize, columns: u16, rows: u16, whole: bool) -> GridSize {
@@ -102,13 +130,15 @@ pub fn grow(
         };
         let was = placed[at].rect;
         let (from, to) = free(&placed, at, columns, wider, both);
-        let under = |p: &Placed| p.rect.origin.row >= bottom(was);
-        let deepest = placed.iter().filter(|p| under(p)).map(|p| bottom(p.rect));
+        let room = (to - from).min(widest(piece));
+        // In the middle, the picture may end up anywhere in its free columns.
+        let end = if both { to } else { from.saturating_add(room) };
+        let under = pushed(&placed, at, from, end.max(right(was)));
+        let deepest = under.iter().map(|&i| bottom(placed[i].rect));
         let deepest = deepest.max().unwrap_or(0).max(bottom(was));
         let spare = rows.saturating_sub(PROMPT_ROWS).saturating_sub(deepest);
         // The frame keeps its width of one cell: only the picture in it grows.
         let part = piece.kind.inner(was.size);
-        let room = (to - from).min(widest(piece));
         let room = piece.kind.inner(GridSize::new(room, 0)).cols;
         if part.cols == 0 || part.rows == 0 || room <= part.cols {
             continue;
@@ -119,8 +149,9 @@ pub fn grow(
             continue;
         }
         let down = next.rows.saturating_sub(was.size.rows);
-        for other in placed.iter_mut().filter(|p| under(p)) {
-            other.rect.origin.row = other.rect.origin.row.saturating_add(down);
+        for i in under {
+            let row = &mut placed[i].rect.origin.row;
+            *row = row.saturating_add(down);
         }
         let rect = &mut placed[at].rect;
         rect.size = next;

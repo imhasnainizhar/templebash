@@ -160,6 +160,23 @@ fn a_picture_stops_at_its_neighbour() {
     });
 }
 
+/// Bug: a box in another column slides down, away from the one above it, when the picture beside
+/// them gets taller.
+#[test]
+fn a_box_in_another_column_keeps_its_row() {
+    let picture = art("picture", "rainy-city", (38, 0), None);
+    let under = picture.height + 1;
+    let pieces = vec![
+        picture,
+        text("aside", (0, under + 1)),
+        text("below", (38, under)),
+    ];
+    let mine = template(Layout::default(), pieces);
+    let (before, after) = (lines(&mine, 112), lines(&mine, 200));
+    assert_eq!(find(&after, "aside"), find(&before, "aside"));
+    assert!(find(&after, "below") > find(&before, "below"));
+}
+
 /// BH-start-49. Bug: a picture that is not to be cropped loses its top or bottom, or the setting of
 /// one size changes another.
 #[test]
