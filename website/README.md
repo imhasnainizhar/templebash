@@ -1,6 +1,7 @@
 # templebash website
 
-The first screen of the site: Next.js, App Router, plain CSS. Needs Node 22.18 or newer and pnpm.
+The site: one page with an opener and four sections (`/gallery`, `/templates`, `/agents`, `/install`),
+Next.js, App Router, plain CSS. Needs Node 22.18 or newer and pnpm.
 
 ```sh
 pnpm install

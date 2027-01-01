@@ -348,6 +348,7 @@ html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
   .screen h1 span { display: block; white-space: nowrap; }
   .screen .sub { font-size: 16px; line-height: 24px; color: var(--fg); margin-top: 8px !important; }
   .screen .sub span { display: inline; white-space: normal; }
+  .screen .install { padding-bottom: clamp(3px, 12vh - 35px, 11px); }
   .screen .install ul { display: flex; justify-content: space-between; }
   .screen .install li { flex: 1; }
   .screen .install a { display: flex; justify-content: center; gap: var(--c); height: 44px; min-height: 44px; padding: 0; }
