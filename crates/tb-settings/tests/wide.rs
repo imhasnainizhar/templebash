@@ -98,7 +98,7 @@ impl Page {
 #[test]
 fn never_crop_is_set_for_the_size_on_the_page() {
     let mut page = Page::new(Layout::default());
-    page.click("Medium");
+    page.click("Medium (76)");
     let edits = page.click("Never crop");
     let Some((SizeClass::Medium, SizeEdit::Layout(layout))) = edits.first() else {
         panic!("{edits:?}");
