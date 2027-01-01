@@ -1,6 +1,7 @@
 //! Placing a template's pieces in a window of a given width.
 
 mod grow;
+mod lower;
 mod reflow;
 
 use crate::geom::{CellPos, CellRect, GridSize};
@@ -12,6 +13,7 @@ use crate::template::{
 };
 
 pub use grow::grow;
+pub use lower::lower;
 
 /// Logical pixels of one cell at the default font size.
 const CELL_WIDTH: f32 = 8.4;
