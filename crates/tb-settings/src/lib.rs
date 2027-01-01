@@ -24,6 +24,8 @@ mod commands;
 pub mod context_menu;
 pub use context_menu::ContextMenu;
 
+use std::collections::HashMap;
+
 use egui::{
     Align, Layout, Order, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, vec2,
 };
@@ -34,6 +36,7 @@ use tb_core::id::ThemeId;
 use tb_core::input::{COMMAND, Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
 use tb_core::start::{Canvas, CommandValues, Screen};
+use tb_core::template::{Field, SizeClass};
 use tb_core::theme::ThemeColors;
 
 pub use egui;
@@ -144,6 +147,8 @@ pub struct SettingsUi {
     environment: Environment,
     /// The cells of the terminal view that shows the start screen.
     view: Option<GridSize>,
+    /// What its boxes say there.
+    readings: Option<(HashMap<Field, String>, CommandValues)>,
     typing: kit::Typing,
     layout: layout::State,
     templates: templates::State,
@@ -208,6 +213,37 @@ impl SettingsUi {
     /// Layout cannot show the start screen as in this window.
     pub fn set_view(&mut self, view: Option<GridSize>) {
         self.view = view;
+    }
+
+    /// What the boxes of the start screen say in that view. Without them, what Settings makes up
+    /// stands in.
+    pub fn set_readings(&mut self, readings: Option<(HashMap<Field, String>, CommandValues)>) {
+        self.readings = readings;
+    }
+
+    /// The size that Layout opens on, and that a page edits before one is chosen there: the one
+    /// that the terminal window shows, where that is the large or the wide one.
+    pub fn opening_size(&self, settings: &Settings) -> SizeClass {
+        let opening = layout::opening(self.view);
+        let Some(view) = self.view.filter(|_| opening == SizeClass::Large) else {
+            return opening;
+        };
+        let template = layout_screen::current(settings);
+        let (values, commands) = self.readings.clone().unwrap_or_else(|| {
+            let values = layout_screen::sample_values();
+            (values, CommandValues::new())
+        });
+        let screen = Screen {
+            template,
+            columns: view.cols,
+            rows: view.rows,
+            cell_width: layout_screen::cell_width(settings),
+            theme_art: &themes::current(settings).art,
+            own_art: &settings.own_art,
+            values: &values,
+            time_ms: 0,
+        };
+        tb_core::start::size_in_view(&screen, &commands, settings.narrowest_box)
     }
 
     /// What "As in this window" composes, where it can be shown.

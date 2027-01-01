@@ -47,9 +47,9 @@ impl State {
         self.size.unwrap_or(SizeClass::Wide)
     }
 
-    /// The size that is edited, also before Layout was shown: then the one it will open on.
-    pub(crate) fn size_in(&self, view: Option<GridSize>) -> SizeClass {
-        self.size.unwrap_or_else(|| opening(view))
+    /// The size that was chosen, here or by opening Layout.
+    pub(crate) fn chosen(&self) -> Option<SizeClass> {
+        self.size
     }
 }
 
@@ -92,7 +92,9 @@ pub(crate) fn apply(
 }
 
 pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut Vec<Request>) {
-    page.layout.size.get_or_insert(opening(page.view));
+    if page.layout.size.is_none() {
+        page.layout.size = Some(page.opening_size(settings));
+    }
     let whole = screen::current(settings);
     top(ui, page, settings, whole, out);
     let size = page.layout.size();

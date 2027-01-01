@@ -210,7 +210,8 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         });
     }
     // The size chosen under Layout is the one shown here and written to (BR-start-13).
-    let size = page.layout.size_in(page.view);
+    let size = page.layout.chosen();
+    let size = size.unwrap_or_else(|| page.opening_size(settings));
     let view = settings
         .find_template(&settings.template)
         .map(|t| screen::sized(t, size, settings));
@@ -249,7 +250,14 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                         out.push(Request::Apply(rename));
                     }
                     if kit::button(ui, "Use on start screen").clicked() {
-                        use_on_start(page, template, ArtSource::Piece(art.id.clone()), art, out);
+                        use_on_start(
+                            page,
+                            settings,
+                            template,
+                            ArtSource::Piece(art.id.clone()),
+                            art,
+                            out,
+                        );
                     }
                     if kit::button(ui, "Remove").clicked() {
                         out.push(Request::Apply(Change::RemovePicture(art.id.clone())));
@@ -273,7 +281,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             grid(ui, &[art], |ui, art| {
                 card(ui, "Follow the theme", in_use, art, colors, |ui| {
                     if kit::button(ui, "Use on start screen").clicked() {
-                        use_on_start(page, template, ArtSource::Theme, art, out);
+                        use_on_start(page, settings, template, ArtSource::Theme, art, out);
                     }
                 });
             });
@@ -294,7 +302,14 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
                 let in_use = matches!(used, Some(ArtSource::Piece(id)) if *id == art.id);
                 card(ui, &art.name, in_use, art, colors, |ui| {
                     if kit::button(ui, "Use on start screen").clicked() {
-                        use_on_start(page, template, ArtSource::Piece(art.id.clone()), art, out);
+                        use_on_start(
+                            page,
+                            settings,
+                            template,
+                            ArtSource::Piece(art.id.clone()),
+                            art,
+                            out,
+                        );
                     }
                 });
             });
@@ -549,6 +564,7 @@ fn placed(template: &Template, size: SizeClass, source: ArtSource, art: &TextArt
 
 fn use_on_start(
     page: &mut SettingsUi,
+    settings: &Settings,
     template: Option<&Template>,
     source: ArtSource,
     art: &TextArt,
@@ -557,7 +573,8 @@ fn use_on_start(
     let Some(template) = template else {
         return;
     };
-    let size = page.layout.size_in(page.view);
+    let size = page.layout.chosen();
+    let size = size.unwrap_or_else(|| page.opening_size(settings));
     out.push(Request::Apply(placed(template, size, source, art)));
     let shown = match size {
         SizeClass::Large => "Set for the Large size only, used from 160 columns.",

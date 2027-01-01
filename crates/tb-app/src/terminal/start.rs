@@ -36,6 +36,7 @@ use tb_core::theme::ThemeColors;
 use tb_term::Space;
 
 pub(super) use motion::Motion;
+pub use motion::Readings;
 use motion::{Shared, lock};
 pub(super) use refresh::Refresh;
 
@@ -208,6 +209,12 @@ impl Terminal {
         let view = front.filter(shows).or_else(|| views.find(shows)).or(front);
         view.map(|view| view.snapshot().size())
     }
+
+    /// What the boxes of the start screen say, once it has been laid out.
+    pub fn start_readings(&self) -> Option<Readings> {
+        let laid = lock(&self.start_motion.shared.laid);
+        (!laid.0.is_empty()).then(|| laid.clone())
+    }
 }
 
 /// [`composer_within`] for the whole of a view.
@@ -266,6 +273,7 @@ fn composer_within(
         } else {
             laid.clone_from(&now);
             laid_commands.clone_from(&commands);
+            *lock(&shared.laid) = (laid.clone(), laid_commands.clone());
         }
         let screen = Screen {
             template,

@@ -94,7 +94,7 @@ pub fn sample_values() -> HashMap<Field, String> {
     .collect()
 }
 
-fn cell_width(settings: &Settings) -> f32 {
+pub(crate) fn cell_width(settings: &Settings) -> f32 {
     f32::from(settings.font_size) * CELL_ADVANCE
 }
 

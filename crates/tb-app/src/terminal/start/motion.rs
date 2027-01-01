@@ -23,7 +23,12 @@ pub(super) struct Shared {
     pub(super) live: Mutex<HashMap<Field, String>>,
     /// What the lines with a command show.
     pub(super) commands: Mutex<CommandValues>,
+    /// What the boxes said when the start screen was last laid out.
+    pub(super) laid: Mutex<Readings>,
 }
+
+/// What the fields and the commands of the boxes say.
+pub type Readings = (HashMap<Field, String>, CommandValues);
 
 pub(super) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
