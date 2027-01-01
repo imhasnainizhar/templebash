@@ -1,0 +1,275 @@
+//! A window wider than its size is designed for: pictures take the free width, text boxes stay
+//! (BH-start-48 to BH-start-50).
+
+use std::collections::HashMap;
+
+use tb_core::builtin;
+use tb_core::geom::CellRect;
+use tb_core::id::{ArtId, PieceId, TemplateId};
+use tb_core::layout;
+use tb_core::start::{Canvas, Screen, compose};
+use tb_core::template::{
+    Anchor, ArtColor, ArtSource, BoxLine, Charset, Crop, Field, Layout, LayoutMode, LineValue,
+    Piece, PieceKind, Template, TextBox, WideArt,
+};
+
+const ROWS: u16 = 55;
+
+fn art(id: &str, of: &str, at: (u16, u16), widest: Option<u16>) -> Piece {
+    let source = ArtId::new(of);
+    let drawn = tb_core::art::find(&source).unwrap();
+    Piece {
+        id: PieceId::new(id),
+        visible: true,
+        x: at.0,
+        y: at.1,
+        width: drawn.columns,
+        height: drawn.rows,
+        kind: PieceKind::Art {
+            source: ArtSource::Piece(source),
+            charset: Charset::Ascii,
+            color: ArtColor::Theme,
+            crop: Crop::default(),
+            size: None,
+            frame: None,
+            widest,
+        },
+    }
+}
+
+/// A box whose only text is `word`.
+fn text(word: &str, at: (u16, u16)) -> Piece {
+    Piece {
+        id: PieceId::new(word),
+        visible: true,
+        x: at.0,
+        y: at.1,
+        width: 34,
+        height: 0,
+        kind: PieceKind::Text(TextBox {
+            lines: vec![BoxLine {
+                label: String::new(),
+                value: LineValue::Text(word.to_owned()),
+            }],
+            ..TextBox::default()
+        }),
+    }
+}
+
+fn template(layout: Layout, pieces: Vec<Piece>) -> Template {
+    Template::new(TemplateId::new("mine"), "Mine", layout, pieces)
+}
+
+fn composed(template: &Template, columns: u16) -> Canvas {
+    compose(&Screen {
+        template,
+        columns,
+        rows: ROWS,
+        cell_width: 8.4,
+        theme_art: &ArtId::new("midnight-moon"),
+        own_art: &[],
+        values: &HashMap::<Field, String>::new(),
+        time_ms: 0,
+    })
+}
+
+fn lines(template: &Template, columns: u16) -> Vec<String> {
+    let canvas = composed(template, columns);
+    let row = |cells: &[tb_core::start::Cell]| cells.iter().map(|c| c.ch).collect();
+    canvas.rows().iter().map(|cells| row(cells)).collect()
+}
+
+/// The column and the row of `word`.
+fn find(lines: &[String], word: &str) -> (usize, usize) {
+    let at = |line: &String| line.find(word).map(|byte| line[..byte].chars().count());
+    let mut rows = lines.iter().enumerate();
+    rows.find_map(|(row, line)| Some((at(line)?, row))).unwrap()
+}
+
+/// The first and the last column with a drawn cell, in the rows before `end`.
+fn inked(lines: &[String], end: usize) -> (usize, usize) {
+    let columns = lines[..end].iter().flat_map(|line| {
+        let drawn = line.chars().enumerate();
+        drawn
+            .filter(|(_, c)| !matches!(c, ' ' | '\0'))
+            .map(|(at, _)| at)
+    });
+    let all: Vec<usize> = columns.collect();
+    (*all.iter().min().unwrap(), *all.iter().max().unwrap())
+}
+
+fn over_text(layout: Layout) -> Template {
+    let pieces = vec![
+        art("art", "temple-full", (0, 0), None),
+        text("WORD", (0, 31)),
+    ];
+    template(layout, pieces)
+}
+
+/// BH-start-48. Bug: a picture alone in its rows stays at its design width in a maximized window.
+#[test]
+fn a_picture_reaches_the_edge_and_leaves_rows_for_the_prompt() {
+    for columns in [140, 180, 228, 300] {
+        let lines = lines(&over_text(Layout::default()), columns);
+        let (_, row) = find(&lines, "WORD");
+        let (left, right) = inked(&lines, row);
+        assert!(left <= 2, "{columns}: {left}");
+        assert!(right + 3 >= usize::from(columns), "{columns}: {right}");
+        assert!(lines.len() + 6 <= usize::from(ROWS), "{columns}");
+    }
+}
+
+/// BR-start-19. Bug: text under a picture jumps beside it in a maximized window, or moves apart.
+#[test]
+fn text_keeps_its_column_and_stays_under_the_picture() {
+    for anchor in [Anchor::Left, Anchor::Spread] {
+        let layout = Layout {
+            anchor,
+            ..Layout::default()
+        };
+        let pieces = vec![
+            art("art", "night-train", (38, 0), None),
+            text("LEFT", (0, 23)),
+            text("NEXT", (40, 23)),
+        ];
+        let template = template(layout, pieces);
+        let own = lines(&template, 112);
+        for columns in [113, 150, 200, 300] {
+            let wide = lines(&template, columns);
+            for word in ["LEFT", "NEXT"] {
+                let (col, row) = find(&wide, word);
+                assert_eq!(col, find(&own, word).0, "{anchor:?} {columns} {word}");
+                assert!(row >= 23, "{anchor:?} {columns} {word}: {row}");
+            }
+        }
+    }
+}
+
+/// BH-start-48. Bug: a picture grows over the text at its right.
+#[test]
+fn a_picture_stops_at_its_neighbour() {
+    let pieces = vec![
+        art("art", "night-train", (0, 0), None),
+        text("WORD", (76, 2)),
+    ];
+    let template = template(Layout::default(), pieces);
+    assert_eq!(lines(&template, 228), {
+        let own = lines(&template, 112);
+        let pad = " ".repeat(228 - 112);
+        own.iter().map(|l| format!("{l}{pad}")).collect::<Vec<_>>()
+    });
+}
+
+/// BH-start-49. Bug: a picture that is not to be cropped loses its top or bottom, or the setting of
+/// one size changes another.
+#[test]
+fn a_size_can_keep_its_pictures_whole() {
+    let whole = Layout {
+        wide_art: WideArt::Whole,
+        ..Layout::default()
+    };
+    let width = |template: &Template, columns| {
+        let lines = lines(template, columns);
+        let (_, row) = find(&lines, "WORD");
+        (inked(&lines, row).1, row)
+    };
+    let mut template = over_text(whole);
+    let (right, row) = width(&template, 228);
+    // 104 by 30 cells, in the rows that are free.
+    let proportion = right as f32 / row as f32;
+    assert!((proportion - 104.0 / 30.0).abs() < 0.25, "{right} {row}");
+    assert!(right > 130 && right < 200, "{right}");
+
+    template.layout.wide_art = WideArt::Crop;
+    assert!(width(&template, 228).0 > 220);
+}
+
+/// BH-start-50. Bug: the planet, a small simple drawing, is blown up to the whole window.
+#[test]
+fn a_simple_drawing_keeps_its_size_unless_the_user_sets_one() {
+    let right = |widest| {
+        let pieces = vec![art("art", "midnight-moon", (0, 0), widest)];
+        let lines = lines(&template(Layout::default(), pieces), 228);
+        inked(&lines, lines.len()).1
+    };
+    assert!(right(None) < 34);
+    assert!((50..60).contains(&right(Some(60))));
+}
+
+/// BH-start-50. Bug: a detailed picture passes the width that the user set for it.
+#[test]
+fn a_picture_grows_no_wider_than_the_user_lets_it() {
+    for (widest, most) in [(40, 72), (72, 72), (120, 120)] {
+        let pieces = vec![art("art", "night-train", (0, 0), Some(widest))];
+        let lines = lines(&template(Layout::default(), pieces), 228);
+        let right = inked(&lines, lines.len()).1;
+        assert!(right < most && right + 4 > most, "{widest}: {right}");
+    }
+}
+
+/// BR-start-18. Bug: a maximum width grows its pictures too.
+#[test]
+fn nothing_grows_with_a_maximum_width() {
+    let layout = Layout {
+        mode: LayoutMode::MaxWidth,
+        max_width_px: 1000,
+        ..Layout::default()
+    };
+    let lines = lines(&over_text(layout), 228);
+    assert!(inked(&lines, lines.len()).1 <= 119);
+}
+
+/// Bug: one more column makes the picture jump to another size.
+#[test]
+fn a_picture_grows_step_by_step() {
+    let template = over_text(Layout::default());
+    let mut last = 104;
+    for columns in 112..=160 {
+        let lines = lines(&template, columns);
+        let (_, row) = find(&lines, "WORD");
+        let right = inked(&lines, row).1;
+        assert!(right <= last + 6, "{columns}: {last} {right}");
+        last = right;
+    }
+}
+
+/// Bug: the two settings are lost on saving, or are written into files that do not use them.
+#[test]
+fn the_settings_are_saved_only_when_set() {
+    let plain = over_text(Layout::default());
+    let file = serde_json::to_string(&plain).unwrap();
+    assert!(!file.contains("wide_art") && !file.contains("widest"));
+    assert_eq!(serde_json::from_str::<Template>(&file).unwrap(), plain);
+
+    let layout = Layout {
+        wide_art: WideArt::Whole,
+        ..Layout::default()
+    };
+    let set = template(layout, vec![art("art", "night-train", (0, 0), Some(90))]);
+    let file = serde_json::to_string(&set).unwrap();
+    assert_eq!(serde_json::from_str::<Template>(&file).unwrap(), set);
+}
+
+/// BR-start-19. Bug: a grown picture of a built-in template covers a box, or pushes the prompt out.
+#[test]
+fn built_in_templates_grow_without_overlaps() {
+    for template in builtin::templates() {
+        for columns in [59, 99, 160, 228, 340] {
+            let placed = layout::arrange(template, columns);
+            // As if the user had set no limit, which is the most that can grow.
+            let grown = layout::grow(template, columns, ROWS, 8.4, placed, |_| u16::MAX);
+            let places: Vec<CellRect> = grown.iter().map(|p| p.rect).collect();
+            for (i, a) in places.iter().enumerate() {
+                let right = a.origin.col + a.size.cols;
+                assert!(right <= columns, "{} {columns}", template.name);
+                for b in &places[i + 1..] {
+                    let apart = right <= b.origin.col
+                        || b.origin.col + b.size.cols <= a.origin.col
+                        || a.origin.row + a.size.rows <= b.origin.row
+                        || b.origin.row + b.size.rows <= a.origin.row;
+                    assert!(apart, "{} {columns}: {a:?} {b:?}", template.name);
+                }
+            }
+        }
+    }
+}

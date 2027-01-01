@@ -33,6 +33,7 @@ fn template(frame: Option<ArtFrame>) -> Template {
             crop: Crop::default(),
             size: None,
             frame,
+            widest: None,
         },
     };
     Template::new(TemplateId::new("t"), "t", Layout::default(), vec![piece])
@@ -86,9 +87,24 @@ fn inside_frame(screen: &[String], art: &TextArt) {
 fn the_picture_sits_inside_its_frame_at_every_width() {
     let whole = art(LARGE);
     let framed = template(Some(frame(LineStyle::Rounded)));
-    for columns in [112, 90, 76] {
+    for columns in [112, 102, 76] {
         inside_frame(&draw(&framed, columns, 60), whole);
     }
+}
+
+/// BH-start-48. Bug: the frame stays behind when its picture grows in a wider window.
+#[test]
+fn the_frame_grows_with_its_picture() {
+    let framed = template(Some(frame(LineStyle::Rounded)));
+    let screen = draw(&framed, 90, 60);
+    assert!(screen[0].starts_with("╭─ Lift off ") && screen[0].ends_with('╮'));
+    assert!(screen.last().unwrap().ends_with('╯'));
+    let sides = &screen[1..screen.len() - 1];
+    assert!(
+        sides
+            .iter()
+            .all(|row| row.starts_with('│') && row.ends_with('│'))
+    );
 }
 
 /// Bug: a frame stays at the big size while its picture gives way, or is left behind alone.
