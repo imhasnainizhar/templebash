@@ -5,7 +5,7 @@ export const TEMPLATES = [
   {"id":"launch-pad","name":"Launch pad","note":"A pre-flight checklist beside a rocket about to leave.","moves":true,"boxes":["PRE-FLIGHT CHECKLIST","FUEL","CREW","CONTROLS","Mission control"]},
   {"id":"neon-street","name":"Neon street","note":"A neon sign and a rainy street over one strip of facts.","moves":true,"boxes":[]},
   {"id":"waterfall","name":"Waterfall","note":"Falling water in the middle, readings on both banks.","moves":true,"boxes":[]},
-  {"id":"lighthouse-watch","name":"Lighthouse watch","note":"A turning light over the sea, with a quiet column in the sky.","moves":true,"boxes":["THE WATCH"]},
+  {"id":"lighthouse-watch","name":"Lighthouse watch","note":"A turning light over a sea as wide as the window, the readings under it.","moves":true,"boxes":["THE WATCH","THE STATION","THE GAUGES"]},
   {"id":"panorama","name":"Panorama","note":"A cabin across the window over boxes and a strip with the day.","moves":true,"boxes":["System","Load","Commands","Today","Colours"]},
   {"id":"control-room","name":"Control room","note":"The Mars base over three boxes, and readings at its side.","moves":true,"boxes":["System","Load","Chips","Commands","Today","Session"]},
   {"id":"gallery","name":"Gallery filmstrip","note":"A temple by a lake at night over three small framed pictures.","moves":true,"boxes":["01  Temple lake","02  Night train","03  Ringed planet","04  Mars windmill"]},
