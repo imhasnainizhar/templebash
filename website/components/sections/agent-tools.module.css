@@ -1,1 +1,16 @@
-/* Styles for the content of the /agents section. */
+/* The screens and the notes beside the table where both have room. In one column the notes follow the
+   table they explain. */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'screens' 'table' 'notes'; gap: 48px calc(var(--c) * 4); align-items: start; }
+.screens { grid-area: screens; min-width: 0; }
+.table { grid-area: table; min-width: 0; }
+.notes { grid-area: notes; }
+
+@media (max-width: 1199px) {
+  .notes { margin-top: -36px; }
+}
+@media (min-width: 1200px) {
+  .columns { grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--c) * 66)); grid-template-rows: auto 1fr; grid-template-areas: 'screens table' 'notes table'; row-gap: 36px; }
+}
+@media (min-width: 1700px) {
+  .columns { grid-template-columns: repeat(2, minmax(0, calc(var(--c) * 76))); }
+}
