@@ -115,6 +115,8 @@ h1 span { display: block; white-space: nowrap; }
 .foot { display: flex; gap: calc(var(--c) * 2); align-items: center; padding: 0 var(--c); color: var(--dim); min-height: 24px; white-space: nowrap; }
 .foot b { color: var(--acc); }
 
+.field.typing input:focus ~ .cur-at .cursor { animation: none; }
+
 @media (min-width: 1700px) and (min-height: 960px) {
   .screen { grid-template-columns: calc(var(--c) * 60) minmax(0, 1fr) var(--artw); }
   h1 { font-size: 80px; line-height: 96px; }
@@ -127,7 +129,7 @@ h1 span { display: block; white-space: nowrap; }
 @media (max-height: 800px) and (min-width: 1000px) {
   .status { display: none; }
   .line .slash { display: block; }
-  .screen { row-gap: 24px; --artw: min(60vw, calc((100vh - 264px) * 1.6364)); }
+  .screen { row-gap: 24px; --artw: min(60vw, calc((100vh - 265px) * 1.6364)); }
   .sub { font-size: 16px; line-height: 24px; margin-top: 12px !important; color: var(--fg); }
   .sub span { display: inline; }
 }

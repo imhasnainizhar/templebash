@@ -1,6 +1,9 @@
+import { Art } from '../components/art.tsx';
+import { Dock } from '../components/dock.tsx';
 import { GitHubLink } from '../components/github-link.tsx';
 import { Logo } from '../components/logo.tsx';
 import { Stills } from '../components/stills.tsx';
+import { TerminalProvider } from '../components/terminal.tsx';
 import { getStars } from '../lib/github.ts';
 import { GUIDE_URL, RELEASES_URL } from '../lib/links.ts';
 
@@ -17,78 +20,82 @@ export const revalidate = 3600;
 export default async function Page() {
   const stars = await getStars();
   return (
-    <div className="tb">
-      <header className="bar">
-        <span className="brand">
-          <Logo />
-          <span className="name">templebash</span>
-        </span>
-        <nav aria-label="templebash">
-          <a className="tab" href={GUIDE_URL}>
-            Guide
-          </a>
-          <GitHubLink stars={stars} />
-          <a className="get" href={RELEASES_URL}>
-            Download
-          </a>
-        </nav>
-      </header>
+    <TerminalProvider>
+      <div className="tb">
+        <header className="bar">
+          <span className="brand">
+            <Logo />
+            <span className="name">templebash</span>
+          </span>
+          <nav aria-label="templebash">
+            <a className="tab" href={GUIDE_URL}>
+              Guide
+            </a>
+            <GitHubLink stars={stars} />
+            <a className="get" href={RELEASES_URL}>
+              Download
+            </a>
+          </nav>
+        </header>
 
-      <main className="screen">
-        <div className="left">
-          <div className="lead">
-            <h1>
-              <span>A terminal </span>
-              <span>you can make </span>
-              <span>beautiful</span>
-            </h1>
-            <p className="sub">
-              <span>without editing </span>
-              <span>config files.</span>
-            </p>
+        <main className="screen">
+          <div className="left">
+            <div className="lead">
+              <h1>
+                <span>A terminal </span>
+                <span>you can make </span>
+                <span>beautiful</span>
+              </h1>
+              <p className="sub">
+                <span>without editing </span>
+                <span>config files.</span>
+              </p>
+            </div>
+            <section className="box install" aria-labelledby="h-install">
+              <h2 id="h-install">Install</h2>
+              <ul>
+                {INSTALL.map(({ os, files, label }) => (
+                  <li key={os}>
+                    <a href={RELEASES_URL} aria-label={label}>
+                      <b>{os}</b>
+                      <span>{files}</span>
+                      <i aria-hidden="true">↓</i>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="note">
+                <span className="full">free and open source, </span>
+                <span className="short">free, </span>MIT
+              </p>
+            </section>
           </div>
-          <section className="box install" aria-labelledby="h-install">
-            <h2 id="h-install">Install</h2>
-            <ul>
-              {INSTALL.map(({ os, files, label }) => (
-                <li key={os}>
-                  <a href={RELEASES_URL} aria-label={label}>
-                    <b>{os}</b>
-                    <span>{files}</span>
-                    <i aria-hidden="true">↓</i>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="note">
-              <span className="full">free and open source, </span>
-              <span className="short">free, </span>MIT
-            </p>
+
+          <Art>
+            <Stills />
+          </Art>
+
+          <section className="box agents" aria-labelledby="h-agents">
+            <h2 id="h-agents">Agents</h2>
+            <p className="note">what works differs by agent</p>
+            <div>
+              <p>
+                <strong>/plugins  /mcp  /skills</strong>
+              </p>
+              <p className="dimline">one place for plugins and MCP</p>
+            </div>
+            <div>
+              <ul className="names">
+                {AGENTS.map((agent) => (
+                  <li key={agent}>{agent}</li>
+                ))}
+              </ul>
+            </div>
           </section>
-        </div>
+        </main>
 
-        <div className="art" role="img" aria-label="Text art of a night train crossing under a moon">
-          <Stills />
-        </div>
-
-        <section className="box agents" aria-labelledby="h-agents">
-          <h2 id="h-agents">Agents</h2>
-          <p className="note">what works differs by agent</p>
-          <div>
-            <p>
-              <strong>/plugins  /mcp  /skills</strong>
-            </p>
-            <p className="dimline">one place for plugins and MCP</p>
-          </div>
-          <div>
-            <ul className="names">
-              {AGENTS.map((agent) => (
-                <li key={agent}>{agent}</li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      </main>
-    </div>
+        <Dock />
+      </div>
+    </TerminalProvider>
   );
 }
