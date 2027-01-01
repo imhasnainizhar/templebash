@@ -582,7 +582,10 @@ const MARK_HEIGHT: f32 = 13.0;
 /// rows, and what the mark there says. One blank row lies between them.
 pub(crate) fn prompt_mark(used: usize, window: u16) -> (u16, &'static str) {
     if used + 2 > usize::from(window) {
-        return (window, "Past the window: the terminal leaves pieces out");
+        return (
+            window,
+            "Past the window: the terminal shows the Wide size, or leaves pieces out",
+        );
     }
     let row = if used == 0 { 0 } else { used + 1 };
     (u16::try_from(row).unwrap_or(window), "Prompt starts here")

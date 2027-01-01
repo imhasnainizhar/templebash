@@ -327,6 +327,17 @@ pub fn compose_narrowest_with(
     commands: &CommandValues,
     narrowest: u16,
 ) -> Canvas {
+    compose_counted(screen, laid, laid_commands, commands, narrowest).0
+}
+
+/// [`compose_narrowest_with`], and how many pieces are on the screen it made.
+pub fn compose_counted(
+    screen: &Screen<'_>,
+    laid: &HashMap<Field, String>,
+    laid_commands: &CommandValues,
+    commands: &CommandValues,
+    narrowest: u16,
+) -> (Canvas, usize) {
     let laid = Values {
         fields: laid,
         commands: laid_commands,
@@ -335,7 +346,8 @@ pub fn compose_narrowest_with(
         fields: screen.values,
         commands,
     };
-    draw_to_fit(screen, laid, now, narrowest).canvas
+    let drawing = draw_to_fit(screen, laid, now, narrowest);
+    (drawing.canvas, drawing.shown.len())
 }
 
 /// What the window of the large size's design shows of `template`, every value taken as there:
