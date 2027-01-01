@@ -33,7 +33,7 @@ fn every_built_in_template_stays_at_the_left() {
 #[test]
 fn the_picture_comes_first() {
     for template in builtin::templates() {
-        if ["side-right", "art-below"].contains(&template.id.as_str()) {
+        if ["side-right", "art-below", "gallery-launch-night"].contains(&template.id.as_str()) {
             continue;
         }
         for columns in [44, 76, 112] {

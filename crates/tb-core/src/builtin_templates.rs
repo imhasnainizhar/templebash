@@ -2,11 +2,12 @@
 //! `x` and `width` count in the columns of their size: 112, 76 and 44. All of them start at the left
 //! edge of the window and stay there, however wide it is.
 
+use crate::art;
 use crate::color::ColorRole;
 use crate::id::{ArtId, PieceId, TemplateId};
 use crate::template::{
-    Arrangement, ArtColor, ArtSource, BoxLine, Charset, Crop, Field, Layout, LineStyle, LineValue,
-    Piece, PieceKind, Template, TextAlign, TextBox, WideArt,
+    Arrangement, ArtColor, ArtSize, ArtSource, BoxLine, Charset, Crop, Field, Layout, LineStyle,
+    LineValue, Piece, PieceKind, Template, TextAlign, TextBox, WideArt,
 };
 
 #[path = "builtin_templates/basics.rs"]
@@ -373,14 +374,13 @@ fn magazine() -> Template {
         ]);
         lines
     };
-    // The train and the moon with little of the ground, narrow enough to stand beside the boxes in
-    // any wide window.
-    let train = |sides, bottom| Crop {
-        left: sides,
-        right: sides,
+    let train = Crop {
         top: 1,
-        bottom,
+        bottom: 7,
+        ..Crop::default()
     };
+    // One of four pictures of one size, which share the window beside the column of boxes.
+    let quarter = |piece, id, at| shrinks(picture(piece, id, at, (34, 12)));
     let keys = || {
         text_lines(&[
             ("Tab", "finish a name"),
@@ -392,21 +392,24 @@ fn magazine() -> Template {
     sized(
         "magazine",
         "Magazine",
-        "Pictures and boxes change sides half way down.",
+        "Four pictures in a grid beside a column of boxes.",
         vec![
-            picture("art", "ringed-planet-small", (0, 0), ART),
-            tile("today", "Today", (38, 0), 68, 5, today_lines()),
-            tile("commands", "Commands", (38, 6), 33, 6, commands(4)),
-            tile("keys", "Keys", (73, 6), 33, 6, keys()),
-            tile("system", "System", (0, 13), 36, 8, about()),
-            tile("load", "Load", (0, 22), 36, 8, session()),
-            trimmed(
-                picture("art-2", "night-train", (38, 13), (68, 17)),
-                train(2, 4),
+            // As wide as the boxes under it, in a window of any width.
+            up_to(
+                shrinks(picture("art", "ringed-planet-small", (0, 0), ART)),
+                ART.0,
             ),
+            // Two rows under the planet: in a narrow window the pictures beside it end that much
+            // earlier, and the box moves up with them.
+            tile("system", "System", (0, 14), 36, 8, about()),
+            tile("load", "Load", (0, 23), 36, 8, session()),
+            quarter("art-2", "night-train-small", (38, 0)),
+            quarter("art-3", "windmill-small", (74, 0)),
+            quarter("art-4", "waterfall-small", (38, 13)),
+            quarter("art-5", "temple-lake-small", (74, 13)),
         ],
         placed(vec![
-            trimmed(picture("art", "night-train", (0, 0), (72, 14)), train(0, 7)),
+            trimmed(picture("art", "night-train", (0, 0), (72, 14)), train),
             picture("art-2", "ringed-planet-small", (0, 15), ART),
             tile("system", "System", (36, 15), 36, 6, system_lines()),
             tile("load", "Load", (36, 21), 36, 7, {
@@ -454,6 +457,21 @@ fn crop(left: u16, top: u16, right: u16, bottom: u16) -> Crop {
 fn trimmed(mut piece: Piece, cut: Crop) -> Piece {
     if let PieceKind::Art { crop, .. } = &mut piece.kind {
         *crop = cut;
+    }
+    piece
+}
+
+/// `piece` as a picture of its drawing's size, which shrinks in proportion where the window is too
+/// narrow for it: the wide sizes are drawn for 112
+/// columns and serve from 100, the medium ones for 76 and from 60.
+fn shrinks(mut piece: Piece) -> Piece {
+    if let PieceKind::Art {
+        source: ArtSource::Piece(id),
+        size,
+        ..
+    } = &mut piece.kind
+    {
+        *size = art::find(id).map(|art| ArtSize::new(art.columns, art.rows));
     }
     piece
 }
