@@ -319,7 +319,7 @@ pub fn row(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
 /// The one text field being typed in keeps its own text until the focus leaves it, so that half a
 /// colour or a trailing space is not overwritten by what was saved.
 #[derive(Debug, Default)]
-pub struct Typing(Option<(egui::Id, String)>);
+pub struct Typing(Option<(egui::Id, String, bool)>);
 
 impl Typing {
     /// A field that shows `current`. The new text when it was edited in this frame.
@@ -338,7 +338,7 @@ impl Typing {
     ) -> Option<String> {
         let id = egui::Id::unique(("settings field", name));
         let mut text = match &self.0 {
-            Some((of, text)) if *of == id => text.clone(),
+            Some((of, text, _)) if *of == id => text.clone(),
             _ => current.to_owned(),
         };
         let mut edit = TextEdit::singleline(&mut text)
@@ -360,10 +360,18 @@ impl Typing {
         response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, name));
         ring(ui, &response);
         if response.has_focus() {
-            self.0 = Some((id, text.clone()));
-        } else if self.0.as_ref().is_some_and(|(of, _)| *of == id) {
+            let used = matches!(&self.0, Some((of, _, true)) if *of == id);
+            self.0 = Some((id, text.clone(), used));
+        } else if self.0.as_ref().is_some_and(|(of, ..)| *of == id) {
             self.0 = None;
         }
         response.changed().then_some(text)
+    }
+
+    /// True for the first value used of the typing that is going on.
+    pub fn first_use(&mut self) -> bool {
+        self.0
+            .as_mut()
+            .is_none_or(|(.., used)| !std::mem::replace(used, true))
     }
 }

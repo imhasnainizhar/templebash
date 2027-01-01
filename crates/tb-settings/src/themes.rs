@@ -383,7 +383,11 @@ pub fn color_row(
         if let Some(text) = page.typing.field(ui, &field, &now.to_string(), 68.0)
             && let Ok(rgb) = text.parse::<Rgb>()
         {
-            change(ThemeEdit::Color(slot, rgb));
+            change(if page.typing.first_use() {
+                ThemeEdit::PickColor(slot, rgb)
+            } else {
+                ThemeEdit::Color(slot, rgb)
+            });
         }
         if let Some((ratio, least)) = ratio(&theme.colors, slot) {
             let ink = if ratio < least { kit::WARN } else { kit::DIM };
