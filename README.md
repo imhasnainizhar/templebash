@@ -29,7 +29,7 @@ A template is a ready-made start screen. There are 28, each with a wide, a mediu
 | | Midnight | Organic |
 |---|---|---|
 | **Control room**, with the Mars station | <img src="docs/images/start-mars-midnight.png" width="400" alt="Control room in Midnight, on black: a pickup truck driving past a Mars base with two domes, solar panels and an antenna sending radio waves, beside boxes for system, load and chips"> | <img src="docs/images/start-mars-organic.png" width="400" alt="Control room in Organic, on cream: the same truck, Mars base and boxes in dark, olive and clay colors"> |
-| **Magazine**, with the train | <img src="docs/images/start-train-midnight.png" width="400" alt="Magazine in Midnight, on black: a train crossing a bridge under the moon and a ringed planet, among boxes for commands, keys, system and load"> | <img src="docs/images/start-train-organic.png" width="400" alt="Magazine in Organic, on cream: the same train, planet and boxes in dark, olive and clay colors"> |
+| **Magazine**, with four moving pictures | <img src="docs/images/start-train-midnight.png" width="400" alt="Magazine in Midnight, on black: a ringed planet over boxes for system and load, beside a grid of four pictures: a train on a bridge under the moon, a windmill, a waterfall and a temple by a lake"> | <img src="docs/images/start-train-organic.png" width="400" alt="Magazine in Organic, on cream: the same planet, boxes and four pictures in dark, olive and clay colors"> |
 
 ### Text art that moves
 

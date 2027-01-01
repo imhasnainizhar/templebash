@@ -129,3 +129,4 @@ the project uses them), constraint (scope, limits).
 | U-120 | "make it a good looking template. show me screenshots of all complex tehmapltes then pr" | business | promoted | crates/tb-core/src/builtin_templates |
 | U-121 | "gallary launch night and gallary night shift are not good. change magazine also then send me scroonshors. two separaete boxes alone below and whole big train belog is not good. something like balanced grid will look good" | business | promoted | rules/start-screen.md BH-start-29, 51 |
 | U-122 | "fix this. it should not drop mid air. one side fan will be cropped if needed." (the sea in Lighthouse watch) | business | promoted | rules/start-screen.md BH-start-52 |
+| U-123 | "update the magazine screenshots in the readme." | working | promoted | README.md, docs/images/start-train-midnight.png, docs/images/start-train-organic.png |
