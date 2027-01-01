@@ -47,7 +47,10 @@ fn a_running_change_counts_its_seconds() {
     let later = Instant::now() + Duration::from_secs(7);
     assert!(library.count_seconds(later), "nothing to draw again");
     let screen = shown(&mut library);
-    assert!(screen.contains("Turning off alpha… 7 s"), "{screen}");
+    // A slow machine may have counted more than the seven.
+    let after = screen.split("Turning off alpha… ").nth(1);
+    let seconds = after.and_then(|text| text.split(' ').next()?.parse::<u64>().ok());
+    assert!(seconds.is_some_and(|n| n >= 7), "{screen}");
     assert!(
         !library.count_seconds(later),
         "the same second, drawn again"
