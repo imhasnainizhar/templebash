@@ -144,10 +144,13 @@ h1 span { display: block; white-space: nowrap; }
 .unsigned { margin-top: 12px !important; max-width: calc(var(--c) * 100); color: var(--dim); }
 .unsigned a { color: var(--acc); white-space: nowrap; }
 
-/* Scrollbars are drawn by components/scroll.tsx. The browser's own bar shows only where script cannot run. */
-@media (scripting: enabled) {
-  html, .scroll { scrollbar-width: none; }
-  html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
+/* Scrollbars are drawn by components/scroll.tsx. The browser's own are hidden everywhere and come back only
+   where script cannot run. A browser without the `scripting` query (Safari before 17) shows neither. */
+html, .scroll { scrollbar-width: none; }
+html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
+@media (scripting: none) {
+  html, .scroll { scrollbar-width: auto; }
+  html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: revert; }
 }
 .scroll { overflow: auto; overscroll-behavior: contain; }
 .scroll-x { overflow-y: hidden; overscroll-behavior: auto; }
@@ -155,8 +158,10 @@ h1 span { display: block; white-space: nowrap; }
 .sb-rail { position: sticky; top: 0; left: 0; z-index: 3; width: 0; height: 0; }
 
 /* A 24px strip to grab, holding a box-drawing line with ticked ends and a square thumb on it. */
-.sb { position: absolute; top: 0; touch-action: none; user-select: none; forced-color-adjust: none; cursor: default; }
-.sb[hidden] { display: none; }
+.sb { display: none; position: absolute; top: 0; touch-action: none; user-select: none; forced-color-adjust: none; cursor: default; }
+@media (scripting: enabled) {
+  .sb:not([hidden]) { display: block; }
+}
 .sb-y { left: 0; width: 24px; }
 .sb-x { left: 0; height: 24px; }
 .sb-track { position: absolute; inset: 6px; --line: linear-gradient(var(--faint), var(--faint)); }
