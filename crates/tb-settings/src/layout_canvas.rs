@@ -2,8 +2,8 @@
 //! pick, drag and resize, by mouse and keyboard.
 
 use egui::{
-    Color32, CursorIcon, Id, Key, Modifiers, Painter, Pos2, Rect, Response, Role, Sense, Stroke,
-    StrokeKind, Ui, Vec2, WidgetInfo, pos2, style::ScrollAnimation, vec2,
+    Align2, Color32, CursorIcon, FontId, Id, Key, Modifiers, Painter, Pos2, Rect, Response, Role,
+    Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2, style::ScrollAnimation, vec2,
 };
 use tb_core::change::SizeEdit;
 use tb_core::geom::{CellRect, GridSize};
@@ -342,8 +342,11 @@ pub fn show(
     let shown = drag
         .as_ref()
         .map_or_else(|| template.clone(), |d| screen::with(template, &d.now));
-    let canvas = screen::compose_now(ui, &shown, settings, columns);
-    let placed = screen::placements(&shown, settings, columns);
+    let canvas = screen::compose_canvas(ui, &shown, settings, columns);
+    let placed = screen::drawn_placements(&shown, settings, columns);
+    // Where the pieces are before a low window crops its pictures: what edits count from.
+    let design = screen::placements(&shown, settings, columns);
+    let window = screen::window_rows(columns);
     let stacked = screen::area(&shown, settings, columns).stacked;
     let mut edit = None;
 
@@ -351,24 +354,36 @@ pub fn show(
         // Room round the canvas for the ring of a piece at its edge.
         let room = Vec2::splat(kit::RING_REACH);
         let across = ui.available_width() - 2.0 * room.x;
-        let width = (across / f32::from(columns)).clamp(5.0, 9.5);
+        // The whole of the large window is seen at once, however small that makes it.
+        let least = if window.is_some() { 1.0 } else { 5.0 };
+        let width = (across / f32::from(columns)).clamp(least, 9.5);
         let (_, height) = screen::font(ui.painter(), width);
         let cell = vec2(width, height);
-        // Room under the lowest piece to drag another one into.
-        let rows = (canvas.rows().len() + 8).max(20);
-        let size = vec2(f32::from(columns) * cell.x, rows as f32 * cell.y);
+        let used = canvas.rows().len();
+        let rows = match window {
+            Some(window) if used + 2 <= usize::from(window) => usize::from(window),
+            // Room under the lowest piece to drag another one into.
+            Some(_) => used + 8,
+            None => (used + 8).max(20),
+        };
+        let mark = window.map(|window| prompt_mark(used, window));
+        let below = mark.map_or(0.0, |(row, _)| f32::from(row) * cell.y + MARK_HEIGHT);
+        let tall = (rows as f32 * cell.y).max(below);
+        let size = vec2(f32::from(columns) * cell.x, tall);
         let (outer, _) = ui.allocate_exact_size(size + 2.0 * room, Sense::hover());
         let area = outer.shrink2(room);
         let painter = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
         painter.rect_filled(area, 0.0, color(theme.colors.background));
         let dot = color(theme.colors.faint).gamma_multiply(0.6);
         let visible = painter.clip_rect();
+        // One dot in every cell, or in fewer where they would run together.
+        let step = (5.0 / cell.x).ceil().max(1.0) as usize;
         for row in 0..rows {
             let y = area.top() + (row as f32 + 0.5) * cell.y;
             if !visible.y_range().contains(y) {
                 continue;
             }
-            for col in 0..columns {
+            for col in (0..columns).step_by(step) {
                 let x = area.left() + (f32::from(col) + 0.5) * cell.x;
                 painter.rect_filled(
                     Rect::from_center_size(pos2(x, y), Vec2::splat(1.0)),
@@ -382,6 +397,10 @@ pub fn show(
         // light background and a dark one.
         let ink = color(theme.colors.text);
         let behind = color(theme.colors.background);
+        if let Some((row, label)) = mark {
+            let y = area.top() + f32::from(row) * cell.y;
+            draw_mark(&painter, area, y, label, color(theme.colors.accent));
+        }
 
         let on_screen = |rect: CellRect| {
             Rect::from_min_size(
@@ -414,6 +433,8 @@ pub fn show(
                 continue;
             };
             let rect = on_screen(each.rect);
+            let at = design.iter().find(|p| p.piece == each.piece);
+            let from = at.map_or(each.rect, |p| p.rect);
             let id = Id::unique(("layout piece", &piece.id));
             let art = matches!(piece.kind, PieceKind::Art { .. });
             let crops = cropping && art && selected.as_ref() == Some(&piece.id);
@@ -443,15 +464,14 @@ pub fn show(
             if !stacked || crops {
                 let response = response.clone().on_hover_cursor(CursorIcon::Grab);
                 let body = if crops { Handle::Pan } else { Handle::Body };
-                follow(ui, &response, body, area, cell, drag, piece, each.rect);
+                follow(ui, &response, body, area, cell, drag, piece, from);
             }
             // In one column a piece has no place of its own, but a picture still has its size.
             if picked && (!stacked || art) {
-                handles.push((piece, each.rect));
+                handles.push((piece, each.rect, from));
                 if response.has_focus() {
-                    let pressed = keys(
-                        ui, &response, &shown, settings, columns, piece, each.rect, crops,
-                    );
+                    let pressed =
+                        keys(ui, &response, &shown, settings, columns, piece, from, crops);
                     if pressed.is_some() {
                         edit = pressed;
                     }
@@ -459,10 +479,10 @@ pub fn show(
             }
         }
         // After every piece, so that a handle wins over the piece beside it.
-        for (piece, from) in handles {
+        for (piece, drawn, from) in handles {
             let art = matches!(piece.kind, PieceKind::Art { .. });
             let crops = cropping && art;
-            let mut rect = on_screen(from);
+            let mut rect = on_screen(drawn);
             if crops {
                 // The edges of the picture, not those of its frame.
                 let inset = piece.kind.inset();
@@ -553,6 +573,27 @@ pub fn show(
         }
     });
     edit
+}
+
+/// The room that the label of the prompt's mark takes under its line.
+const MARK_HEIGHT: f32 = 13.0;
+
+/// The row of a window of `window` rows where the prompt starts under a start screen of `used`
+/// rows, and what the mark there says. One blank row lies between them.
+pub(crate) fn prompt_mark(used: usize, window: u16) -> (u16, &'static str) {
+    if used + 2 > usize::from(window) {
+        return (window, "Past the window: the terminal leaves pieces out");
+    }
+    let row = if used == 0 { 0 } else { used + 1 };
+    (u16::try_from(row).unwrap_or(window), "Prompt starts here")
+}
+
+/// A thin line at `y` across `area`, with its label under it.
+pub(crate) fn draw_mark(painter: &Painter, area: Rect, y: f32, label: &str, ink: Color32) {
+    painter.hline(area.x_range(), y, Stroke::new(1.0, ink));
+    let at = pos2(area.left() + 2.0, y + 1.0);
+    let font = FontId::proportional(10.0);
+    painter.text(at, Align2::LEFT_TOP, label, font, ink);
 }
 
 fn side(gx: i8, gy: i8) -> &'static str {

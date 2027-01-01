@@ -34,6 +34,7 @@ use tb_core::settings::Settings;
 use tb_core::theme::ThemeColors;
 
 pub use egui;
+pub use layout_screen::{large_canvas, sample_values};
 pub use setup::{Claude, Found, Install, InstallRow, InstallState};
 pub use text_art::{ArtJob, ArtOptions, ArtPaint, ArtStyle, PREVIEW_ID};
 pub use window::ShellEntry;
