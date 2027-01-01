@@ -1,13 +1,13 @@
-templebash @LABEL@ is the first stable release: a Bash-like terminal with customizable themes, split views and a start screen you can design. The files are not signed. Automatic tests run on Linux, Windows and macOS. **Windows has not been tried by hand yet**, and Linux and macOS were last tried by hand with 1.0.0-beta.3. If something is wrong on your computer, please [open an issue](https://github.com/imhasnainizhar/templebash/issues).
+In templebash @LABEL@, the text art of the start screen fills a wide or maximized window. templebash is a Bash-like terminal with customizable themes, split views and a start screen you can design. The files are not signed. Automatic tests run on Linux, Windows and macOS. **Windows has not been tried by hand yet**. If something is wrong on your computer, please [open an issue](https://github.com/imhasnainizhar/templebash/issues).
 
-## New since 1.0.0-beta.3
+## New since 1.0.0
 
-- **New Year and Fireworks**, two pictures that move, and a New Year start screen, first in the list of 28 templates.
-- **Live readings** in text boxes on Linux: processor and graphics use and temperature, network speed and totals, and the name of the disk. On Linux and macOS, readings, the time and the uptime refresh every two seconds.
-- **A line of a text box can show what a command of yours prints**, on Linux and macOS. The command runs only after you allow its exact text in Settings, Commands.
-- **A scrollbar** in views, splits, plugin screens, Settings and menus, and **a scroll speed** from 0.25x to 4x.
-- **Narrow windows:** text boxes that would be squeezed move to a new row, and pictures get smaller and are then cropped around the part that should stay in view.
-- **More than 30 fixes.** With zsh and powerlevel10k, the `/` menu and suggestions keep working after the first command. Bash DEBUG and ERR traps, copying wrapped Chinese, Japanese or Korean text, AltGr keys, and `/mcp` in subfolders of a project work too.
+- **Pictures grow with the window.** With Fill the window, a picture grows until it reaches the edge or the next piece. Room for the prompt stays free.
+- **Text boxes stay where you put them**, with Spread out too. Art placed above text no longer jumps beside it when you maximize the window.
+- **Crop or not, for each size.** Settings, Layout, Pictures too tall: crop a picture to fill the window, or never crop it.
+- **A widest size for each picture.** Select a picture in Layout and pick Up to a width. Simple drawings, such as the planet, keep their size unless you set this.
+- **The built-in templates** are adjusted to wide windows.
+- A setting that a newer version added is kept when an older version saves the settings file, from this version on.
 
 ## What is in it
 
@@ -55,6 +55,6 @@ To remove it: on Windows, **Settings**, **Apps**, **Installed apps**; on macOS, 
 - Processor, graphics and network readings show on Linux only, and those of NVIDIA and AMD graphics have not been tried on real cards.
 - Gemini CLI, Antigravity, Copilot CLI and Devin follow their documents and were never tried with the real programs.
 - Suggestions need a shell that marks its prompt, so `sh` and `dash` have none.
-- 1.0.0-beta.3 and older remove the scroll speed when they save the settings file, and leave out a template that uses the new readings or a command.
+- 1.0.0 and older drop the two new settings for pictures when they save the settings file.
 
 [All known limits](https://github.com/imhasnainizhar/templebash/blob/v@LABEL@/docs/known-limits.md)

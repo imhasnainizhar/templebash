@@ -195,6 +195,7 @@ fn only(art: &TextArt, crop: Crop, size: Option<ArtSize>) -> Template {
             crop,
             size,
             frame: None,
+            widest: None,
         },
     }])
 }
@@ -245,7 +246,7 @@ fn a_crop_of_the_user_wins() {
 fn the_best_point_is_written_only_where_it_is_not_the_middle() {
     let written = |art: &TextArt| serde_json::to_string(art).unwrap().contains("\"focus\"");
     let lighthouse = art::find(&ArtId::new("lighthouse-small")).unwrap();
-    assert_eq!(lighthouse.focus, Focus { x: 78, y: 50 });
+    assert_eq!(lighthouse.focus, Focus { x: 78, y: 46 });
     assert!(written(lighthouse));
     assert!(!written(&marked(0, Focus::MIDDLE)));
 }

@@ -174,6 +174,15 @@ fn every_template_keeps_its_arrangement_at_every_wide_width() {
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }
 
+/// The boat's hull at any size of the drawing: `\`, a few of `_`, `|` and spaces, then `/`. In the
+/// small size a frame can show only the mast between its sides.
+fn has_hull(row: &str) -> bool {
+    row.split('\\').skip(1).any(|after| {
+        let deck: String = after.chars().take_while(|c| "_| ".contains(*c)).collect();
+        deck.len() < 15 && deck.contains(['_', '|']) && after[deck.len()..].starts_with('/')
+    })
+}
+
 /// BH-start-05. Bugs: the crop under the picture cuts the boat's hull off in the frames where it
 /// dips, or a box beside the picture pushes the sea away from under the boat and the lighthouse.
 #[test]
@@ -206,12 +215,12 @@ fn the_boat_of_lighthouse_watch_is_whole_on_one_sea_in_every_frame() {
                 .iter()
                 .map(|row| row.iter().map(|c| c.ch).collect())
                 .collect();
-            let hull = if columns >= 100 { r"\__|___/" } else { r"\_/" };
-            if !rows.iter().any(|row| row.contains(hull)) {
+            if !rows.iter().any(|row| has_hull(row)) {
                 faults.push(format!("{columns} frame {frame}: no hull"));
             }
             let sea: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].contains('~')).collect();
-            if sea.windows(2).any(|pair| pair[1] != pair[0] + 1) {
+            // Where the picture is drawn larger than it is stored, rows of waves stand apart.
+            if sea.windows(2).any(|pair| pair[1] > pair[0] + 3) {
                 faults.push(format!("{columns} frame {frame}: the sea on rows {sea:?}"));
             }
         }

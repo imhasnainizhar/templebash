@@ -2,11 +2,29 @@
 
 0.4.0 is the first version you can download. Versions 0.1.0 to 0.3.0 are steps on the way to it and were not released.
 
-## Unreleased
+## 1.1.0
+
+Text art fills a wide window.
+
+### Added
+
+- In a wide or maximized window, pictures grow until they reach the edge or the next piece. This is for sizes set to Fill the window.
+- Pictures of one height side by side grow together and share the width.
+- Settings, Layout, Pictures too tall: for each size, crop a picture that gets too tall, or never crop it.
+- Settings, Layout, In a wide window, for a selected picture: the most columns it grows to. Simple drawings, such as the planet, keep their size unless you set this.
+
+### Changed
+
+- Fill the window and Spread out no longer move text boxes apart. They stay where you put them.
+- The built-in templates are adjusted to wide windows: Big temple, Panorama, Magazine, Launch pad and three of the Galleries fill them with their main picture, and New Year's picture grows without being cropped.
+- Gallery launch night, Gallery night shift and Magazine show their pictures in an even grid beside a column of text.
+- The sea in Lighthouse watch goes from edge to edge, and its readings stand under it.
+- Neon street shows the theme in its strip where the date ran on to a second line.
 
 ### Fixed
 
-- A setting that a newer version added is kept when an older version saves the settings file. Before, it went back to its default. This works from this version on; 1.0.0 and older still drop such settings.
+- Art placed above text boxes no longer jumps beside them when the window is maximized.
+- A setting that a newer version added is kept when an older version saves the settings file. Before, it went back to its default. This works from this version on; 1.0.0 and older still drop such settings (#200).
 
 ## 1.0.0
 

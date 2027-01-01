@@ -540,6 +540,7 @@ fn placed(template: &Template, size: SizeClass, source: ArtSource, art: &TextArt
                 crop: Crop::default(),
                 size: None,
                 frame: None,
+                widest: None,
             },
         }),
     };

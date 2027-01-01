@@ -57,6 +57,7 @@ fn narrower_starts_from_the_smaller_version_that_is_drawn() {
             crop: Crop::default(),
             size: None,
             frame: None,
+            widest: None,
         },
     };
     let template = Template::new(

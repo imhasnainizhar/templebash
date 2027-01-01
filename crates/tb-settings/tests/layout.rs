@@ -28,6 +28,7 @@ fn art(id: &str, x: u16, y: u16, width: u16, height: u16) -> Piece {
             crop: Crop::default(),
             size: None,
             frame: None,
+            widest: None,
         },
     }
 }

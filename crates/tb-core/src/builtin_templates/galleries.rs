@@ -3,16 +3,18 @@
 //!
 //! A framed picture's rectangle counts the frame: the picture starts two columns and one row in, and
 //! is four columns and two rows smaller. A window from 100 to 111 columns brings the places of the
-//! wide size closer together and leaves the pictures as large, so there are gaps to take that up.
+//! wide size closer together: pictures that `shrinks` get smaller with them, the others stay as
+//! large and have gaps to take that up.
 
-use crate::art;
 use crate::color::ColorRole;
 use crate::template::{
-    ArtFrame, ArtSize, ArtSource, BoxLine, Crop, Field, Piece, PieceKind, Template, TextAlign,
-    TextBox,
+    ArtFrame, BoxLine, Crop, Field, Piece, PieceKind, Template, TextAlign, TextBox,
 };
 
-use super::{aligned, crop, headed, line, picture, placed, sized, text_at, text_lines, trimmed};
+use super::{
+    aligned, crop, headed, line, picture, placed, shrinks, sized, text_at, text_lines, trimmed,
+    up_to,
+};
 
 /// `piece` in a thin frame with `title` in it.
 fn framed(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
@@ -22,20 +24,6 @@ fn framed(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
             title_color,
             ..ArtFrame::default()
         });
-    }
-    piece
-}
-
-/// `piece` as a picture of its drawing's size, which shrinks in proportion where the window is too
-/// narrow for it: the medium sizes are drawn for 76 columns and serve from 60.
-fn shrinks(mut piece: Piece) -> Piece {
-    if let PieceKind::Art {
-        source: ArtSource::Piece(id),
-        size,
-        ..
-    } = &mut piece.kind
-    {
-        *size = art::find(id).map(|art| ArtSize::new(art.columns, art.rows));
     }
     piece
 }
@@ -74,15 +62,16 @@ pub(super) fn filmstrip() -> Template {
 
     let train = |at, size, crop| {
         let art = trimmed(picture("art-2", "night-train-small", at, size), crop);
-        framed(art, "02  Night train", ColorRole::Dim)
+        up_to(framed(art, "02  Night train", ColorRole::Dim), size.0)
     };
     let planet = |at, size, crop| {
         let art = trimmed(picture("art-3", "ringed-planet-small", at, size), crop);
-        framed(art, "03  Ringed planet", ColorRole::Dim)
+        up_to(framed(art, "03  Ringed planet", ColorRole::Dim), size.0)
     };
     let windmill = |title, at, size, crop| {
         let art = trimmed(picture("art-4", "mars-windmill-small", at, size), crop);
-        framed(art, title, ColorRole::Dim)
+        // The pictures of the row keep one size in a wider window; the temple takes its width.
+        up_to(framed(art, title, ColorRole::Dim), size.0)
     };
     let lake = |art: Piece| framed(art, "01  Temple lake", ColorRole::Text);
     sized(
@@ -127,38 +116,27 @@ pub(super) fn filmstrip() -> Template {
 }
 
 /// A rocket at full height beside a temple and a night train, with the story of the evening between
-/// them.
+/// A rocket and a temple as two equal frames beside a column of text.
 pub(super) fn launch_night() -> Template {
-    let rocket = |id, size, crop| {
-        let art = trimmed(picture("art", id, (0, 0), size), crop);
+    let rocket = |at, size, crop| {
+        let art = trimmed(picture("art", "rocket-liftoff-small", at, size), crop);
         framed(art, "Lift off", ColorRole::Text)
     };
-    let lake = |id, at, size, crop| {
-        let art = trimmed(picture("art-2", id, at, size), crop);
+    let lake = |at, size, crop| {
+        let art = trimmed(picture("art-2", "temple-lake-small", at, size), crop);
         framed(art, "Temple lake", ColorRole::Dim)
     };
-    let train = |id, at, size, crop| {
-        let art = trimmed(picture("art-3", id, at, size), crop);
-        framed(art, "Night train", ColorRole::Dim)
-    };
-    // The three parts stand one right under the other, `(x, y)` being the first.
+    // The second part stands right under the first, in the dim colour.
     let story = |x: u16, y: u16, width| {
-        let opening = ["The pad is lit and the lake is still."];
-        let tip = text_lines(&[("Tip", "Ctrl+R finds an old command.")]);
+        let opening = plain_lines(&["The pad is lit, the lake still."]);
         [
-            text_at(
-                "story",
-                (x, y),
-                width,
-                accented("Launch night", plain_lines(&opening)),
-            ),
+            text_at("story", (x, y), width, accented("Launch night", opening)),
             text_at(
                 "train",
                 (x, y + 2),
                 width,
                 dim(&["The last train is heading home."]),
             ),
-            text_at("tip", (x, y + 3), width, accented("", tip)),
         ]
     };
     let now = |at, width| {
@@ -169,45 +147,51 @@ pub(super) fn launch_night() -> Template {
         ];
         text_at("now", at, width, accented("Right now", lines))
     };
-    let with = |art: [Piece; 3], story: [Piece; 3], now: Piece| {
-        let mut pieces = art.to_vec();
+    let keys = |at, width| {
+        let lines = text_lines(&[
+            ("Tab", "finish a name"),
+            ("Ctrl+R", "find an old command"),
+            ("Ctrl+A", "jump to the line start"),
+            ("cd -", "the last folder"),
+        ]);
+        text_at("keys", at, width, accented("Worth knowing", lines))
+    };
+    let with = |art: Vec<Piece>, story: [Piece; 2], rest: [Piece; 2]| {
+        let mut pieces = art;
         pieces.extend(story);
-        pieces.push(now);
+        pieces.extend(rest);
         pieces
     };
     sized(
         "gallery-launch-night",
         "Gallery launch night",
-        "A rocket lifting off beside a temple and a night train.",
+        "A rocket and a temple in two equal frames beside a column of text.",
+        // The two frames share the width of the window.
         with(
-            [
-                rocket("rocket-liftoff", (32, 32), crop(38, 0, 38, 0)),
-                lake("temple-lake", (36, 0), (68, 17), crop(29, 6, 11, 5)),
-                train("night-train", (36, 23), (68, 9), crop(8, 11, 0, 4)),
+            vec![
+                shrinks(rocket((37, 0), (35, 14), crop(2, 0, 1, 0))),
+                shrinks(lake((73, 0), (35, 14), crop(2, 0, 1, 0))),
             ],
-            story(36, 18, 41),
-            now((78, 18), 34),
+            story(0, 0, 36),
+            [now((0, 4), 36), keys((0, 9), 36)],
         ),
         placed(with(
-            [
-                rocket("rocket-liftoff-large", (30, 24), crop(25, 0, 21, 0)),
-                lake("temple-lake-large", (32, 0), (44, 14), crop(24, 4, 8, 6)),
-                train("night-train", (0, 25), (76, 9), crop(0, 11, 0, 4)),
+            vec![
+                up_to(rocket((0, 0), (37, 14), crop(1, 0, 0, 0)), 37),
+                up_to(lake((39, 0), (37, 14), crop(1, 0, 0, 0)), 37),
             ]
-            .map(shrinks),
-            story(32, 15, 44),
-            now((32, 20), 44),
+            .into_iter()
+            .map(shrinks)
+            .collect(),
+            story(0, 15, 37),
+            [now((0, 19), 37), keys((39, 15), 37)],
         )),
-        // The rocket and the train: the temple gives way.
-        placed({
-            let mut pieces = vec![
-                rocket("rocket-liftoff-small", (38, 14), Crop::default()),
-                train("night-train-small", (0, 15), (38, 9), crop(0, 4, 0, 1)),
-            ];
-            pieces.extend(story(0, 25, 44));
-            pieces.push(now((0, 30), 44));
-            pieces
-        }),
+        // The temple gives way.
+        placed(with(
+            vec![rocket((0, 0), (38, 14), Crop::default())],
+            story(0, 15, 44),
+            [now((0, 19), 44), keys((0, 24), 44)],
+        )),
     )
 }
 
@@ -215,15 +199,16 @@ pub(super) fn launch_night() -> Template {
 pub(super) fn triptych() -> Template {
     let rocket = |id, size, crop| {
         let art = trimmed(picture("art", id, (0, 0), size), crop);
-        framed(art, "I.  Lift off", ColorRole::Text)
+        up_to(framed(art, "I.  Lift off", ColorRole::Text), size.0)
     };
     let water = |id, at, size, crop| {
         let art = trimmed(picture("art-2", id, at, size), crop);
-        framed(art, "II.  Falling water", ColorRole::Text)
+        up_to(framed(art, "II.  Falling water", ColorRole::Text), size.0)
     };
     let mill = |at, size, crop| {
         let art = trimmed(picture("art-3", "mars-windmill", at, size), crop);
-        framed(art, "III.  Red wind", ColorRole::Text)
+        // The three stay of one size in a wider window.
+        up_to(framed(art, "III.  Red wind", ColorRole::Text), size.0)
     };
     // A caption is its first lines in the text colour and the rest, right under them, dim.
     let caption = |id: &str, at: (u16, u16), width, first: &[&str], rest: &[&str]| {
@@ -370,7 +355,7 @@ pub(super) fn triptych() -> Template {
     )
 }
 
-/// Large lettering over a column of text, beside a cabin, a rocket and a lighthouse.
+/// Large lettering over a column of text, beside four night scenes.
 pub(super) fn night_shift() -> Template {
     // The lettering without the blank columns after it.
     let headline = || {
@@ -380,6 +365,10 @@ pub(super) fn night_shift() -> Template {
     let cabin = |id, at, size, crop| {
         let art = trimmed(picture("art-2", id, at, size), crop);
         framed(art, "Cabin in the pines", ColorRole::Dim)
+    };
+    let scene = |piece, id, title, at| {
+        let art = trimmed(picture(piece, id, at, (34, 14)), crop(2, 0, 2, 0));
+        shrinks(framed(art, title, ColorRole::Dim))
     };
     // The last line is dim, in a box of its own right under the others.
     let after = |x: u16, y: u16, width| {
@@ -428,32 +417,15 @@ pub(super) fn night_shift() -> Template {
     sized(
         "gallery-night-shift",
         "Gallery night shift",
-        "Large lettering and a text column beside a cabin, a rocket and a lighthouse.",
+        "Large lettering and a text column beside four equal night scenes.",
+        // Two rows of two frames, which share the window.
         with(
             vec![
                 headline(),
-                cabin(
-                    "forest-pines-cabin-large",
-                    (43, 0),
-                    (65, 17),
-                    crop(6, 5, 5, 2),
-                ),
-                framed(
-                    trimmed(
-                        picture("art-3", "rocket-liftoff-small", (43, 18), (30, 14)),
-                        crop(3, 0, 5, 0),
-                    ),
-                    "Lift off",
-                    ColorRole::Dim,
-                ),
-                framed(
-                    trimmed(
-                        picture("art-4", "lighthouse-small", (76, 20), (32, 12)),
-                        crop(6, 1, 0, 1),
-                    ),
-                    "Lighthouse",
-                    ColorRole::Dim,
-                ),
+                scene("art-2", "forest-cabin-night-small", "Cabin", (39, 0)),
+                scene("art-3", "rocket-liftoff-small", "Lift off", (74, 0)),
+                scene("art-4", "lighthouse-small", "Lighthouse", (39, 15)),
+                scene("art-5", "rainy-city-small", "Rain in town", (74, 15)),
             ],
             after(0, 12, 37),
             vec![worth((0, 19), 37), now((0, 26), 37)],

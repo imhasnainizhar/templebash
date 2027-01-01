@@ -249,6 +249,7 @@ mod tests {
             crop: Default::default(),
             size: columns.map(|columns| ArtSize::new(columns, 12)),
             frame: None,
+            widest: None,
         }
     }
 

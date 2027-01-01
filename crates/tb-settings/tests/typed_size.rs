@@ -60,6 +60,7 @@ fn a_typed_width_is_the_width_of_the_cropped_picture() {
             },
             size: None,
             frame: None,
+            widest: None,
         },
     };
     let template = Template::new(

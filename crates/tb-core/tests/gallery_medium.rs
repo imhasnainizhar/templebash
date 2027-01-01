@@ -50,8 +50,7 @@ fn frame_width(rows: &[String], title: &str) -> usize {
     from.chars().take_while(|&c| c != '┐').count() + 1
 }
 
-// Bugs: under the lake that fell back to its small drawing, 7 empty rows; the night train frame at
-// half the width, its train cut away by the crop of the large drawing; a picture that no longer
+// Bugs: under the lake that fell back to its small drawing, 7 empty rows; a picture that no longer
 // fits beside its neighbour drops below it.
 #[test]
 fn a_narrow_medium_window_keeps_each_gallery_together() {
@@ -69,10 +68,8 @@ fn a_narrow_medium_window_keeps_each_gallery_together() {
 
         // At 76 and more the pictures keep their size, at the left.
         let most = usize::from(columns.min(76)) * 3 / 4;
-        for (rows, title) in [(&strip, "01  Temple lake"), (&night, "Night train")] {
-            let wide = frame_width(rows, title);
-            assert!(wide > most, "{columns}: {title} is {wide} wide");
-        }
+        let wide = frame_width(&strip, "01  Temple lake");
+        assert!(wide > most, "{columns}: the lake is {wide} wide");
         for rows in [&strip, &night, &three] {
             let empty = |three: &[String]| three.iter().all(|row| row.trim().is_empty());
             assert!(!rows.windows(3).any(empty), "{columns}: {rows:#?}");

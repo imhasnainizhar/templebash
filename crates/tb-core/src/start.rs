@@ -16,6 +16,7 @@ use crate::template::{
     SizeClass, StackAlign, Template, TextAlign, TextBox,
 };
 
+use pictures::{Base, draw_grown, widest};
 pub use pictures::{cropped, fit_readable, may_crop};
 
 /// The second cell of a wide character.
@@ -380,6 +381,8 @@ fn draw(
     let area = layout::area(arranged.layout, screen.columns, screen.cell_width);
     let mut blocks: HashMap<_, Canvas> = HashMap::new();
     let mut used = Vec::new();
+    // What each picture on screen is drawn from, for those that grow.
+    let mut bases: HashMap<PieceId, Base<'_>> = HashMap::new();
     let placed = layout::place_narrowest(
         template,
         screen.columns,
@@ -410,6 +413,8 @@ fn draw(
                             fit(size, *crop, width, rows)?
                         };
                         used.push(Drawn::Sized(piece.id.clone(), crop.of(size.cells()).rows));
+                        let art = whole;
+                        bases.insert(piece.id.clone(), Base { art, size, crop });
                         // At its own size the piece is read where it is, so that no frame is
                         // copied. Another size is drawn from the largest drawing of the picture.
                         let made;
@@ -429,6 +434,11 @@ fn draw(
                         let (art, crop) =
                             screen.fitting(id, whole, *crop, width, &piece.kind, may)?;
                         used.push(Drawn::Version(art.id.clone()));
+                        let size = ArtSize {
+                            columns: art.columns,
+                            rows: art.rows,
+                        };
+                        bases.insert(piece.id.clone(), Base { art, size, crop });
                         framed(picture(art, *color, crop, screen.time_ms), &piece.kind)
                     }
                 }
@@ -449,6 +459,34 @@ fn draw(
             Some(size)
         },
     );
+    let placed = layout::grow(
+        template,
+        screen.columns,
+        screen.rows,
+        screen.cell_width,
+        placed,
+        |piece| {
+            let base = bases.get(&piece.id);
+            base.map_or(0, |base| widest(&piece.kind, base.art, screen.own_art))
+        },
+    );
+    for Placed { piece, rect } in &placed {
+        let same =
+            |block: &Canvas| GridSize::new(block.width, block.rows.len() as u16) == rect.size;
+        let Some(&base) = bases.get(piece) else {
+            continue;
+        };
+        let found = arranged.pieces.iter().find(|p| &p.id == piece);
+        if let Some(kind) = found.map(|p| &p.kind)
+            && let PieceKind::Art { color, .. } = kind
+            && !blocks.get(piece).is_some_and(same)
+        {
+            let part = kind.inner(rect.size);
+            let (art, crop) = draw_grown(base, part, screen.own_art, screen.time_ms);
+            let block = framed(picture(&art, *color, crop, screen.time_ms), kind);
+            blocks.insert(piece.clone(), block);
+        }
+    }
     let mut canvas = Canvas::new(screen.columns);
     for Placed { piece, rect } in placed {
         if let Some(block) = blocks.get(&piece) {

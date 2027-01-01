@@ -9,6 +9,7 @@ use tb_core::template::{
     Anchor, ArtColor, ArtSize, ArtSource, BoxLine, Charset, Crop, LayoutMode, LineStyle, LineValue,
     MAX_LAYOUT_WIDTH_PX, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_X, MAX_PIECE_Y, MAX_PIECES,
     MIN_LAYOUT_WIDTH_PX, Piece, PieceKind, STACK_COLUMNS, SizeClass, StackAlign, Template, TextBox,
+    WideArt,
 };
 
 use crate::art_filter::Filter;
@@ -352,6 +353,7 @@ fn pieces(
             crop: Crop::default(),
             size: None,
             frame: None,
+            widest: None,
         };
         for (label, kind, width) in [("Add a text box", new_box(), 46), ("Add art", art, 36)] {
             if kit::button_if(ui, room, label).clicked() {
@@ -375,7 +377,7 @@ fn pieces(
     }
 }
 
-fn number(
+pub fn number(
     ui: &mut Ui,
     label: &str,
     value: &mut u16,
@@ -445,6 +447,7 @@ fn selected_piece(
                 layout_canvas::resize(settings, &mut next.kind, shown, inner);
             }
         });
+        let wide = part(&next.kind).map_or(piece.width, |shown| next.kind.outer(shown).cols);
         match &mut next.kind {
             PieceKind::Art {
                 source,
@@ -452,6 +455,7 @@ fn selected_piece(
                 crop,
                 size,
                 frame,
+                widest,
                 ..
             } => {
                 if let Some((own, at)) = layout_canvas::cells(settings, source, *size) {
@@ -492,6 +496,7 @@ fn selected_piece(
                 }
                 kit::row(ui, "Colour", |ui| art_color(ui, color));
                 layout_art::frame_fields(ui, page, frame);
+                layout_art::widest_fields(ui, widest, wide);
                 let filter = &mut page.layout.filter;
                 let typing = &mut page.typing;
                 if let Some(picked) = layout_art::art_picker(ui, settings, source, filter, typing) {
@@ -605,6 +610,20 @@ fn small_windows(ui: &mut Ui, page: &mut SettingsUi, template: &Template, out: &
                         }
                     }
                 });
+                let filled = next.mode == LayoutMode::Responsive;
+                kit::row(ui, "Pictures too tall", |ui| {
+                    ui.add_enabled_ui(filled, |ui| {
+                        let ways = [
+                            (WideArt::Crop, "Crop to fill"),
+                            (WideArt::Whole, "Never crop"),
+                        ];
+                        for (way, label) in ways {
+                            if kit::choice(ui, next.wide_art == way, label).clicked() {
+                                next.wide_art = way;
+                            }
+                        }
+                    });
+                });
                 kit::row(ui, "Maximum", |ui| {
                     let slider = egui::Slider::new(
                         &mut next.max_width_px,
@@ -617,9 +636,10 @@ fn small_windows(ui: &mut Ui, page: &mut SettingsUi, template: &Template, out: &
                 });
                 kit::hint(
                     ui,
-                    "In a window wider than this size, the pieces stay together at the left or in \
-                     the middle, or spread out with it. With a maximum, the start screen is never \
-                     wider than that.",
+                    "In a window wider than this size, text boxes stay where you put them. With Fill \
+                     the window, pictures grow up to the next piece or the edge: to the right, or to \
+                     both sides in the middle and spread out. One that gets too tall is cropped, or \
+                     stops growing. With a maximum, nothing grows.",
                 );
             });
         },

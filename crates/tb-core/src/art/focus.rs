@@ -46,11 +46,27 @@ impl Focus {
             ..crop
         }
     }
+
+    /// [`Focus::crop`] from the top and the bottom, so that at most `rows` are left.
+    pub fn crop_rows(self, picture: GridSize, crop: Crop, rows: u16) -> Crop {
+        let turned = |c: Crop| Crop {
+            left: c.top,
+            top: c.left,
+            right: c.bottom,
+            bottom: c.right,
+        };
+        let point = Self {
+            x: self.y,
+            y: self.x,
+        };
+        let picture = GridSize::new(picture.rows, picture.cols);
+        turned(point.crop(picture, turned(crop), rows))
+    }
 }
 
 /// The best points of the built-in pictures whose subject is not in the middle, or whose lettering
 /// stands above it.
-const BUILT_IN_POINTS: [(&str, u8, u8); 45] = [
+const BUILT_IN_POINTS: [(&str, u8, u8); 48] = [
     ("campfire", 50, 75),
     ("campfire-small", 45, 75),
     ("coffee-large", 42, 60),
@@ -69,8 +85,8 @@ const BUILT_IN_POINTS: [(&str, u8, u8); 45] = [
     ("forest-pines-cabin", 45, 60),
     ("forest-pines-cabin-large", 45, 60),
     ("headline-night-shift", 40, 50),
-    ("lighthouse", 76, 50),
-    ("lighthouse-small", 78, 50),
+    ("lighthouse", 76, 46),
+    ("lighthouse-small", 78, 46),
     ("mars-base", 40, 60),
     ("mars-base-truck", 40, 65),
     ("mars-base-truck-large", 40, 65),
@@ -91,6 +107,9 @@ const BUILT_IN_POINTS: [(&str, u8, u8); 45] = [
     ("organic-botanical-garden", 40, 55),
     ("rainy-city", 48, 65),
     ("rainy-city-small", 48, 65),
+    ("rocket-liftoff", 50, 35),
+    ("rocket-liftoff-large", 50, 35),
+    ("rocket-liftoff-small", 50, 35),
     ("sleeping-cat-large", 40, 65),
     ("sleeping-cat-small", 55, 65),
     ("temple-lake", 60, 45),
