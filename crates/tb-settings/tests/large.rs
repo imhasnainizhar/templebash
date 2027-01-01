@@ -1,0 +1,227 @@
+//! The canvas of the large size and "As in this window" (BH-set-15).
+
+use tb_core::change::{Change, SizeEdit, TemplateEdit};
+use tb_core::geom::GridSize;
+use tb_core::id::{ArtId, PieceId, TemplateId};
+use tb_core::settings::Settings;
+use tb_core::start::{self, Canvas, CommandValues, Screen};
+use tb_core::template::{
+    Arrangement, ArtColor, ArtSize, ArtSource, BoxLine, Charset, Crop, Layout, LineValue, Piece,
+    PieceKind, SizeClass, Template, TextBox,
+};
+use tb_settings::egui::{self, Event, Key, PointerButton, Pos2, RawInput, Rect, vec2};
+use tb_settings::{Environment, History, Request, Section, SettingsUi};
+
+fn words(id: &str, x: u16, y: u16) -> Piece {
+    Piece {
+        id: PieceId::new(id),
+        visible: true,
+        x,
+        y,
+        width: 40,
+        height: 0,
+        kind: PieceKind::Text(TextBox {
+            title: id.into(),
+            lines: vec![BoxLine {
+                label: String::new(),
+                value: LineValue::Text("words".into()),
+            }],
+            ..TextBox::default()
+        }),
+    }
+}
+
+fn picture(id: &str, y: u16) -> Piece {
+    Piece {
+        id: PieceId::new(id),
+        width: 60,
+        height: 30,
+        kind: PieceKind::Art {
+            source: ArtSource::Piece(ArtId::new("midnight-moon")),
+            charset: Charset::Ascii,
+            color: ArtColor::Theme,
+            crop: Crop::default(),
+            size: Some(ArtSize::new(60, 30)),
+            frame: None,
+            widest: None,
+        },
+        ..words(id, 0, y)
+    }
+}
+
+struct Window {
+    context: egui::Context,
+    ui: SettingsUi,
+    settings: Settings,
+}
+
+impl Window {
+    /// Settings at Layout, for a template whose large size holds `pieces`.
+    fn new(pieces: Vec<Piece>) -> Self {
+        let template = Template {
+            id: TemplateId::new("mine"),
+            name: "Mine".into(),
+            note: String::new(),
+            layout: Layout::default(),
+            pieces: pieces.clone(),
+            large: Some(Arrangement {
+                layout: Layout::default(),
+                pieces,
+            }),
+            medium: None,
+            small: None,
+        };
+        let context = egui::Context::default();
+        context.enable_accesskit();
+        let mut ui = SettingsUi::default();
+        ui.set_environment(Environment {
+            as_in_view: Some(as_in_view),
+            ..Environment::default()
+        });
+        ui.open(Section::Layout);
+        let settings = Settings {
+            template: template.id.clone(),
+            own_templates: vec![template],
+            ..Settings::default()
+        };
+        let mut window = Self {
+            context,
+            ui,
+            settings,
+        };
+        for _ in 0..3 {
+            window.frame(Vec::new());
+        }
+        window
+    }
+
+    /// One frame of a 1000 by 700 window: what was asked, and every node by its label with
+    /// whether it is off.
+    fn frame(&mut self, events: Vec<Event>) -> (Vec<Request>, Vec<(String, Rect, bool)>) {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut requests = Vec::new();
+        let mut output = self.context.run_ui(input, |root| {
+            requests.extend(self.ui.show(root, &self.settings, History::default()));
+        });
+        output.textures_delta.clear();
+        let tree = output.platform_output.accesskit_update.expect("a tree");
+        let nodes = tree.nodes.iter().filter_map(|(_, node)| {
+            let b = node.bounds()?;
+            let rect = Rect::from_min_max(
+                Pos2::new(b.x0 as f32, b.y0 as f32),
+                Pos2::new(b.x1 as f32, b.y1 as f32),
+            );
+            Some((node.label()?.to_owned(), rect, node.is_disabled()))
+        });
+        (requests, nodes.collect())
+    }
+
+    fn node(&mut self, label: &str) -> Option<(Rect, bool)> {
+        let (_, nodes) = self.frame(Vec::new());
+        let found = nodes.into_iter().find(|(l, ..)| l == label);
+        found.map(|(_, rect, off)| (rect, off))
+    }
+
+    fn click(&mut self, label: &str) {
+        let at = self.node(label).expect(label).0.center();
+        self.frame(vec![Event::PointerMoved(at)]);
+        self.frame(vec![button(at, true)]);
+        self.frame(vec![button(at, false)]);
+        self.frame(Vec::new());
+    }
+}
+
+fn button(pos: Pos2, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+fn as_in_view(screen: &Screen<'_>, commands: &CommandValues, narrowest: u16) -> Canvas {
+    start::compose_narrowest_with(screen, screen.values, commands, commands, narrowest)
+}
+
+/// Where the one edit of the large size in `asked` puts its piece.
+fn put(asked: &[Request]) -> (u16, u16) {
+    let [
+        Request::Apply(Change::EditTemplate(
+            _,
+            TemplateEdit::At(SizeClass::Large, SizeEdit::UpdatePiece(piece)),
+        )),
+    ] = asked
+    else {
+        panic!("one edit of the large size, not {asked:?}");
+    };
+    (piece.x, piece.y)
+}
+
+/// Bug: at 200 columns a drag counts other cells than the canvas draws.
+#[test]
+fn a_drag_on_the_large_canvas_moves_by_its_cells() {
+    let mut window = Window::new(vec![words("top", 10, 3), words("low", 10, 13)]);
+    window.click("Large (200)");
+    let top = window.node("top on the canvas").expect("the box").0;
+    let low = window.node("low on the canvas").expect("the box").0;
+    let cell = vec2(top.width() / 40.0, (low.top() - top.top()) / 10.0);
+    assert!(cell.x * 200.0 < 860.0, "all 200 columns fit: {cell:?}");
+    let from = top.min + cell * 0.5;
+    let to = from + vec2(120.0 * cell.x, 20.0 * cell.y);
+    window.frame(vec![Event::PointerMoved(from)]);
+    window.frame(vec![button(from, true)]);
+    let mut asked = window
+        .frame(vec![Event::PointerMoved(from + vec2(0.0, 12.0))])
+        .0;
+    asked.extend(
+        window
+            .frame(vec![Event::PointerMoved(to), button(to, false)])
+            .0,
+    );
+    assert_eq!(put(&asked), (130, 23));
+}
+
+/// Bug: a large size too tall for its window draws its pictures lower, and an edit counts from
+/// where the piece is drawn, not where it is placed, so that it lands somewhere else.
+#[test]
+fn an_edit_of_a_large_size_that_is_too_tall_keeps_the_row() {
+    let mut window = Window::new(vec![
+        picture("first", 0),
+        words("between", 0, 31),
+        picture("second", 35),
+    ]);
+    window.click("Large (200)");
+    window.click("between on the canvas");
+    let key = Event::Key {
+        key: Key::ArrowRight,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let (asked, _) = window.frame(vec![key]);
+    assert_eq!(put(&asked), (1, 31));
+}
+
+/// Bug: "As in this window" can be picked with no window to show, or its view can be edited.
+#[test]
+fn as_in_this_window_only_shows() {
+    let mut window = Window::new(vec![words("top", 0, 0)]);
+    let (_, off) = window.node("As in this window").expect("the toggle");
+    assert!(off, "no view is known");
+
+    window.ui.set_view(Some(GridSize::new(223, 65)));
+    window.click("As in this window");
+    let view = "The start screen as in this window, 223 by 65";
+    assert!(window.node(view).is_some());
+    assert!(window.node("top on the canvas").is_none());
+
+    window.click("Large (200)");
+    assert!(window.node("top on the canvas").is_some());
+    assert!(window.node(view).is_none());
+}
