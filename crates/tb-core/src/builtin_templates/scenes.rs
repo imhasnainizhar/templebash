@@ -630,7 +630,7 @@ fn waterfall() -> Template {
         top: 1,
         ..Crop::default()
     };
-    sized(
+    let wide = sized(
         "waterfall",
         "Waterfall",
         "Falling water in the middle, readings on both banks.",
@@ -694,6 +694,34 @@ fn waterfall() -> Template {
                 left,
             ),
             session((0, 33), 44),
+        ]),
+    );
+    let more_keys = text_lines(&[("Ctrl+A   ", "start of line")]);
+    // The right column is set in, so that the readings stay beside the falls in any large window
+    // and its headings end at the edge.
+    let machine_rule = "MACHINE ──────────────────";
+    let system_rule = "SYSTEM ───────────────────";
+    let session_rule = "────────────────── SESSION";
+    let keys_rule = "───────────────────── KEYS";
+    large(
+        wide,
+        placed(vec![
+            enlarged(
+                "art",
+                "waterfall-large",
+                (58, 0),
+                (152, 42),
+                crop(34, 0, 34, 0),
+            ),
+            heading("h-machine", (0, 8), 32, machine_rule, left),
+            machine((0, 10), 40),
+            heading("h-system", (0, 27), 32, system_rule, left),
+            with(system((0, 29), 40), vec![line("Terminal ", Field::App)]),
+            heading("h-session", (168, 8), 32, session_rule, right),
+            session((168, 10), 32),
+            heading("h-keys", (168, 27), 32, keys_rule, right),
+            with(keys((168, 29), 32), more_keys),
+            hello((58, 43), 84),
         ]),
     )
 }
