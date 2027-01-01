@@ -39,7 +39,7 @@ pub fn fit_readable(
     width: u16,
     rows: u16,
 ) -> Option<(ArtSize, Crop)> {
-    let size = ArtSize::new(size.columns, size.rows);
+    let (size, crop) = super::bounded(size, crop);
     let floor = readable(whole, own, size.columns);
     let plain = fit(size, crop, width, rows);
     if plain.is_some_and(|(drawn, _)| drawn.columns >= floor) {

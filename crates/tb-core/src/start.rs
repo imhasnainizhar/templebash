@@ -13,7 +13,7 @@ use crate::layout::{self, Placed};
 use crate::settings::DEFAULT_NARROWEST_BOX;
 use crate::template::{
     ArtColor, ArtSize, ArtSource, Crop, Field, Fill, LARGE_COLUMNS, LARGE_ROWS, LineStyle,
-    LineValue, Piece, PieceKind, SizeClass, StackAlign, Template, TextAlign, TextBox,
+    LineValue, Piece, PieceKind, SizeClass, StackAlign, Template, TextAlign, TextBox, WideArt,
 };
 
 use pictures::{Base, grown, widest};
@@ -216,11 +216,20 @@ impl Screen<'_> {
     }
 }
 
+/// `size` within the limits of [`ArtSize`], with the same part of the picture cropped.
+fn bounded(size: ArtSize, crop: Crop) -> (ArtSize, Crop) {
+    let held = ArtSize::new(size.columns, size.rows);
+    if held == size {
+        return (size, crop);
+    }
+    (held, crop.scaled(size.cells(), held.cells()))
+}
+
 /// The size a picture of the user's chosen `size` is drawn at in `width` columns and `rows` rows,
 /// and its crop there: the same proportions, smaller where it does not fit. `None` where not even
 /// the smallest picture does.
 pub fn fit(size: ArtSize, crop: Crop, width: u16, rows: u16) -> Option<(ArtSize, Crop)> {
-    let size = ArtSize::new(size.columns, size.rows);
+    let (size, crop) = bounded(size, crop);
     let part = crop.of(size.cells());
     // The prompt and the line before it stay on the screen (BR-start-03).
     let rows = rows.saturating_sub(2);
@@ -556,11 +565,8 @@ fn draw(
             .map(|p| &p.kind)
     };
     if lowers {
-        layout::lower(&mut placed, screen.rows.saturating_sub(2), |p| {
-            let picture = bases.contains_key(&p.piece).then(|| kind_of(&p.piece));
-            let rows = picture.flatten().map(|kind| kind.inner(p.rect.size).rows);
-            rows.map_or(0, |rows| rows.saturating_sub(ArtSize::MIN_ROWS))
-        });
+        let most = screen.rows.saturating_sub(2);
+        layout::lower(&mut placed, most, arranged.layout, arranged.pieces);
     }
     let mut shown = Vec::new();
     for (Placed { piece, rect }, full) in placed.iter().zip(full) {
@@ -579,7 +585,10 @@ fn draw(
             } else {
                 (base.size, base.crop)
             };
-            if lower {
+            let mut size = size;
+            if lower && arranged.layout.wide_art == WideArt::Whole {
+                (size, crop) = smaller(size, crop, kind.inner(full), kind.inner(rect.size));
+            } else if lower {
                 let rows = kind.inner(rect.size).rows;
                 crop = base.art.focus.crop_rows(size.cells(), crop, rows);
             }
@@ -624,6 +633,22 @@ fn draw(
         used,
         shown,
     }
+}
+
+/// The size and the crop at which the part of a picture that `was` shows is drawn in `now`.
+fn smaller(size: ArtSize, crop: Crop, was: GridSize, now: GridSize) -> (ArtSize, Crop) {
+    let scaled = |v: u16| {
+        let v = (u32::from(v) * u32::from(now.rows) + u32::from(was.rows) / 2)
+            / u32::from(was.rows.max(1));
+        u16::try_from(v).unwrap_or(u16::MAX)
+    };
+    let near = GridSize::new(scaled(size.columns), scaled(size.rows));
+    let cut = crop.scaled(size.cells(), near);
+    let next = ArtSize {
+        columns: now.cols.saturating_add(cut.left + cut.right),
+        rows: now.rows.saturating_add(cut.top + cut.bottom),
+    };
+    (next, cut)
 }
 
 /// The part of `art` that `crop` leaves, at `ms` milliseconds.

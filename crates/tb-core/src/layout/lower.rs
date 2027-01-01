@@ -2,7 +2,8 @@
 //! out each time the screen is drawn: the template is not changed.
 
 use super::Placed;
-use crate::geom::CellRect;
+use crate::geom::{CellRect, GridSize};
+use crate::template::{Anchor, ArtSize, Layout, Piece, PieceKind, WideArt};
 
 fn bottom(rect: CellRect) -> u16 {
     rect.origin.row.saturating_add(rect.size.rows)
@@ -21,12 +22,55 @@ fn is_gap(placed: &[Placed], row: u16) -> bool {
         .any(|a| placed.iter().any(|b| under(a.rect, b.rect)))
 }
 
+/// Makes the pictures of `pieces` lower in `placed`, until it ends at the row `most` or none can
+/// get lower. Where `layout` never crops a picture, one that got lower is narrower too, in
+/// proportion.
+pub fn lower(placed: &mut [Placed], most: u16, layout: &Layout, pieces: &[Piece]) {
+    let picture = |at: &Placed| {
+        let piece = pieces.iter().find(|p| p.id == at.piece);
+        let art = piece.filter(|p| matches!(p.kind, PieceKind::Art { .. }));
+        art.map(|p| &p.kind)
+    };
+    let whole = layout.wide_art == WideArt::Whole;
+    let spare = placed.iter().map(|at| {
+        picture(at).map_or(0, |kind| {
+            let part = kind.inner(at.rect.size);
+            let mut least = ArtSize::MIN_ROWS;
+            // Made smaller in proportion, it keeps the columns of the smallest picture too.
+            if whole {
+                let narrow = u32::from(ArtSize::MIN_COLUMNS) * u32::from(part.rows);
+                let narrow = narrow.div_ceil(u32::from(part.cols.max(1)));
+                least = least.max(u16::try_from(narrow).unwrap_or(u16::MAX));
+            }
+            part.rows.saturating_sub(least)
+        })
+    });
+    let spare = spare.collect();
+    let full: Vec<GridSize> = placed.iter().map(|p| p.rect.size).collect();
+    take_rows(placed, most, spare);
+    if !whole {
+        return;
+    }
+    for (at, full) in placed.iter_mut().zip(full) {
+        let Some(kind) = picture(at).filter(|_| at.rect.size.rows < full.rows) else {
+            continue;
+        };
+        let (was, now) = (kind.inner(full), kind.inner(at.rect.size));
+        let cols = u32::from(was.cols) * u32::from(now.rows) + u32::from(was.rows) / 2;
+        let cols = u16::try_from(cols / u32::from(was.rows.max(1))).unwrap_or(u16::MAX);
+        let next = kind.outer(GridSize::new(cols, now.rows));
+        if layout.anchor != Anchor::Left {
+            at.rect.origin.col += at.rect.size.cols.saturating_sub(next.cols) / 2;
+        }
+        at.rect.size = next;
+    }
+}
+
 /// Takes rows out of `placed` until it ends at the row `most` or no row can go. A row can go where
 /// only pictures stand in it, each with a row to spare: they get lower by it, and what stands
-/// under them moves up, so that nothing else changes. `spare` gives the rows that a piece can
-/// lose, 0 for one that is not to be cropped. The tallest pictures go first.
-pub fn lower(placed: &mut [Placed], most: u16, spare: impl Fn(&Placed) -> u16) {
-    let mut spare: Vec<u16> = placed.iter().map(spare).collect();
+/// under them moves up, so that nothing else changes. `spare` is the rows that each piece can lose.
+/// The tallest pictures go first.
+fn take_rows(placed: &mut [Placed], most: u16, mut spare: Vec<u16>) {
     loop {
         let end = placed.iter().map(|p| bottom(p.rect)).max().unwrap_or(0);
         if end <= most {

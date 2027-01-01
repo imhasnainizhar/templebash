@@ -13,7 +13,7 @@ use tb_core::layout::{self, Area, Placed};
 use tb_core::settings::Settings;
 use tb_core::start::{self, Canvas, CommandValues, Screen, WIDE_REST};
 use tb_core::template::{
-    ArtSize, ArtSource, DESIGN_COLUMNS, Field, Fill, LARGE_COLUMNS, LARGE_ROWS, Layout, LayoutMode,
+    ArtSource, DESIGN_COLUMNS, Field, Fill, LARGE_COLUMNS, LARGE_ROWS, Layout, LayoutMode,
     MAX_PIECE_X, MAX_PIECE_Y, Piece, PieceKind, SizeClass, StackAlign, Template,
 };
 use tb_core::theme::Theme;
@@ -363,15 +363,9 @@ pub fn drawn_placements(template: &Template, settings: &Settings, columns: u16) 
     let mut placed = placements(template, settings, columns);
     let large = template.drawn(columns) == SizeClass::Large;
     if let Some(rows) = window_rows(columns).filter(|_| large) {
-        let pieces = template.at(SizeClass::Large).pieces;
-        layout::lower(&mut placed, rows.saturating_sub(2), |at| {
-            let piece = pieces.iter().find(|p| p.id == at.piece);
-            let picture = piece.filter(|p| matches!(p.kind, PieceKind::Art { .. }));
-            picture.map_or(0, |p| {
-                let rows = p.kind.inner(at.rect.size).rows;
-                rows.saturating_sub(ArtSize::MIN_ROWS)
-            })
-        });
+        let arranged = template.at(SizeClass::Large);
+        let most = rows.saturating_sub(2);
+        layout::lower(&mut placed, most, arranged.layout, arranged.pieces);
     }
     placed
 }

@@ -339,13 +339,15 @@ pub struct ArtSize {
 impl ArtSize {
     pub const MIN_COLUMNS: u16 = 8;
     pub const MIN_ROWS: u16 = 3;
+    /// Columns or rows. A size can be much larger than the largest piece: a picture that is
+    /// cropped to a strip is drawn at its whole size first.
+    pub const MAX_CELLS: u16 = 2000;
 
-    /// Within the smallest picture and the largest one. A size can be larger than the largest
-    /// piece: a picture that is cropped is drawn at its whole size first.
+    /// Within the smallest picture and the largest one.
     pub fn new(columns: u16, rows: u16) -> Self {
         Self {
-            columns: columns.clamp(Self::MIN_COLUMNS, MAX_WIDEST),
-            rows: rows.clamp(Self::MIN_ROWS, MAX_WIDEST),
+            columns: columns.clamp(Self::MIN_COLUMNS, Self::MAX_CELLS),
+            rows: rows.clamp(Self::MIN_ROWS, Self::MAX_CELLS),
         }
     }
 
