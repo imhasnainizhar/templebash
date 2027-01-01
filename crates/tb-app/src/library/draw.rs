@@ -8,7 +8,7 @@ use tb_core::geom::{CellPos, GridSize};
 use tb_core::grid::{Attrs, CellColor, CursorState, GridSnapshot};
 use tb_core::input::{Key, Modifiers};
 
-use super::state::{Hit, RowId, Screen, Step, Tab, Target, tool_name};
+use super::state::{Busy, Hit, RowId, Screen, Step, Tab, Target, tool_name};
 use super::view::{Content, Item, Tone};
 use super::{Library, Page};
 use crate::chrome::{cut, drawable, outline, put, tail, text_width, width};
@@ -292,7 +292,7 @@ impl Library {
         let status = self
             .note
             .clone()
-            .or_else(|| self.busy.as_ref().map(|busy| busy.label.clone()));
+            .or_else(|| self.busy.as_ref().map(Busy::line));
         // In a view this low the list matters more.
         let Some(status) = status.filter(|_| end.saturating_sub(row) >= 2) else {
             return end;
