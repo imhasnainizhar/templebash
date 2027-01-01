@@ -222,7 +222,7 @@ pub(super) fn launch_night() -> Template {
         pieces.extend(rest);
         pieces
     };
-    sized(
+    let template = sized(
         "gallery-launch-night",
         "Gallery launch night",
         "A rocket and a temple in two equal frames beside a column of text.",
@@ -252,6 +252,71 @@ pub(super) fn launch_night() -> Template {
             story(0, 15, 44),
             [now((0, 19), 44), keys((0, 24), 44)],
         )),
+    );
+    let opening = plain_lines(&[
+        "The pad is lit, the lake still.",
+        "The count is on, the tea is hot,",
+        "and nothing needs you yet.",
+    ]);
+    let closing = [
+        "The last train is heading home.",
+        "Good night to the rails.",
+    ];
+    let readings = vec![
+        line("", Field::Date),
+        line("OS", Field::Os),
+        line("Host", Field::Host),
+        line("Shell", Field::Shell),
+        line("Window", Field::TerminalSize),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+        line("Uptime", Field::Uptime),
+    ];
+    let more_keys = text_lines(&[
+        ("Tab", "finish a name"),
+        ("Ctrl+R", "find an old command"),
+        ("Ctrl+A", "jump to the line start"),
+        ("Ctrl+E", "jump to the line end"),
+        ("Ctrl+U", "erase to the start"),
+        ("Ctrl+W", "erase a word"),
+        ("Ctrl+L", "clear the screen"),
+        ("Ctrl+C", "stop a program"),
+        ("cd -", "the last folder"),
+        ("ls -la", "every file"),
+        ("du -sh *", "folder sizes"),
+        ("grep -rn", "search files"),
+    ]);
+    let frame = |piece, id, at, size, cut, title, color| {
+        hung(drawn(piece, id, at, size, cut), title, color)
+    };
+    large(
+        template,
+        placed(vec![
+            frame(
+                "art",
+                "rocket-liftoff-small",
+                (58, 0),
+                (104, 30),
+                crop(19, 0, 19, 0),
+                "Lift off",
+                ColorRole::Text,
+            ),
+            frame(
+                "art-2",
+                "temple-lake-small",
+                (130, 0),
+                (112, 30),
+                crop(34, 0, 12, 0),
+                "Temple lake",
+                ColorRole::Dim,
+            ),
+            text_at("story", (0, 0), 56, accented("Launch night", opening)),
+            text_at("train", (0, 4), 56, dim(&closing)),
+            text_at("now", (0, 7), 56, accented("Right now", readings)),
+            text_at("keys", (0, 19), 56, accented("Worth knowing", more_keys)),
+        ]),
     )
 }
 
