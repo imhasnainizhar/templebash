@@ -9,7 +9,7 @@ export const TEMPLATES = [
   {"id":"panorama","name":"Panorama","note":"A cabin across the window over boxes and a strip with the day.","moves":true,"boxes":["System","Load","Commands","Today","Colours"]},
   {"id":"control-room","name":"Control room","note":"The Mars base over three boxes, and readings at its side.","moves":true,"boxes":["System","Load","Chips","Commands","Today","Session"]},
   {"id":"gallery","name":"Gallery filmstrip","note":"A temple by a lake at night over three small framed pictures.","moves":true,"boxes":["01  Temple lake","02  Night train","03  Ringed planet","04  Mars windmill"]},
-  {"id":"gallery-launch-night","name":"Gallery launch night","note":"A rocket lifting off beside a temple and a night train.","moves":true,"boxes":["Lift off","Temple lake","Night train","Launch night","Right now"]},
+  {"id":"gallery-launch-night","name":"Gallery launch night","note":"A rocket and a temple in two equal frames beside a column of text.","moves":true,"boxes":["Lift off","Temple lake","Launch night","Right now","Worth knowing"]},
   {"id":"gallery-triptych","name":"Gallery triptych","note":"Three tall pictures side by side, a short caption under each.","moves":true,"boxes":["I.  Lift off","II.  Falling water","III.  Red wind"]},
   {"id":"gallery-night-shift","name":"Gallery night shift","note":"Large lettering and a text column beside a cabin, a rocket and a lighthouse.","moves":true,"boxes":["Cabin in the pines","Lift off","Lighthouse","After dark","Worth knowing","Right now"]},
   {"id":"moon-valley","name":"Moon valley","note":"A large moon over mountains with the boxes beside it.","moves":false,"boxes":["System","Session"]},
