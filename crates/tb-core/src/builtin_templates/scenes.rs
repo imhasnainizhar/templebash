@@ -339,7 +339,7 @@ fn launch_pad() -> Template {
         text_at("mission", at, width, text)
     };
     let rocket = |at| picture("art", "rocket-launch-small", at, ART);
-    sized(
+    let wide = sized(
         "launch-pad",
         "Launch pad",
         "A pre-flight checklist beside a rocket about to leave.",
@@ -370,6 +370,41 @@ fn launch_pad() -> Template {
             preflight((0, 18), 44),
             fuel((0, 26), 44),
             crew((0, 31), 44),
+        ]),
+    );
+    let more_checks = vec![
+        line("[x] Theme     ", Field::ThemeName),
+        line("[x] Terminal  ", Field::App),
+    ];
+    let more_keys = text_lines(&[
+        ("[ ] Ctrl+L    ", "clear the screen"),
+        ("[ ] Ctrl+A    ", "start of line"),
+    ]);
+    large(
+        wide,
+        placed(vec![
+            // The checklist is spread down the height of the rocket and its strip, the keys level with
+            // the strip. The rocket is narrow enough for it to stay beside it in any large window.
+            with(preflight((0, 1), 56), more_checks),
+            fuel((0, 17), 56),
+            crew((0, 29), 56),
+            with(controls((0, 42), 56), more_keys),
+            // It grows to the edge of a window of 223 columns, and no further from its strip.
+            up_to(
+                enlarged(
+                    "art",
+                    "rocket-launch-large",
+                    (72, 0),
+                    (132, 40),
+                    crop(7, 0, 7, 0),
+                ),
+                151,
+            ),
+            // As tall as the keys beside it.
+            Piece {
+                height: 6,
+                ..with(mission((62, 42), 136), vec![line("", Field::Tip)])
+            },
         ]),
     )
 }
