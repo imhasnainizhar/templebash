@@ -1,1 +1,77 @@
-/* Styles for the content of the /templates section. */
+/* The /templates list and preview, on the page's grid (--c by --r). */
+.layout {
+  --tall: clamp(456px, calc(100vh - 432px), 624px);
+  display: grid; grid-template-columns: calc(var(--c) * 26) minmax(0, 1fr); column-gap: calc(var(--c) * 3); row-gap: 24px;
+  margin-top: 12px;
+}
+
+.list { display: flex; flex-direction: column; min-width: 0; height: var(--tall); margin: 0; padding: 0 0 11px; border: 1px solid var(--faint); }
+.list legend { margin-left: calc(var(--c) * 2); padding: 0 var(--c); color: var(--acc); font-weight: 700; }
+.scroll { flex: 1; min-height: 0; margin-top: 4px; }
+/* The radio covers its whole label: a click, a tap and the arrow keys are the browser's own. */
+.item { position: relative; display: flex; align-items: center; min-height: 24px; padding: 0 var(--c) 0 calc(var(--c) * 2); white-space: nowrap; cursor: pointer; }
+.item input, .sizes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.item:hover { background: var(--bg2); }
+.item:has(:checked) { background: var(--fg); color: var(--bg); }
+.item:has(:focus-visible) { outline: 2px solid var(--acc); outline-offset: -2px; }
+
+.preview { display: flex; flex-direction: column; min-width: 0; height: var(--tall); }
+.bar { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--c) * 2); min-height: 36px; }
+.bar .about { min-width: 0; color: var(--dim); text-wrap: pretty; }
+.sizes { display: flex; flex: none; margin: 0; padding: 0; border: 0; }
+.sizes label { position: relative; display: flex; align-items: center; justify-content: center; min-width: 44px; height: 24px; padding: 0 var(--c); border: 1px solid var(--faint); cursor: pointer; box-sizing: content-box; }
+.sizes label + label { border-left: 0; }
+.sizes label:hover { background: var(--bg2); }
+.sizes label:has(:checked) { background: var(--acc); color: var(--accfg); font-weight: 700; }
+.sizes label:has(:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; z-index: 1; }
+
+.window { position: relative; flex: 1; min-height: 0; margin-top: 12px; border: 1px solid var(--faint); }
+.window .label, .window .note { position: absolute; top: -12px; padding: 0 var(--c); background: var(--bg); line-height: 24px; white-space: nowrap; }
+.window .label { left: calc(var(--c) * 2); color: var(--acc); font-weight: 700; }
+.window .note { right: calc(var(--c) * 2); color: var(--dim); }
+.screen { position: absolute; inset: 18px var(--c) 11px; container-type: size; }
+/* As wide as the frame allows with the drawing's shape kept, and never past the page's own cell. */
+.fit {
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%; container-type: inline-size;
+  width: min(100cqw, 100cqh * var(--cols) / var(--rows) / 2, var(--cols) * var(--c));
+  aspect-ratio: var(--cols) / calc(var(--rows) * 2);
+}
+.fit canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fit pre { margin: 0; color: var(--dim); font-family: inherit; font-size: calc(100cqw / var(--cols) / 0.6); line-height: calc(100cqw / var(--cols) * 2); }
+.fill { position: absolute; background: var(--bg2); }
+.fit.small { display: none; }
+.layout ~ .after { margin-top: 24px; color: var(--dim); text-wrap: pretty; }
+
+@media (max-width: 1199px) {
+  .bar { flex-direction: column; gap: 12px; }
+  .bar .about { min-height: 48px; }
+}
+@media (max-width: 999px) {
+  .layout { grid-template-columns: calc(var(--c) * 24) minmax(0, 1fr); column-gap: calc(var(--c) * 2); --tall: 640px; }
+}
+@media (pointer: coarse), (max-width: 699px) {
+  .item { min-height: 44px; }
+  .sizes label { height: 44px; }
+}
+@media (max-width: 699px) {
+  /* The drawing first, then a list short enough that the two fit one screen. */
+  .layout { grid-template-columns: minmax(0, 1fr); --tall: 476px; }
+  .list { height: 181px; }
+  .preview { order: -1; }
+  .bar .about { display: none; }
+  .sizes { width: 100%; }
+  .sizes label { flex: 1; }
+  .window .moves { display: none; }
+  .fit.wide { display: none; }
+  .fit.small { display: block; }
+}
+@media (max-height: 560px) and (min-width: 560px) and (orientation: landscape) {
+  /* The list fits the window; the drawing is taller than it, to stay readable. */
+  .layout { grid-template-columns: calc(var(--c) * 24) minmax(0, 1fr); --tall: 480px; margin-top: 24px; }
+  .list { height: calc(100vh - 101px); }
+  .bar { flex-direction: row; justify-content: flex-end; }
+  .bar .about { display: none; }
+  .sizes label { height: 24px; }
+  .fit.small { display: none; }
+  .fit.wide { display: block; }
+}
