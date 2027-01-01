@@ -257,6 +257,7 @@ h1 span { display: block; white-space: nowrap; }
   .keys a, .keys button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-width: 44px; height: 44px; border: 1px solid var(--faint); color: var(--acc); font-weight: 700; padding: 0 4px; text-align: center; }
   .tb .menu { left: 8px; width: calc(100% - 16px); }
   .tb .menu li button { grid-template-columns: calc(var(--c) * 17) minmax(0, 1fr) auto; }
+  .tb .menu[data-title='commands'] li button { grid-template-columns: calc(var(--c) * 11) minmax(0, 1fr) auto; }
 }
 @media (max-width: 374px) {
   h1 { font-size: 32px; line-height: 48px; }
@@ -302,5 +303,6 @@ h1 span { display: block; white-space: nowrap; }
 @media (pointer: fine) and (min-width: 700px) { .foot button { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   :root { transition: none; }
+  .printout { animation: none; }
   .field input:focus ~ .cur-at .cursor { animation: none; }
 }

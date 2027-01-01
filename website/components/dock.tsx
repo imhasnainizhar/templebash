@@ -137,7 +137,7 @@ export function Dock({ downloads }: { downloads: Downloads }) {
 
       <div className="line">
         {open && (
-          <div className="menu">
+          <div className="menu" data-title={menu.title}>
             <h2>{menu.title}</h2>
             <ScrollArea className="menu-scroll">
               <ul id="tb-menu" role="listbox" aria-label={menu.title}>
