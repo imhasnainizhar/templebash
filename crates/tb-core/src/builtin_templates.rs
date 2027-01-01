@@ -735,7 +735,7 @@ fn magazine() -> Template {
             ("Ctrl+C", "stop a program"),
         ])
     };
-    sized(
+    let template = sized(
         "magazine",
         "Magazine",
         "Four pictures in a grid beside a column of boxes.",
@@ -777,6 +777,50 @@ fn magazine() -> Template {
                 ("keys", "Keys", keys()),
             ],
         ),
+    );
+    let more_about = {
+        let mut lines = system_lines();
+        lines.extend([
+            line("User", Field::User),
+            line("Theme", Field::ThemeName),
+            line("App", Field::App),
+            line("", Field::Date),
+            line("", Field::ColorDots),
+        ]);
+        lines
+    };
+    let more_session = {
+        let mut lines = load_lines();
+        lines.extend([
+            line("Processes", Field::Processes),
+            line("Host", Field::Host),
+            line("CPU", Field::Cpu),
+            line("GPU", Field::Gpu),
+        ]);
+        lines
+    };
+    // Four pictures of 70 by 22 beside the planet and the boxes, which end in the same row.
+    let quarter = |piece, id, at| drawn(piece, id, at, (70, 22), Crop::default());
+    large(
+        template,
+        placed(vec![
+            up_to(
+                drawn(
+                    "art",
+                    "ringed-planet-small",
+                    (0, 0),
+                    (56, 21),
+                    Crop::default(),
+                ),
+                56,
+            ),
+            tile("system", "System", (0, 22), 56, 11, more_about),
+            tile("load", "Load", (0, 34), 56, 11, more_session),
+            quarter("art-2", "night-train-small", (58, 0)),
+            quarter("art-3", "windmill-small", (130, 0)),
+            quarter("art-4", "waterfall-small", (58, 23)),
+            quarter("art-5", "temple-lake-small", (130, 23)),
+        ]),
     )
 }
 
