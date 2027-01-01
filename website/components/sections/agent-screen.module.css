@@ -1,0 +1,44 @@
+.figure { margin: 0; container-type: inline-size; }
+
+/* Borders take 1px, so the 11px of padding keeps every row on the grid. */
+.screen { display: flex; flex-direction: column; border: 1px solid var(--faint); background: var(--bg); }
+
+/* The title and the tabs sit on the top border, the keys on the bottom one. */
+.screen .bar, .screen .keys { display: flex; flex-wrap: wrap; white-space: pre; padding: 0 var(--c); }
+.screen .bar { margin: -13px 0 13px; column-gap: var(--c); }
+.bar > * { padding: 0 var(--c); background: var(--bg); color: var(--dim); }
+.bar > b { color: var(--acc); }
+.bar > .shown { background: var(--acc); color: var(--accfg); font-weight: 700; }
+
+.screen .lines { flex: 1; padding: 0 0 24px; }
+.lines li { height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 var(--c); margin: 0 1px; }
+/* Text wraps, as in the app; only a row's columns are cut. */
+.lines .head, .lines .dim { height: auto; white-space: normal; overflow-wrap: anywhere; }
+.head { color: var(--acc); font-weight: 700; }
+.dim { color: var(--dim); }
+.row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) auto; column-gap: calc(var(--c) * 2); }
+.row > span { overflow: hidden; text-overflow: ellipsis; }
+.whole { grid-column: 1 / -1; }
+.about { color: var(--dim); }
+.note { grid-column: 3; color: var(--dim); }
+.row.chosen { background: var(--fg); color: var(--bg); }
+.chosen .about, .chosen .note { color: var(--bg); }
+
+.screen .keys { margin: 0 0 -13px; column-gap: var(--c); }
+.keys > span { padding: 0 var(--c); background: var(--bg); color: var(--dim); }
+.keys b { color: var(--acc); }
+
+.caption { margin-top: 36px; max-width: calc(var(--c) * 72); text-wrap: pretty; }
+.caption span { display: block; }
+.example { margin-top: 12px; color: var(--dim); }
+
+/* A narrow screen drops the second column before it cuts a name, and shows one tab between arrows. */
+@container (max-width: 520px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--c); }
+  .about { display: none; }
+  .note { grid-column: 2; }
+  .bar > span:not(.shown) { display: none; }
+  .bar > .shown { background: var(--bg); color: var(--acc); }
+  .bar > .shown::before { content: '‹ '; }
+  .bar > .shown::after { content: ' ›'; }
+}
