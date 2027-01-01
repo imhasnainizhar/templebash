@@ -11,7 +11,7 @@ use tb_core::id::{PieceId, TemplateId};
 use tb_core::settings::Settings;
 use tb_core::template::{
     ArtSize, ArtSource, Crop, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_Y, Piece, PieceKind,
-    SizeClass, Template,
+    SizeClass, Template, WideArt,
 };
 
 use crate::kit::{self, color};
@@ -426,7 +426,9 @@ pub fn show(
                     f32::from(inset.cols) * cell.x,
                     f32::from(inset.rows) * cell.y,
                 );
-            whole_picture(ui, &painter, settings, piece, kept, cell, ink);
+            let drawn = piece.kind.inner(each.rect.size);
+            let never = shown.layout.wide_art == WideArt::Whole;
+            whole_picture(ui, &painter, settings, piece, drawn, never, kept, cell, ink);
         }
         let mut handles = Vec::new();
         for each in &placed {
@@ -613,12 +615,17 @@ fn side(gx: i8, gy: i8) -> &'static str {
     }
 }
 
-/// The whole picture of `piece` faintly round the part that shows, which starts at `kept`.
+/// The whole picture of `piece` faintly round the part that shows, which starts at `kept` and is
+/// drawn in `drawn` cells: fewer rows than the crop leaves on a canvas too tall for its window,
+/// where `never` says that the picture gets smaller in place of cropped.
+#[allow(clippy::too_many_arguments)]
 fn whole_picture(
     ui: &Ui,
     painter: &Painter,
     settings: &Settings,
     piece: &Piece,
+    drawn: GridSize,
+    never: bool,
     kept: Pos2,
     cell: Vec2,
     ink: Color32,
@@ -634,12 +641,23 @@ fn whole_picture(
     else {
         return;
     };
-    let Some((_, at)) = cells(settings, source, *size) else {
+    let Some((_, mut at)) = cells(settings, source, *size) else {
         return;
     };
     // The picture alone: its frame is not faint round it.
     *frame = None;
-    let cut = std::mem::take(crop).within(at);
+    let mut cut = std::mem::take(crop).within(at);
+    let part = cut.of(at).rows;
+    if drawn.rows < part && never {
+        let small = GridSize::new(by(at.cols, drawn.rows, part), by(at.rows, drawn.rows, part));
+        cut = cut.scaled(at, small);
+        at = small;
+        *size = Some(ArtSize::new(at.cols, at.rows));
+    } else if drawn.rows < part
+        && let Some(art) = screen::art_of(settings, source)
+    {
+        cut = art.focus.crop_rows(at, cut, drawn.rows);
+    }
     (alone.x, alone.y, alone.visible) = (0, 0, true);
     (alone.width, alone.height) = (at.cols, at.rows);
     let alone = Template::new(

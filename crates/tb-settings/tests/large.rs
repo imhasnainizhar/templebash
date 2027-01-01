@@ -56,6 +56,8 @@ struct Window {
     settings: Settings,
     /// The identifiers of the nodes of the last frame, by their labels.
     ids: Vec<(String, TreeId, NodeId)>,
+    /// What the last frame painted as rectangles.
+    painted: Vec<Rect>,
 }
 
 impl Window {
@@ -92,6 +94,7 @@ impl Window {
             ui,
             settings,
             ids: Vec::new(),
+            painted: Vec::new(),
         };
         for _ in 0..3 {
             window.frame(Vec::new());
@@ -112,6 +115,12 @@ impl Window {
             requests.extend(self.ui.show(root, &self.settings, History::default()));
         });
         output.textures_delta.clear();
+        let shapes = output.shapes.iter();
+        let rects = shapes.filter_map(|each| match &each.shape {
+            egui::Shape::Rect(rect) => Some(rect.rect),
+            _ => None,
+        });
+        self.painted = rects.collect();
         let tree = output.platform_output.accesskit_update.expect("a tree");
         let ids = tree.nodes.iter().filter_map(|(id, node)| {
             let label = node.label()?.to_owned();
@@ -333,4 +342,23 @@ fn a_corner_dragged_outward_never_shrinks_a_cropped_picture() {
     };
     assert!(piece.width > 180 && piece.width <= 200, "{}", piece.width);
     assert!(piece.height >= 40, "{}", piece.height);
+}
+
+/// Bug: on a large canvas too tall for its window, the faint whole of a picture being cropped is
+/// placed by the saved crop, not by the crop it is drawn with, and does not line up with it.
+#[test]
+fn the_whole_of_a_cropped_picture_lines_up_when_it_is_drawn_lower() {
+    let mut window = Window::new(vec![picture("first", 0), picture("second", 31)]);
+    window.click("Large (200)");
+    window.click("Art on the canvas");
+    window.press("Crop the picture");
+    window.frame(Vec::new());
+    let piece = window.node("Art on the canvas").expect("the picture").0;
+    let cell = vec2(piece.width() / 60.0, piece.width() / 60.0 * 2.0);
+    let whole = window
+        .painted
+        .iter()
+        .find(|r| (r.width() - 60.0 * cell.x).abs() < 1.0 && r.height() > piece.height() + 2.0);
+    let whole = whole.expect("the whole picture");
+    assert!(whole.top() < piece.top() - 1.0, "{whole:?} round {piece:?}");
 }
