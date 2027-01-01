@@ -30,7 +30,7 @@ pub(crate) const SIZES: [(SizeClass, &str); 4] = [
 #[derive(Debug, Default)]
 pub struct State {
     selected: Option<PieceId>,
-    /// The size that was chosen. The wide one until then.
+    /// The size that was chosen. Until then, the one Layout opened on.
     size: Option<SizeClass>,
     pub(crate) drag: Option<layout_canvas::Drag>,
     /// The canvas crops the picked picture.
@@ -77,6 +77,15 @@ pub(crate) fn apply(
 }
 
 pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut Vec<Request>) {
+    // A large window shows the large size, so that is the one to open on (BH-set-04).
+    let large = page
+        .view
+        .is_some_and(|view| SizeClass::of(view.cols) == SizeClass::Large);
+    page.layout.size.get_or_insert(if large {
+        SizeClass::Large
+    } else {
+        SizeClass::Wide
+    });
     let whole = screen::current(settings);
     top(ui, page, settings, whole, out);
     let size = page.layout.size();
