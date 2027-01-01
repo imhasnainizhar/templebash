@@ -21,3 +21,12 @@ test('the menu offers the systems once /download has a space', () => {
   assert.deepEqual(commands('/download '), ['/download linux', '/download windows', '/download macos']);
   assert.deepEqual(commands('/download w'), ['/download windows']);
 });
+
+test('the section commands name their section, and /install takes a system', () => {
+  assert.deepEqual(parseCommand(' /Gallery '), { kind: 'section', section: 'gallery' });
+  assert.deepEqual(parseCommand('/templates'), { kind: 'section', section: 'templates' });
+  assert.deepEqual(parseCommand('/agents'), { kind: 'section', section: 'agents' });
+  assert.deepEqual(parseCommand('/install   MACOS'), { kind: 'install', system: 'macos' });
+  assert.deepEqual(parseCommand('/install'), { kind: 'install', system: null });
+  assert.deepEqual(parseCommand('/install bsd'), { kind: 'unknown-system', name: 'bsd' });
+});

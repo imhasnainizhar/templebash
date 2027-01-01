@@ -33,11 +33,13 @@ export function Art({ children }: { children: ReactNode }) {
     let alive = true;
     let scene = 0;
     let latest = 0;
+    // A piece asked for by name stays until /art moves on.
+    let asked: PieceId | null = null;
     const phone = window.matchMedia('(max-width: 699px)');
 
     async function show(): Promise<string> {
       const list = phone.matches ? SMALL_PIECES : WIDE_PIECES;
-      const id = list[scene % list.length] ?? 'night-train';
+      const id = asked ?? list[scene % list.length] ?? 'night-train';
       const request = ++latest;
       const [piece, { play }] = await Promise.all([loadPiece(id), import('../lib/tbart.ts')]);
       const element = canvas.current;
@@ -60,7 +62,12 @@ export function Art({ children }: { children: ReactNode }) {
       if (!alive) return;
       art.current = {
         next() {
+          asked = null;
           scene += 1;
+          return show();
+        },
+        show(piece) {
+          asked = piece;
           return show();
         },
       };

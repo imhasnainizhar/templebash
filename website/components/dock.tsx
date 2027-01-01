@@ -75,8 +75,7 @@ export function Dock({ downloads }: { downloads: Downloads }) {
   }
 
   function run(command: string) {
-    terminal.run(command);
-    focusIfMouse(prompt.current);
+    if (!terminal.run(command)) focusIfMouse(prompt.current);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -89,7 +88,8 @@ export function Dock({ downloads }: { downloads: Downloads }) {
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      return terminal.run((open ? menu.rows[picked]?.command : undefined) ?? input);
+      terminal.run((open ? menu.rows[picked]?.command : undefined) ?? input);
+      return;
     }
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -136,7 +136,6 @@ export function Dock({ downloads }: { downloads: Downloads }) {
             <>
               {answer.text}{' '}
               {answer.link?.kind === 'open' && <a href={answer.link.href}>use this link</a>}
-              {answer.link?.kind === 'download' && <DownloadLink>Download it</DownloadLink>}
             </>
           )}
         </p>
