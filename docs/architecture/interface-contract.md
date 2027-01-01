@@ -265,9 +265,15 @@ import_theme(&str) -> Result<Theme, ThemeFileError>          // then Change::Add
   own themes, templates, art) and values (`theme`, `template`, cursor shape, pane line and colour,
   shell) with a name this version does not know are left out, show as their defaults, and are
   written back as they were. So is the template of an own theme that goes with a skipped template:
-  the theme shows center-top and the file keeps the newer id. A new field on anything but art is still dropped
-  on save, so it needs a new `SETTINGS_VERSION`, or a value beside it that old versions do not know
-  ("Sizes" does that).
+  the theme shows center-top and the file keeps the newer id.
+- A field this version does not know on `Settings`, `cursor`, `cursor.style`, `window`, `panes`,
+  `suggestions` or `suggestions.list` is ignored and written back as it was, so a new field there
+  needs no new `SETTINGS_VERSION`. 1.0.0 and older still drop it on save. The known names are those
+  that `Settings::default()` writes: a field that is not always written, or an old name read through
+  an alias, needs handling in `tb-store/src/newer.rs`, and a new struct needs its place in `STRUCTS`
+  there. A new field inside a theme, template, piece or shortcut is still dropped on save, so it
+  needs a new `SETTINGS_VERSION`, or a value beside it that old versions do not know ("Sizes" does
+  that).
 - Piece `x`, `y`, `width` and `height` are limited to `template::MAX_PIECE_*`. A linked settings
   file is followed, also when its target is not there yet or is damaged.
 - `LoadProblem`: `Damaged { kept_as, reason }`, `Newer { version: u32 }`, `Unreadable`. A missing

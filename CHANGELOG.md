@@ -2,6 +2,12 @@
 
 0.4.0 is the first version you can download. Versions 0.1.0 to 0.3.0 are steps on the way to it and were not released.
 
+## Unreleased
+
+### Fixed
+
+- A setting that a newer version added is kept when an older version saves the settings file. Before, it went back to its default. This works from this version on; 1.0.0 and older still drop such settings.
+
 ## 1.0.0
 
 The first stable release.

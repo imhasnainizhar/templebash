@@ -13,8 +13,9 @@ use crate::template::{LineStyle, PerSize, Template};
 use crate::theme::{CursorStyle, Theme};
 
 /// Goes up when something in the file changes its meaning or shape, or gains a field that older
-/// versions must not drop. A new list entry or enum value needs no new number: an older version
-/// skips it and writes it back (`tb-store`).
+/// versions must not drop. A new list entry, enum value or field of the settings structs needs no
+/// new number: an older version skips it and writes it back (`tb-store`; fields only after 1.0.0).
+/// A new field inside a theme, template, piece or shortcut is still dropped.
 pub const SETTINGS_VERSION: u32 = 1;
 pub const MIN_FONT_SIZE: u16 = 11;
 pub const MAX_FONT_SIZE: u16 = 22;

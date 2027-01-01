@@ -1,6 +1,7 @@
 //! The parts of a settings file that only a newer templebash of the same settings version can
-//! read: list entries and single values it added. They are left out of the settings here and
-//! written back as they were. Anything else that cannot be read is damage.
+//! read: list entries, single values and fields of the settings structs it added. They are left
+//! out of the settings here and written back as they were. Anything else that cannot be read is
+//! damage.
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -22,6 +23,9 @@ pub(crate) struct Kept {
     entries: Vec<(&'static str, Value)>,
     /// Single values replaced by a default: where, what the file said, and the default.
     values: Vec<(&'static str, Value, Value)>,
+    /// Fields of the settings structs this version does not know: where the object is, the
+    /// field's name, and what the file said.
+    fields: Vec<(&'static str, String, Value)>,
     /// Own themes whose template is a skipped one: the theme's id and the template's. The settings
     /// give them the stand-in, as for any template that is not there.
     theme_templates: Vec<(Value, Value)>,
@@ -62,6 +66,7 @@ impl Kept {
         ] {
             kept.value::<ListStyle>(file, at);
         }
+        kept.keep_fields(file);
         // What is in use may be one of the skipped entries.
         for (list, at) in [("own_themes", "/theme"), ("own_templates", "/template")] {
             let used = file.pointer(at).and_then(|id| kept.entry(list, id));
@@ -95,6 +100,18 @@ impl Kept {
                 theme["template"] = theirs.clone();
             }
         }
+        for (at, key, value) in &self.fields {
+            let object = if at.is_empty() {
+                file.as_object_mut()
+            } else {
+                file.pointer_mut(at).and_then(Value::as_object_mut)
+            };
+            if let Some(object) = object
+                && !object.contains_key(key)
+            {
+                object.insert(key.clone(), value.clone());
+            }
+        }
         for (key, entry) in &self.entries {
             if let Some(list) = file.get_mut(*key).and_then(Value::as_array_mut) {
                 list.push(entry.clone());
@@ -103,7 +120,7 @@ impl Kept {
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.entries.is_empty() && self.values.is_empty()
+        self.entries.is_empty() && self.values.is_empty() && self.fields.is_empty()
     }
 
     fn list<T: DeserializeOwned>(&mut self, file: &mut Value, key: &'static str) {
@@ -147,6 +164,51 @@ impl Kept {
     fn ids(&self, key: &str) -> Vec<Value> {
         let of_list = self.entries.iter().filter(|(k, _)| *k == key);
         of_list.map(|(_, entry)| entry["id"].clone()).collect()
+    }
+
+    /// Takes out of the settings structs the fields this version does not know. The fields of each
+    /// struct come from the defaults, so a field added to a struct later is known without a
+    /// second list here.
+    fn keep_fields(&mut self, file: &mut Value) {
+        const STRUCTS: [&str; 7] = [
+            "",
+            "/cursor",
+            "/cursor/style",
+            "/window",
+            "/panes",
+            "/suggestions",
+            "/suggestions/list",
+        ];
+        let Ok(default) = serde_json::to_value(Settings::default()) else {
+            return;
+        };
+        for at in STRUCTS {
+            let known = if at.is_empty() {
+                default.as_object()
+            } else {
+                default.pointer(at).and_then(Value::as_object)
+            };
+            let Some(known) = known else { continue };
+            let object = if at.is_empty() {
+                file.as_object_mut()
+            } else {
+                file.pointer_mut(at).and_then(Value::as_object_mut)
+            };
+            let Some(object) = object else { continue };
+            let unknown: Vec<String> = object
+                .keys()
+                .filter(|key| {
+                    !known.contains_key(key.as_str())
+                        && !(at.is_empty() && key.as_str() == ORIGINALS)
+                })
+                .cloned()
+                .collect();
+            for key in unknown {
+                if let Some(value) = object.remove(&key) {
+                    self.fields.push((at, key, value));
+                }
+            }
+        }
     }
 }
 
