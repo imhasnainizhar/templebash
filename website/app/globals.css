@@ -260,7 +260,7 @@ h1 span { display: block; white-space: nowrap; }
 }
 @media (max-width: 374px) {
   h1 { font-size: 32px; line-height: 48px; }
-  .install a { white-space: normal; }
+  .install a { white-space: normal; height: auto; min-height: 48px; }
   .bar .brand .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .line label .host { display: none; }
 }
