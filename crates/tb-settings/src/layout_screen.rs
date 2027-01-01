@@ -240,12 +240,7 @@ fn size(piece: &Piece, settings: &Settings, width: u16, may_crop: bool) -> Optio
             let alone = Template::new(
                 tb_core::id::TemplateId::new("measure"),
                 String::new(),
-                Layout {
-                    mode: LayoutMode::Responsive,
-                    anchor: Anchor::Spread,
-                    stack_when_small: false,
-                    ..Layout::default()
-                },
+                one_column(),
                 vec![Piece {
                     visible: true,
                     x: 0,
@@ -257,6 +252,15 @@ fn size(piece: &Piece, settings: &Settings, width: u16, may_crop: bool) -> Optio
             let rows = compose(&alone, settings, width).rows().len() as u16;
             (rows > 0).then(|| GridSize::new(width, rows))
         }
+    }
+}
+
+/// A layout whose pieces can take all of any window, past the columns of the wide size.
+pub fn one_column() -> Layout {
+    Layout {
+        mode: LayoutMode::Stacked,
+        stack_align: StackAlign::Left,
+        ..Layout::default()
     }
 }
 

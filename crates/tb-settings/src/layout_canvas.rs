@@ -10,8 +10,8 @@ use tb_core::geom::{CellRect, GridSize};
 use tb_core::id::{PieceId, TemplateId};
 use tb_core::settings::Settings;
 use tb_core::template::{
-    Anchor, ArtSize, ArtSource, Crop, Layout, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_Y,
-    Piece, PieceKind, SizeClass, Template,
+    ArtSize, ArtSource, Crop, MAX_PIECE_HEIGHT, MAX_PIECE_WIDTH, MAX_PIECE_Y, Piece, PieceKind,
+    SizeClass, Template,
 };
 
 use crate::kit::{self, color};
@@ -600,11 +600,7 @@ fn whole_picture(
     let alone = Template::new(
         TemplateId::new("whole"),
         String::new(),
-        Layout {
-            stack_when_small: false,
-            anchor: Anchor::Spread,
-            ..Layout::default()
-        },
+        screen::one_column(),
         vec![alone],
     );
     let canvas = screen::compose_now(ui, &alone, settings, at.cols);
