@@ -3,12 +3,14 @@
 use std::collections::HashMap;
 
 use tb_core::builtin;
+use tb_core::geom::CELL_ADVANCE;
 use tb_core::id::{ArtId, PieceId, TemplateId};
 use tb_core::layout;
+use tb_core::settings::Settings;
 use tb_core::start::{Canvas, Screen, compose};
 use tb_core::template::{
-    Anchor, Arrangement, ArtColor, ArtSource, BoxLine, Charset, Crop, Field, Layout, LineValue,
-    Piece, PieceKind, SizeClass, Template, TextBox,
+    Anchor, Arrangement, ArtColor, ArtSize, ArtSource, BoxLine, Charset, Crop, Field, Layout,
+    LayoutMode, LineValue, Piece, PieceKind, SizeClass, Template, TextBox, WideArt,
 };
 
 fn values(template: &Template) -> HashMap<Field, String> {
@@ -165,4 +167,132 @@ fn too_few_rows_make_the_pictures_of_a_large_size_lower() {
     assert_eq!(find(&short, "WORD"), Some((0, 17)));
     // The same drawing with rows cut off, not a smaller one.
     assert!(short[..16].iter().all(|line| all[..31].contains(line)));
+}
+
+/// The column after the last drawn cell.
+fn right_edge(lines: &[String]) -> usize {
+    let ends = lines.iter().map(|line| line.trim_end().chars().count());
+    ends.max().unwrap_or(0)
+}
+
+/// BH-start-55. Bug: a large size set to never crop loses the top and bottom of its picture in a
+/// low window.
+#[test]
+fn a_picture_that_is_never_cropped_gets_smaller_in_proportion() {
+    let pieces = vec![picture("temple-full", (0, 0)), word("WORD", (0, 31))];
+    let mut mine = with_large(template(pieces.clone()), pieces);
+    mine.large.as_mut().unwrap().layout.wide_art = WideArt::Whole;
+    let short = lines(&mine, 180, 20);
+    assert_eq!(find(&short, "WORD"), Some((0, 17)));
+    // 104 by 30 cells in the 16 rows that are left: about 55 columns.
+    let right = right_edge(&short[..16]);
+    assert!((45..=60).contains(&right), "{right}");
+}
+
+/// The first edit of `automatic` at 200 by 56 changes nothing that is shown, with `settings`.
+fn stays(automatic: &Template, settings: &Settings, cell_width: f32) -> Template {
+    let mut own = automatic.clone();
+    own.large = Some(settings.settled(automatic, SizeClass::Large));
+    let theme = &settings.find_theme(&settings.theme).unwrap().art;
+    let shown = |template: &Template| {
+        let values = values(template);
+        compose(&Screen {
+            template,
+            columns: 200,
+            rows: 56,
+            cell_width,
+            theme_art: theme,
+            own_art: &[],
+            values: &values,
+            time_ms: 0,
+        })
+    };
+    assert_eq!(text(&shown(&own)), text(&shown(automatic)));
+    own
+}
+
+fn text(canvas: &Canvas) -> Vec<String> {
+    let row = |cells: &[tb_core::start::Cell]| cells.iter().map(|c| c.ch).collect();
+    canvas.rows().iter().map(|cells| row(cells)).collect()
+}
+
+/// BH-start-53. Bug: a picture with less than half its width left is drawn narrower after the first
+/// edit of the large size: its size is held to a limit and its crop is not.
+#[test]
+fn the_first_edit_keeps_a_picture_that_is_cropped_to_a_strip() {
+    let mut strip = picture("temple-full", (0, 0));
+    strip.width = 34;
+    if let PieceKind::Art { crop, size, .. } = &mut strip.kind {
+        (crop.left, crop.right) = (40, 30);
+        *size = Some(ArtSize::new(104, 30));
+    }
+    stays(&template(vec![strip]), &Settings::default(), 8.4);
+}
+
+/// BH-start-53. Bug: under a narrow maximum width, the first edit of a size puts the one column of
+/// boxes over all the columns of that size.
+#[test]
+fn the_first_edit_keeps_one_column_under_a_narrow_maximum_width() {
+    let mut automatic = builtin::templates()
+        .iter()
+        .find(|t| t.id.as_str() == "boxed")
+        .unwrap()
+        .clone();
+    automatic.id = TemplateId::new("mine");
+    automatic.layout.mode = LayoutMode::MaxWidth;
+    automatic.layout.max_width_px = 400;
+    automatic.layout.stack_when_small = true;
+    (automatic.large, automatic.medium) = (None, None);
+    let settings = Settings::default();
+    stays(&automatic, &settings, 8.4);
+
+    let medium = settings.settled(&automatic, SizeClass::Medium);
+    let mut own = automatic.clone();
+    own.medium = Some(medium);
+    let widest = |template: &Template| {
+        let placed = layout::arrange(template, 76);
+        placed.iter().map(|p| p.rect.size.cols).max()
+    };
+    assert_eq!(widest(&own), widest(&automatic));
+}
+
+/// BH-start-53. Bug: with another font size the first edit counts other columns under a maximum
+/// width than the terminal has.
+#[test]
+fn the_first_edit_counts_the_cells_of_the_font() {
+    let mut automatic = template(vec![word("LEFT", (0, 0)), word("RIGHT", (60, 0))]);
+    automatic.layout.mode = LayoutMode::MaxWidth;
+    automatic.layout.max_width_px = 960;
+    let settings = Settings {
+        font_size: 20,
+        ..Settings::default()
+    };
+    stays(&automatic, &settings, 20.0 * CELL_ADVANCE);
+}
+
+/// Bug: under a maximum width, a picture of the large size that is made wider than the gap beside
+/// it counts its columns as those of 200, and is drawn at less than half its size.
+#[test]
+fn a_picture_keeps_its_size_beside_another_under_a_maximum_width() {
+    let sized = |id: &str, x| {
+        let mut art = picture("temple-full", (x, 0));
+        art.id = PieceId::new(id);
+        (art.width, art.height) = (30, 9);
+        if let PieceKind::Art { size, .. } = &mut art.kind {
+            *size = Some(ArtSize::new(30, 9));
+        }
+        art
+    };
+    let mut automatic = template(vec![sized("left", 0), sized("right", 36)]);
+    automatic.layout.mode = LayoutMode::MaxWidth;
+    automatic.layout.max_width_px = 720;
+    let mut own = stays(&automatic, &Settings::default(), 8.4);
+    let pieces = &mut own.large.as_mut().unwrap().pieces;
+    if let PieceKind::Art { size, .. } = &mut pieces[0].kind {
+        *size = Some(ArtSize::new(31, 9));
+    }
+    pieces[0].width = 31;
+    let placed = layout::arrange(&own, 200);
+    let left = placed.iter().find(|p| p.piece == PieceId::new("left"));
+    assert_eq!(left.unwrap().rect.size.cols, 31);
 }

@@ -76,12 +76,17 @@ fn area_of(layout: &Layout, columns: u16, cell_width: f32, design: u16) -> Area 
 /// Where the visible pieces of `template` go in a window `columns` wide, taking each at the size the
 /// template gives it. The pieces are those of the [`SizeClass`] of that width.
 pub fn arrange(template: &Template, columns: u16) -> Vec<Placed> {
-    arrange_narrowest(template, columns, DEFAULT_NARROWEST_BOX)
+    arrange_narrowest(template, columns, CELL_WIDTH, DEFAULT_NARROWEST_BOX)
 }
 
-/// [`arrange`] with `narrowest` as the narrowest text box.
-fn arrange_narrowest(template: &Template, columns: u16, narrowest: u16) -> Vec<Placed> {
-    place_narrowest(template, columns, CELL_WIDTH, narrowest, |piece, width| {
+/// [`arrange`] with cells of `cell_width` and `narrowest` as the narrowest text box.
+fn arrange_narrowest(
+    template: &Template,
+    columns: u16,
+    cell_width: f32,
+    narrowest: u16,
+) -> Vec<Placed> {
+    place_narrowest(template, columns, cell_width, narrowest, |piece, width| {
         let rows = match &piece.kind {
             PieceKind::Art { .. } => piece.height,
             PieceKind::Text(_) => design_rows(piece),
@@ -167,27 +172,41 @@ pub fn settled(
     theme_art: &ArtId,
     own_art: &[TextArt],
 ) -> Arrangement {
+    settled_at(template, size, narrowest, CELL_WIDTH, theme_art, own_art)
+}
+
+/// [`settled`] for a font whose cells are `cell_width` logical pixels wide.
+pub(crate) fn settled_at(
+    template: &Template,
+    size: SizeClass,
+    narrowest: u16,
+    cell_width: f32,
+    theme_art: &ArtId,
+    own_art: &[TextArt],
+) -> Arrangement {
     let columns = size.design_columns();
-    let room = area_of(&template.layout, columns, CELL_WIDTH, columns);
+    let room = area_of(&template.layout, columns, cell_width, columns);
     let mut own = Arrangement {
         layout: template.layout,
         pieces: template.pieces.clone(),
     };
-    own.layout.stack_when_small = false;
-    if room.stacked {
+    // One column under a maximum width is narrower than the size, and stays so.
+    let narrow = room.stacked && own.layout.mode == LayoutMode::MaxWidth;
+    own.layout.stack_when_small = narrow;
+    if room.stacked && !narrow {
         own.layout.mode = LayoutMode::Stacked;
     }
     // A stacked size starts at the left of the view and fills it.
-    let (left, width) = if room.stacked {
+    let (left, width) = if room.stacked && !narrow {
         (0, columns)
     } else {
         (room.left, room.width)
     };
     let large = size == SizeClass::Large;
     let placed = if large {
-        start::shown_at_large(template, narrowest, CELL_WIDTH, theme_art, own_art)
+        start::shown_at_large(template, narrowest, cell_width, theme_art, own_art)
     } else {
-        let placed = arrange_narrowest(template, columns, narrowest).into_iter();
+        let placed = arrange_narrowest(template, columns, cell_width, narrowest).into_iter();
         placed
             .map(|Placed { piece, rect }| start::Shown {
                 piece,
@@ -340,7 +359,11 @@ pub fn place_narrowest(
                 // A picture with a size of its own shrinks in proportion, so that the pictures
                 // beside each other stay so.
                 let resizes = matches!(piece.kind, PieceKind::Art { size: Some(_), .. });
-                let offered = if resizes && crowded(piece, &pieces, wide, design) {
+                // Under a maximum width, the columns of a large size's pictures are not those
+                // of its 200 columns: there is nothing to shrink them by.
+                let held =
+                    drawn == SizeClass::Large && arranged.layout.mode == LayoutMode::MaxWidth;
+                let offered = if resizes && !held && crowded(piece, &pieces, wide, design) {
                     scale(piece.width)
                 } else {
                     room
