@@ -26,6 +26,9 @@ pub enum ColorSlot {
 pub enum ThemeEdit {
     Name(String),
     Color(ColorSlot, Rgb),
+    /// A later colour of the drag that made the change before: one undo step with it, however
+    /// long the drag lasts.
+    DragColor(ColorSlot, Rgb),
     Template(TemplateId),
     Art(ArtId),
     Cursor(CursorStyle),

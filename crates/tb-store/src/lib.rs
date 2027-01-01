@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tb_core::change::Change;
+use tb_core::change::{Change, ThemeEdit};
 use tb_core::clock::Clock;
 use tb_core::id::{TemplateId, ThemeId};
 use tb_core::settings::Settings;
@@ -35,7 +35,8 @@ pub use crate::theme_file::{export_theme, import_theme};
 
 /// The most changes that can be undone.
 const MAX_UNDO: usize = 80;
-/// Changes of one kind to one target closer together than this are one undo step.
+/// Changes of one kind to one target closer together than this are one undo step, as are all
+/// of one drag.
 const MERGE_WITHIN: Duration = Duration::from_millis(800);
 
 /// Why `Store::open` started with defaults, for everything (BR-set-09) or for what is in use.
@@ -210,9 +211,12 @@ impl Store {
 
         let now = self.clock.now();
         let key = edit::merge_key(&change, &applied);
+        // A drag joins the change it began with, however long it was held still.
+        let dragging = matches!(change, Change::EditTheme(_, ThemeEdit::DragColor(..)));
         let joins = matches!(
             (&self.last, &key),
-            (Some((last, at)), Some(key)) if last == key && now.saturating_sub(*at) < MERGE_WITHIN
+            (Some((last, at)), Some(key))
+                if last == key && (dragging || now.saturating_sub(*at) < MERGE_WITHIN)
         );
         let after = self.state.clone();
         match self.undo.back_mut() {
