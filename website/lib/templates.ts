@@ -16,7 +16,7 @@ export const TEMPLATES = [
   {"id":"big-temple","name":"Big temple","note":"The largest temple over two boxes.","moves":false,"boxes":["System","Session"]},
   {"id":"big-wordmark","name":"Big wordmark","note":"The name in large letters over the facts.","moves":false,"boxes":[]},
   {"id":"dashboard","name":"Dashboard","note":"Four boxes of everything the start screen can tell.","moves":false,"boxes":["System","Hardware","Session","Today"]},
-  {"id":"magazine","name":"Magazine","note":"Pictures and boxes change sides half way down.","moves":true,"boxes":["Today","Commands","Keys","System","Load"]},
+  {"id":"magazine","name":"Magazine","note":"Four pictures in a grid beside a column of boxes.","moves":true,"boxes":["System","Load"]},
   {"id":"side-left","name":"Art left","note":"The picture with the facts at its right.","moves":false,"boxes":[]},
   {"id":"side-right","name":"Art right","note":"The facts first, the picture at their right.","moves":false,"boxes":[]},
   {"id":"center-top","name":"Above, centred","note":"The text centred under the picture.","moves":false,"boxes":[]},
