@@ -2,6 +2,29 @@
 
 0.4.0 is the first version you can download. Versions 0.1.0 to 0.3.0 are steps on the way to it and were not released.
 
+## 1.2.0
+
+A start screen made for big windows, a colour picker, and a library that keeps up with you.
+
+### Added
+
+- A fourth window size, Large, from 160 columns on. The 17 bigger built-in templates have their own Large layout, with larger text boxes beside larger pictures; the others get one worked out from Wide. Every size can be edited in Settings, Layout.
+- Settings, Layout, As in this window: shows the start screen laid out as in the open window, with sample values in its text.
+- A colour picker for theme colours and the cursor colour: a field and a hue strip, the hex value, the old colour beside the new one, the colours of the theme and the last ones used. It works with the keyboard.
+
+### Changed
+
+- In a large window with few rows, pictures get lower first, and lettering gets smaller instead of being cut. Where pieces would still be left out, the Wide size is shown if it leaves out fewer.
+- In a window of 160 columns or more, Settings, Layout opens on Large.
+- One drag of a colour is one undo step, and Esc goes back to the old colour.
+
+### Fixed
+
+- In `/plugins`, `/mcp` and `/skills`, a change no longer waits behind lists that are still loading, and the screen counts the seconds of what runs.
+- Cancel stops only the change it names. The lists of other agents stay (#136).
+- After a change, the list shows the new state at once, and an older, slow answer no longer replaces it.
+- Large lettering made of blocks keeps straight edges when it is resized.
+
 ## 1.1.0
 
 Text art fills a wide window.

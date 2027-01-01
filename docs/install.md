@@ -4,13 +4,13 @@ Download a file from the [releases page](https://github.com/imhasnainizhar/templ
 
 | System | File |
 |---|---|
-| Linux x86_64 | `templebash-1.1.0-linux-x86_64.tar.gz` |
-| Debian and Ubuntu x86_64 | `templebash_1.1.0_amd64.deb` |
-| Linux x86_64, without installing | `templebash-1.1.0-x86_64.AppImage` |
-| Windows 10 22H2 or later, x86_64 | `templebash-1.1.0-windows-x86_64-setup.exe` |
-| Windows, without installing | `templebash-1.1.0-windows-x86_64.zip` |
-| macOS 13 or later, Apple silicon and Intel | `templebash-1.1.0-macos-universal.dmg` |
-| macOS, plain zip | `templebash-1.1.0-macos-universal.zip` |
+| Linux x86_64 | `templebash-1.2.0-linux-x86_64.tar.gz` |
+| Debian and Ubuntu x86_64 | `templebash_1.2.0_amd64.deb` |
+| Linux x86_64, without installing | `templebash-1.2.0-x86_64.AppImage` |
+| Windows 10 22H2 or later, x86_64 | `templebash-1.2.0-windows-x86_64-setup.exe` |
+| Windows, without installing | `templebash-1.2.0-windows-x86_64.zip` |
+| macOS 13 or later, Apple silicon and Intel | `templebash-1.2.0-macos-universal.dmg` |
+| macOS, plain zip | `templebash-1.2.0-macos-universal.zip` |
 
 **The files are not signed by a paid certificate.** Windows and macOS cannot tell who made them, and warn you the first time. [Check your download](#check-your-download) first.
 
@@ -21,8 +21,8 @@ You need X11 or Wayland. The release notes name the oldest glibc version the fil
 With the `.tar.gz`, these commands install templebash for your user only, under `~/.local`, and add it to your app menu:
 
 ```sh
-tar -xzf templebash-1.1.0-linux-x86_64.tar.gz
-cd templebash-1.1.0-linux-x86_64
+tar -xzf templebash-1.2.0-linux-x86_64.tar.gz
+cd templebash-1.2.0-linux-x86_64
 ./install.sh
 ```
 
@@ -31,14 +31,14 @@ To try it without installing, run `./templebash` in that folder. To remove an in
 With the `.deb`:
 
 ```sh
-sudo apt install ./templebash_1.1.0_amd64.deb
+sudo apt install ./templebash_1.2.0_amd64.deb
 ```
 
 The AppImage is one file that runs without installing:
 
 ```sh
-chmod +x templebash-1.1.0-x86_64.AppImage
-./templebash-1.1.0-x86_64.AppImage
+chmod +x templebash-1.2.0-x86_64.AppImage
+./templebash-1.2.0-x86_64.AppImage
 ```
 
 It uses FUSE, through the `fusermount` or `fusermount3` command. If it reports that it cannot mount, install your system's FUSE package, or add `--appimage-extract-and-run` to the second command. To remove it, delete the file.
@@ -48,7 +48,7 @@ The licence notices of the runtime in the AppImage are inside it, at `usr/share/
 ## Windows
 
 1. For Linux commands, install [Git for Windows](https://git-scm.com/download/win) first.
-2. Run `templebash-1.1.0-windows-x86_64-setup.exe`.
+2. Run `templebash-1.2.0-windows-x86_64-setup.exe`.
 3. When Windows says **Windows protected your PC**, choose **More info**, then **Run anyway**.
 4. Open templebash from the Start menu.
 
@@ -84,7 +84,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 On Windows, in PowerShell, compare the output with the line for your file in `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\templebash-1.1.0-windows-x86_64-setup.exe -Algorithm SHA256
+Get-FileHash .\templebash-1.2.0-windows-x86_64-setup.exe -Algorithm SHA256
 ```
 
 ## Build from source

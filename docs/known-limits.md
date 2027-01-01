@@ -1,4 +1,4 @@
-# Known limits of 1.1.0
+# Known limits of 1.2.0
 
 - The files are unsigned, so Windows and macOS warn you.
 - Windows has not been tried by hand yet. Only the automatic tests run there. Linux and macOS were tried by hand with 1.0.0-beta.3.
@@ -53,3 +53,4 @@
 - Your own copy of a built-in template that crops a picture keeps that crop as it is in a narrow window.
 - The canvas in Settings shows each size at the width it is designed for, so how far a picture grows in a wide window shows only in the window itself.
 - Version 1.0.0 and older drop **Pictures too tall** and **Widest** from the settings file when they save it.
+- Version 1.1.0 does not show a template of yours that has its own Large size, but keeps it in the settings file.
