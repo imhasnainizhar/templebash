@@ -2,6 +2,7 @@
 //! template, drawn where [`crate::layout`] puts them.
 
 mod pictures;
+mod view;
 
 use std::collections::HashMap;
 
@@ -18,6 +19,7 @@ use crate::template::{
 
 use pictures::{Base, grown, widest};
 pub use pictures::{cropped, fit_readable, may_crop};
+pub use view::{InView, in_view, size_in_view};
 
 /// The second cell of a wide character.
 pub const WIDE_REST: char = '\0';

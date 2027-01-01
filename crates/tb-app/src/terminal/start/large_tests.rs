@@ -6,10 +6,10 @@ use std::path::Path;
 use tb_core::builtin;
 use tb_core::geom::GridSize;
 use tb_core::settings::Settings;
-use tb_core::start::{CommandValues, Screen};
+use tb_core::start::{CommandValues, Screen, in_view};
 use tb_core::template::Template;
 
-use super::{ansi, composer, in_view};
+use super::{ansi, composer};
 
 /// Bug: Settings composes the large size another way than the terminal, so that pictures are placed
 /// or sized differently there, before the first edit or after it.
@@ -48,7 +48,7 @@ fn left_out(template: &Template, columns: u16, rows: u16) -> usize {
         values: &values,
         time_ms: 0,
     };
-    in_view(&screen, &values, &commands, &commands, 24).1
+    in_view(&screen, &values, &commands, &commands, 24).left_out
 }
 
 /// BH-start-55. Bug: in a large window with few rows a built-in template loses its picture or its
