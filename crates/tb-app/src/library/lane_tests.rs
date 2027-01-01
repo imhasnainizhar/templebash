@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use tb_plugins::{Claude, Codex, Limits, Listing, PluginAction, PluginAdapter, Tool};
 
-use super::{Change, Job, Runner, Tools, Update};
+use super::{Change, Changes, Job, Runner, Tools, Update};
 
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tb-app-lane-{}-{name}", std::process::id()));
@@ -120,16 +120,18 @@ if [ -e '{1}' ]; then echo '[{{"id":"notes@shop","enabled":false}}]'; else echo 
 fn cancelling_a_change_leaves_the_lists_being_read() {
     let dir = folder("keep");
     let listing = dir.join("listing");
-    let script = format!(
+    let codex = format!(
         r#"#!/bin/sh
-if [ "$3" = --available ]; then : > '{0}'; sleep 1; echo '{{"installed":[],"available":[]}}'; exit 0; fi
-if [ "$2" = disable ]; then exec sleep 30; fi
-echo '[{{"id":"notes@shop","enabled":true}}]'
+: > '{0}'; sleep 1; echo '{{"installed":[],"available":[]}}'
 "#,
         listing.display()
     );
-    let mut runner = runner(&dir, &script);
-    runner.push(Job::ListCatalog(Tool::Claude));
+    let claude = r#"#!/bin/sh
+if [ "$2" = disable ]; then exec sleep 30; fi
+echo '[{"id":"notes@shop","enabled":true}]'
+"#;
+    let mut runner = runner_with(&dir, claude, &codex);
+    runner.push(Job::ListCatalog(Tool::Codex));
     wait_for(&listing);
     runner.push(turn_off());
     thread::sleep(Duration::from_millis(200));
@@ -173,4 +175,66 @@ if [ -e '{0}' ]; then echo '[{{"id":"notes@shop","enabled":false}}]'; else echo 
         panic!("{all:?}");
     };
     assert!(!rows[0].enabled, "{rows:?}");
+}
+
+// Bug: after a change, its own agent's list from before it holds up the new one, and is shown as
+// though it were the new one.
+#[test]
+fn a_list_from_before_a_change_holds_up_nothing_and_is_not_shown() {
+    let dir = folder("same");
+    let (listing, off) = (dir.join("listing"), dir.join("off"));
+    // Only the first list hangs: the one asked for before the change.
+    let script = format!(
+        r#"#!/bin/sh
+if [ "$2" = disable ]; then : > '{1}'; exit 0; fi
+if [ ! -e '{0}' ]; then : > '{0}'; exec sleep 30; fi
+if [ -e '{1}' ]; then echo '[{{"id":"notes@shop","enabled":false}}]'; else echo '[{{"id":"notes@shop","enabled":true}}]'; fi
+"#,
+        listing.display(),
+        off.display()
+    );
+    let mut runner = runner(&dir, &script);
+    runner.push(Job::ListPlugins(Tool::Claude));
+    wait_for(&listing);
+    runner.push(turn_off());
+    let done = answers(&mut runner, |all| !all.is_empty());
+    assert!(matches!(&done[..], [Update::Done { .. }]), "{done:?}");
+
+    // What the screen asks for when the change has answered.
+    runner.push(Job::ListPlugins(Tool::Claude));
+    let mut all = answers(&mut runner, |all| !all.is_empty());
+    thread::sleep(Duration::from_millis(500));
+    all.extend(runner.answers());
+    let [Update::Installed(Tool::Claude, Ok(Listing::Plugins(rows)))] = &all[..] else {
+        panic!("{all:?}");
+    };
+    assert!(!rows[0].enabled, "{rows:?}");
+}
+
+// Bug: with the confirming list hung, Cancel does nothing and no other change can start.
+#[test]
+fn a_hung_confirmation_gives_the_permit_back_and_can_be_cancelled() {
+    let dir = folder("confirm");
+    let (off, confirming) = (dir.join("off"), dir.join("confirming"));
+    let script = format!(
+        r#"#!/bin/sh
+if [ "$2" = disable ]; then : > '{0}'; exit 0; fi
+if [ -e '{0}' ]; then : > '{1}'; exec sleep 30; fi
+echo '[{{"id":"notes@shop","enabled":true}}]'
+"#,
+        off.display(),
+        confirming.display()
+    );
+    let mut runner = runner(&dir, &script);
+    let changes = Changes::default();
+    runner.push_holding(turn_off(), changes.take());
+    wait_for(&confirming);
+    assert!(changes.take().is_some(), "another change cannot start");
+
+    runner.push(Job::Cancel);
+    let all = answers(&mut runner, |all| !all.is_empty());
+    assert!(
+        matches!(&all[..], [Update::Done { results, .. }] if results[0].1.is_err()),
+        "{all:?}"
+    );
 }

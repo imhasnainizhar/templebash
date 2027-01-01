@@ -40,8 +40,12 @@ impl Library {
         match event.key {
             Key::Escape => return self.back(),
             Key::Char('c') if event.mods.contains(Modifiers::CTRL) && typed(event).is_none() => {
-                if self.busy.is_some() {
-                    self.jobs.push(Job::Cancel);
+                if let Some(busy) = &self.busy {
+                    let cancel = match busy.is_change() {
+                        true => Job::Cancel,
+                        false => Job::CancelLook,
+                    };
+                    self.jobs.push(cancel);
                 }
             }
             // A held key must not walk through a question.

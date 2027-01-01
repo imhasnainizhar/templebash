@@ -90,8 +90,10 @@ pub enum Job {
     SignIn,
     /// Run `mcp_login(tool, name)` in a new tab (BH-mcp-08).
     McpSignIn(Tool, String),
-    /// Stop what is running. What was cancelled still answers.
+    /// Stop the change that is running. What was cancelled still answers.
     Cancel,
+    /// Stop the check or the fetch that is running. What was cancelled still answers.
+    CancelLook,
 }
 
 /// What is changed.
