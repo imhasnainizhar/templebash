@@ -3,6 +3,7 @@ import { Dock } from '../components/dock.tsx';
 import { DownloadLink } from '../components/download-link.tsx';
 import { GitHubLink } from '../components/github-link.tsx';
 import { Logo } from '../components/logo.tsx';
+import { PageScrollbar } from '../components/scroll.tsx';
 import { Stills } from '../components/stills.tsx';
 import { TerminalProvider } from '../components/terminal.tsx';
 import { getDownloads, getStars } from '../lib/github.ts';
@@ -95,6 +96,7 @@ export default async function Page() {
         </main>
 
         <Dock downloads={downloads} />
+        <PageScrollbar />
       </div>
     </TerminalProvider>
   );

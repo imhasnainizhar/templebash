@@ -6,6 +6,7 @@ import type { Downloads } from '../lib/release.ts';
 import { PALETTES } from '../lib/themes.ts';
 import { DownloadLink } from './download-link.tsx';
 import { Printout } from './printout.tsx';
+import { ScrollArea } from './scroll.tsx';
 import { ShellPrompt } from './shell-prompt.tsx';
 import { useTerminal } from './terminal.tsx';
 
@@ -35,6 +36,11 @@ export function Dock({ downloads }: { downloads: Downloads }) {
     const next = { caret: element.selectionStart ?? element.value.length, scroll: element.scrollLeft };
     setView((now) => (now.caret === next.caret && now.scroll === next.scroll ? now : next));
   }
+
+  // The highlighted row stays in view when the menu is too short for all of them.
+  useEffect(() => {
+    if (open) document.getElementById(`tb-opt-${picked}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, picked]);
 
   // A value set by the page leaves the caret at its end.
   useEffect(sync, [input]);
@@ -116,7 +122,7 @@ export function Dock({ downloads }: { downloads: Downloads }) {
         </p>
       </div>
 
-      <div className="keys" role="group" aria-label="Commands">
+      <ScrollArea axis="x" className="keys" contentClassName="keys-row" role="group" aria-label="Commands">
         <button type="button" onClick={() => terminal.run('/theme')}>
           /theme
         </button>
@@ -127,34 +133,36 @@ export function Dock({ downloads }: { downloads: Downloads }) {
         <button type="button" aria-label="All commands" onClick={toggleMenu}>
           /
         </button>
-      </div>
+      </ScrollArea>
 
       <div className="line">
         {open && (
           <div className="menu">
             <h2>{menu.title}</h2>
-            <ul id="tb-menu" role="listbox" aria-label={menu.title}>
-              {menu.rows.map((row, index) => (
-                <li role="presentation" key={row.command}>
-                  <button
-                    type="button"
-                    role="option"
-                    id={`tb-opt-${index}`}
-                    tabIndex={-1}
-                    aria-selected={index === picked}
-                    onMouseDown={keepFocus}
-                    onMouseMove={() => index !== selected && terminal.select(index)}
-                    onClick={() => run(row.command)}
-                  >
-                    <b>{row.command}</b>
-                    <span>{row.text}</span>
-                    <i aria-hidden="true" style={row.theme && { color: PALETTES[row.theme].acc }}>
-                      {row.theme && '██'}
-                    </i>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <ScrollArea className="menu-scroll">
+              <ul id="tb-menu" role="listbox" aria-label={menu.title}>
+                {menu.rows.map((row, index) => (
+                  <li role="presentation" key={row.command}>
+                    <button
+                      type="button"
+                      role="option"
+                      id={`tb-opt-${index}`}
+                      tabIndex={-1}
+                      aria-selected={index === picked}
+                      onMouseDown={keepFocus}
+                      onMouseMove={() => index !== selected && terminal.select(index)}
+                      onClick={() => run(row.command)}
+                    >
+                      <b>{row.command}</b>
+                      <span>{row.text}</span>
+                      <i aria-hidden="true" style={row.theme && { color: PALETTES[row.theme].acc }}>
+                        {row.theme && '██'}
+                      </i>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
             <div className="foot">
               <span className="hints">
                 <b>enter</b> run{' '}

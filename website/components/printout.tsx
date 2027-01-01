@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { INSTALL_URL } from '../lib/links.ts';
 import { detectSystem, formatSize, rowsFor, type Downloads } from '../lib/release.ts';
 import { SYSTEM_NAMES } from '../lib/system.ts';
+import { ScrollArea } from './scroll.tsx';
 import { ShellPrompt } from './shell-prompt.tsx';
 import { useTerminal, type Printout as Print } from './terminal.tsx';
 
@@ -33,7 +34,14 @@ function Table({ downloads, print }: { downloads: Downloads; print: Print }) {
   });
 
   return (
-    <section ref={printoutElement} className="printout" tabIndex={-1} aria-labelledby="h-download">
+    <ScrollArea
+      ref={printoutElement}
+      className="printout"
+      contentClassName="printout-content"
+      role="region"
+      tabIndex={-1}
+      aria-labelledby="h-download"
+    >
       <p className="echo">
         <ShellPrompt />
         {print.only ? `/download ${print.only}` : '/download'}
@@ -43,50 +51,52 @@ function Table({ downloads, print }: { downloads: Downloads; print: Print }) {
         <button type="button" className="shut" aria-label="Close the download table" onClick={closePrintout}>
           <b>esc</b> close
         </button>
-        <table role="table">
-          <caption className="sr">Files of {name}</caption>
-          <thead role="rowgroup">
-            <tr role="row">
-              <th role="columnheader" scope="col" className="os">
-                System
-              </th>
-              <th role="columnheader" scope="col" className="file">
-                File
-              </th>
-              <th role="columnheader" scope="col" className="size">
-                Size
-              </th>
-              <th className="go" aria-hidden="true">
-                Link
-              </th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {rowsFor(downloads, print.only, own).map((row) => (
-              <tr role="row" key={`${row.system} ${row.file}`} className={row.system === own ? 'own' : undefined}>
-                <td role="cell" className="os">
-                  <span className="mark" aria-hidden="true">
-                    {row.system === own ? '›' : ' '}
-                  </span>
-                  {SYSTEM_NAMES[row.system]}
-                  {row.system === own && <span className="sr">, your system</span>}
-                </td>
-                <td role="cell" className="file">
-                  <a href={row.url}>{row.file}</a>
-                </td>
-                <td role="cell" className="size">
-                  {row.size !== null && formatSize(row.size)}
-                </td>
-                {/* A second way to the same file for the pointer only, so it is hidden from the rest. */}
-                <td className="go" aria-hidden="true">
-                  <a href={row.url} tabIndex={-1}>
-                    ↓
-                  </a>
-                </td>
+        <ScrollArea axis="x" className="table-scroll">
+          <table role="table">
+            <caption className="sr">Files of {name}</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" className="os">
+                  System
+                </th>
+                <th role="columnheader" scope="col" className="file">
+                  File
+                </th>
+                <th role="columnheader" scope="col" className="size">
+                  Size
+                </th>
+                <th className="go" aria-hidden="true">
+                  Link
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody role="rowgroup">
+              {rowsFor(downloads, print.only, own).map((row) => (
+                <tr role="row" key={`${row.system} ${row.file}`} className={row.system === own ? 'own' : undefined}>
+                  <td role="cell" className="os">
+                    <span className="mark" aria-hidden="true">
+                      {row.system === own ? '›' : ' '}
+                    </span>
+                    {SYSTEM_NAMES[row.system]}
+                    {row.system === own && <span className="sr">, your system</span>}
+                  </td>
+                  <td role="cell" className="file">
+                    <a href={row.url}>{row.file}</a>
+                  </td>
+                  <td role="cell" className="size">
+                    {row.size !== null && formatSize(row.size)}
+                  </td>
+                  {/* A second way to the same file for the pointer only, so it is hidden from the rest. */}
+                  <td className="go" aria-hidden="true">
+                    <a href={row.url} tabIndex={-1}>
+                      ↓
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollArea>
         {downloads.sums && (
           <p className="sums">
             checksums: <a href={downloads.sums.url}>{downloads.sums.file}</a>
@@ -96,6 +106,6 @@ function Table({ downloads, print }: { downloads: Downloads; print: Print }) {
       <p className="unsigned">
         The files are not signed, so Windows and macOS warn you the first time. <a href={INSTALL_URL}>How to install</a>
       </p>
-    </section>
+    </ScrollArea>
   );
 }
