@@ -58,17 +58,17 @@ It knows Claude Code, Codex, Gemini CLI, Antigravity, Copilot CLI, Grok, Devin a
 
 ## Install
 
-**1.1.0 is the latest release.** Automatic tests run on Linux, Windows and macOS. Windows has not been tried by hand yet, and Linux and macOS were last tried by hand with the third beta. Read the [known limits](docs/known-limits.md) before you rely on it.
+**1.2.0 is the latest release.** Automatic tests run on Linux, Windows and macOS. Windows has not been tried by hand yet, and Linux and macOS were last tried by hand with the third beta. Read the [known limits](docs/known-limits.md) before you rely on it.
 
 Download a file from the [releases page](https://github.com/imhasnainizhar/templebash/releases).
 
 | System | File | To install |
 |---|---|---|
-| Debian and Ubuntu | `templebash_1.1.0_amd64.deb` | `sudo apt install ./templebash_1.1.0_amd64.deb` |
-| Other Linux, x86_64 | `templebash-1.1.0-linux-x86_64.tar.gz` | Extract it and run `./install.sh`. |
-| Linux x86_64, without installing | `templebash-1.1.0-x86_64.AppImage` | `chmod +x` the file, then run it. |
-| Windows 10 22H2 or later | `templebash-1.1.0-windows-x86_64-setup.exe` | Run it. For Linux commands, install [Git for Windows](https://git-scm.com/download/win) first. |
-| macOS 13 or later | `templebash-1.1.0-macos-universal.dmg` | Open it and drag templebash onto **Applications**. |
+| Debian and Ubuntu | `templebash_1.2.0_amd64.deb` | `sudo apt install ./templebash_1.2.0_amd64.deb` |
+| Other Linux, x86_64 | `templebash-1.2.0-linux-x86_64.tar.gz` | Extract it and run `./install.sh`. |
+| Linux x86_64, without installing | `templebash-1.2.0-x86_64.AppImage` | `chmod +x` the file, then run it. |
+| Windows 10 22H2 or later | `templebash-1.2.0-windows-x86_64-setup.exe` | Run it. For Linux commands, install [Git for Windows](https://git-scm.com/download/win) first. |
+| macOS 13 or later | `templebash-1.2.0-macos-universal.dmg` | Open it and drag templebash onto **Applications**. |
 
 Windows and macOS warn you the first time, because the files are not signed. [Install, check and remove](docs/install.md) shows how to check your download, open it anyway, run it without installing, and build it from source.
 
