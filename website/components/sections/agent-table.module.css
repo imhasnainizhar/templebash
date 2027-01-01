@@ -1,0 +1,32 @@
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.table th, .table td { padding: 0 var(--c); text-align: left; vertical-align: middle; font-weight: 400; }
+.table thead th { height: 47px; border-bottom: 1px solid var(--faint); color: var(--dim); }
+.agent { width: calc(var(--c) * 15); }
+.mcp { width: calc(var(--c) * 14); }
+.skills { width: calc(var(--c) * 12); }
+.row { height: 48px; }
+.row th { font-weight: 700; }
+.table .group th { height: 72px; vertical-align: bottom; border-top: 1px solid var(--faint); color: var(--dim); text-wrap: pretty; }
+.row:hover { background: var(--bg2); }
+.yes { color: var(--acc); }
+.there { color: var(--dim); }
+
+:global(.tb) .notes { border-top: 1px solid var(--faint); padding-top: 11px; color: var(--dim); }
+.notes li { padding: 0 var(--c); max-width: calc(var(--c) * 74); text-wrap: pretty; }
+.notes li + li { margin-top: 12px; }
+.notes a { text-decoration: underline; text-underline-offset: 4px; color: var(--acc); white-space: nowrap; }
+
+@media (max-width: 699px) {
+  .table, .table tbody { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tr { display: block; }
+  .table .group th { display: block; height: auto; padding: 24px 0 12px; border-top: 0; }
+  .row { height: auto; padding: 11px 0; border-top: 1px solid var(--faint); }
+  .row th { display: block; color: var(--acc); }
+  .row td { display: grid; grid-template-columns: calc(var(--c) * 13) minmax(0, 1fr); column-gap: var(--c); }
+  .row td::before { content: attr(data-label); color: var(--dim); }
+  .row:hover { background: none; }
+  .row th, .row td { padding: 0; }
+  .notes li { padding: 0; }
+  .notes a { display: inline-block; line-height: 44px; margin: -10px 0; }
+}
