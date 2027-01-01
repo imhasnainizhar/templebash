@@ -1,5 +1,6 @@
-//! Runs a screen's jobs on a thread of their own, in order, so that the window never waits for a
-//! tool. The only part of the library with a thread.
+//! Runs a screen's jobs off the window's thread, so that the window never waits for a tool:
+//! reads on one thread and changes on another, each in order, so that a change never waits for a
+//! list. The only part of the library with threads.
 
 use std::io;
 use std::path::PathBuf;
@@ -131,15 +132,62 @@ impl Stop {
     }
 }
 
-/// A job, what stops it, and the permit it holds until it has ended.
-type Work = (Job, Stop, Option<Permit>);
+/// A job, what stops it, and what it holds until it has ended.
+type Work = (Job, Stop, Held);
+/// A change's: the app's permit, and the mark that the runner has one to do.
+type Held = (Option<Permit>, Option<Arc<()>>);
 
-pub struct Runner {
+/// The jobs of one thread.
+struct Lane {
     /// `None` once no more is to run.
     send: Option<Sender<Work>>,
-    got: Receiver<Update>,
     /// One for the jobs before each cancel; the last is for the jobs to come.
     stops: Vec<Stop>,
+}
+
+impl Lane {
+    fn new(
+        name: &str,
+        tools: Tools,
+        folder: Option<PathBuf>,
+        answer: Sender<Update>,
+        wake: impl Fn() + Send + 'static,
+    ) -> io::Result<Self> {
+        let (send, jobs) = mpsc::channel();
+        thread::Builder::new()
+            .name(name.into())
+            .spawn(move || work(&tools, folder.as_deref(), &jobs, &answer, &wake))?;
+        Ok(Self {
+            send: Some(send),
+            stops: vec![Stop::default()],
+        })
+    }
+
+    fn push(&self, job: Job, held: Held) {
+        if let (Some(send), Some(stop)) = (&self.send, self.stops.last()) {
+            // Fails only if the thread is gone, and then nothing answers.
+            let _ = send.send((job, stop.clone(), held));
+        }
+    }
+
+    /// Stops what runs and waits here.
+    fn cancel(&mut self) {
+        self.stops.iter().for_each(Stop::stop);
+        self.stops.push(Stop::default());
+    }
+
+    fn close(&mut self) {
+        self.send = None;
+        self.stops.iter().for_each(Stop::end);
+    }
+}
+
+pub struct Runner {
+    reads: Lane,
+    changes: Lane,
+    got: Receiver<Update>,
+    /// Each change that has not ended holds a clone.
+    changing: Arc<()>,
     finished: bool,
 }
 
@@ -150,21 +198,26 @@ impl Runner {
         folder: Option<PathBuf>,
         wake: impl Fn() + Send + 'static,
     ) -> io::Result<Self> {
-        let (send, jobs) = mpsc::channel();
         let (answer, got) = mpsc::channel();
-        thread::Builder::new()
-            .name("plugins".into())
-            .spawn(move || work(&tools, folder.as_deref(), &jobs, &answer, &wake))?;
+        // One caller at a time: `wake` need not be safe to call from two threads.
+        let wake = Arc::new(Mutex::new(wake));
+        let lane = |name, answer| {
+            let wake = Arc::clone(&wake);
+            let wake = move || wake.lock().unwrap_or_else(PoisonError::into_inner)();
+            Lane::new(name, tools.clone(), folder.clone(), answer, wake)
+        };
         Ok(Self {
-            send: Some(send),
+            reads: lane("plugin-lists", answer.clone())?,
+            changes: lane("plugin-changes", answer)?,
             got,
-            stops: vec![Stop::default()],
+            changing: Arc::new(()),
             finished: false,
         })
     }
 
-    /// Runs `job` after those before it. [`Job::Cancel`] stops them now; each still answers.
-    /// What only the window can do, such as opening a tab, is not for here.
+    /// Runs a read after the reads before it, and a change after the changes. [`Job::Cancel`]
+    /// stops the changes, or the reads when there is no change; each still answers. What only
+    /// the window can do, such as opening a tab, is not for here.
     pub fn push(&mut self, job: Job) {
         self.push_holding(job, None);
     }
@@ -172,12 +225,15 @@ impl Runner {
     /// [`Runner::push`] for a change: `permit` is given back when it has ended, also when
     /// nobody takes its answer.
     pub fn push_holding(&mut self, job: Job, permit: Option<Permit>) {
-        if job == Job::Cancel {
-            self.stops.iter().for_each(Stop::stop);
-            self.stops.push(Stop::default());
-        } else if let (Some(send), Some(stop)) = (&self.send, self.stops.last()) {
-            // Fails only if the thread is gone, and then nothing answers.
-            let _ = send.send((job, stop.clone(), permit));
+        match job {
+            // The lists being read stay wanted when it is a change that is given up.
+            Job::Cancel if Arc::strong_count(&self.changing) > 1 => self.changes.cancel(),
+            Job::Cancel => self.reads.cancel(),
+            Job::Change { .. } | Job::Skill(_) => {
+                let mark = Arc::clone(&self.changing);
+                self.changes.push(job, (permit, Some(mark)));
+            }
+            job => self.reads.push(job, (permit, None)),
         }
     }
 
@@ -199,16 +255,16 @@ impl Runner {
 
     /// Ends everything that runs or waits, without waiting for it. Nothing more is run.
     pub fn close(&mut self) {
-        self.send = None;
-        self.stops.iter().for_each(Stop::end);
+        self.reads.close();
+        self.changes.close();
     }
 
     /// Whether [`Runner::close`] was called.
     pub fn closed(&self) -> bool {
-        self.send.is_none()
+        self.reads.send.is_none()
     }
 
-    /// The thread has ended, as [`Runner::answers`] found.
+    /// The threads have ended, as [`Runner::answers`] found.
     pub fn finished(&self) -> bool {
         self.finished
     }
@@ -220,7 +276,7 @@ impl Drop for Runner {
     fn drop(&mut self) {
         self.close();
         let deadline = Instant::now() + STOP_WAIT;
-        // The thread hangs up when it ends, which is after it has killed the command.
+        // Each thread hangs up when it ends, which is after it has killed its command.
         while self
             .got
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
@@ -278,7 +334,7 @@ fn work(
     wake: &dyn Fn(),
 ) {
     let mut made = Made::default();
-    for (job, stop, permit) in jobs {
+    for (job, stop, held) in jobs {
         if !Arc::ptr_eq(&made.stop.0, &stop.0) {
             made = Made {
                 stop,
@@ -287,7 +343,7 @@ fn work(
         }
         let update = carry_out(&mut made, tools, folder, job);
         // Before the answer: whoever reads it may start the next change.
-        drop(permit);
+        drop(held);
         let Some(update) = update else {
             continue;
         };

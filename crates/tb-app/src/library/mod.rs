@@ -14,6 +14,8 @@ mod jobs_tests;
 mod json_step;
 #[cfg(test)]
 mod json_tests;
+#[cfg(all(test, unix))]
+mod lane_tests;
 #[cfg(test)]
 mod review_tests;
 #[cfg(test)]
