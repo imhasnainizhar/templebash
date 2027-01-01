@@ -1,4 +1,4 @@
-Rev: 12 | Updated: 2027-01-01
+Rev: 13 | Updated: 2027-01-02
 
 # Start screen, text art, themes (U-03, U-13, U-15, U-17, U-19 to U-22, U-28, U-40 to U-42, U-57, U-60, U-72 to U-83, U-87, U-89, U-94 to U-97)
 
@@ -56,4 +56,4 @@ Rev: 12 | Updated: 2027-01-01
 - BH-start-52 The sea of Lighthouse watch goes from edge to edge in every size. (U-122)
 - BH-start-53 The large size is designed for 200 columns by 56 rows. A large size the user has not edited is automatic: it looks just as the wide size looks when its pictures grow in that window (BH-start-48 to 51), so nothing changes with the update. Its first edit starts from that look at 200 by 56. (U-125, U-126)
 - BH-start-54 The 17 built-in templates before the basic ones are arranged by hand for large: the same structure as their wide size, with text boxes that are larger too, so that they balance the pictures. At 200 by 56 nothing is left out and the prompt keeps its six rows. The 11 basic ones are automatic. Copies people made stay as they are. (U-124, U-126)
-- BH-start-55 In a large window with fewer rows than an edited or built-in large size needs, its pictures get lower first, cropped around their best point; only then is a piece left out. ASSUMED 2027-01-01
+- BH-start-55 In a large window with fewer rows than an edited or built-in large size needs, its pictures get lower first, cropped around their best point, also within a crop of the user; where the size is set to never crop, they get smaller in proportion instead. If a piece would still be left out, the wide size is shown in its place, with its pictures growing as BH-start-48 says, as long as that leaves out fewer pieces. ASSUMED 2027-01-02
