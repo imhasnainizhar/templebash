@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use tb_core::builtin;
-use tb_core::change::ColorSlot;
+use tb_core::change::{ColorGroup, ColorSlot};
 use tb_core::color::Rgb;
 use tb_core::id::{ArtId, TemplateId, ThemeId};
 use tb_core::theme::{CursorShape, CursorStyle, Theme, ThemeColors};
@@ -74,6 +74,19 @@ pub(crate) fn follow(c: &mut ThemeColors, edited: ColorSlot) {
     }
     if edited == ColorSlot::Accent {
         c.settings_accent = settings_accent(c.accent);
+    }
+}
+
+/// Puts back what [`follow`] works out from `edited`.
+pub(crate) fn follow_back(c: &mut ThemeColors, edited: ColorSlot, was: &ColorGroup) {
+    if matches!(edited, ColorSlot::Background | ColorSlot::Text) {
+        (c.surface, c.surface_high) = (was.surface, was.surface_high);
+    }
+    if matches!(edited, ColorSlot::Background | ColorSlot::Accent) {
+        c.accent_text = was.accent_text;
+    }
+    if edited == ColorSlot::Accent {
+        c.settings_accent = was.settings_accent;
     }
 }
 

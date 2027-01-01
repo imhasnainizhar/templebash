@@ -3,6 +3,7 @@
 use std::fmt;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use tb_core::input::{Key, Modifiers};
 use tb_plugins::{
@@ -79,6 +80,10 @@ pub(super) struct Side {
     pub servers: Load<McpServer>,
     /// `None` until a check is asked for.
     pub checks: Option<Load<McpCheck>>,
+    /// The installed list has been asked for and has not answered.
+    pub reading: bool,
+    /// Offers that answered before it did.
+    pub held: Option<Result<Catalog, PluginError>>,
 }
 
 impl Side {
@@ -90,7 +95,15 @@ impl Side {
             sources: Load::Waiting,
             servers: Load::Waiting,
             checks: None,
+            reading: false,
+            held: None,
         }
+    }
+
+    /// The installed list and the offers are asked for; offers still held are out of date.
+    pub fn read_again(&mut self) {
+        self.reading = true;
+        self.held = None;
     }
 
     /// Any list said the tool is not there.
@@ -265,6 +278,9 @@ pub(super) struct Busy {
     change: Option<String>,
     /// A change's, until the runner takes it along.
     permit: Option<Permit>,
+    since: Instant,
+    /// How long it has run, as last counted.
+    seconds: u64,
 }
 
 impl Busy {
@@ -275,6 +291,22 @@ impl Busy {
             done: done.into(),
             change: None,
             permit: None,
+            since: Instant::now(),
+            seconds: 0,
+        }
+    }
+
+    /// True when another whole second has passed.
+    pub fn count(&mut self, now: Instant) -> bool {
+        let seconds = now.saturating_duration_since(self.since).as_secs();
+        std::mem::replace(&mut self.seconds, seconds) != seconds
+    }
+
+    /// The label, with the seconds once there is one to tell.
+    pub fn line(&self) -> String {
+        match self.seconds {
+            0 => self.label.clone(),
+            n => format!("{} {n} s", self.label),
         }
     }
 
@@ -676,7 +708,7 @@ impl Library {
         self.sides.iter().find(|side| side.tool == tool)
     }
 
-    fn side_mut(&mut self, tool: Tool) -> Option<&mut Side> {
+    pub(super) fn side_mut(&mut self, tool: Tool) -> Option<&mut Side> {
         self.sides.iter_mut().find(|side| side.tool == tool)
     }
 
@@ -734,6 +766,8 @@ impl Library {
             done,
             change: Some(change),
             permit: Some(permit),
+            since: Instant::now(),
+            seconds: 0,
         });
         self.note = None;
         self.jobs.push(job);
@@ -768,6 +802,7 @@ impl Library {
         });
         if let Some(side) = self.side_mut(tool) {
             side.installed = load;
+            side.reading = false;
         }
     }
 

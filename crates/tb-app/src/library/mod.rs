@@ -14,6 +14,10 @@ mod jobs_tests;
 mod json_step;
 #[cfg(test)]
 mod json_tests;
+#[cfg(all(test, unix))]
+mod lane_tests;
+#[cfg(test)]
+mod order_tests;
 #[cfg(test)]
 mod review_tests;
 #[cfg(test)]
@@ -26,6 +30,8 @@ mod targets;
 #[cfg(test)]
 mod tests;
 mod view;
+#[cfg(test)]
+mod wait_tests;
 
 use jobs::CANCELLED;
 pub use jobs::{Changes, Runner, Tools};
@@ -55,7 +61,8 @@ pub enum Outcome {
     Close,
 }
 
-/// Work for the caller. Run them in the order given. The comment names the answer to hand back.
+/// Work for the caller, started in the order given; only changes, and two of the same list, must
+/// end in it. The comment names the answer to hand back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
     /// `PluginAdapter::list` → [`Update::Installed`].
@@ -83,8 +90,10 @@ pub enum Job {
     SignIn,
     /// Run `mcp_login(tool, name)` in a new tab (BH-mcp-08).
     McpSignIn(Tool, String),
-    /// Stop what is running. What was cancelled still answers.
+    /// Stop the change that is running. What was cancelled still answers.
     Cancel,
+    /// Stop the check or the fetch that is running. What was cancelled still answers.
+    CancelLook,
 }
 
 /// What is changed.
@@ -255,6 +264,11 @@ impl Library {
         std::mem::take(&mut self.jobs)
     }
 
+    /// Something runs: a change, or a check.
+    pub fn busy(&self) -> bool {
+        self.busy.is_some()
+    }
+
     /// The change that is running, in words: closing the window now would cut it off.
     pub fn running(&self) -> Option<String> {
         self.busy.as_ref()?.change()
@@ -277,6 +291,11 @@ impl Library {
         }
     }
 
+    /// Counts the seconds of what runs. True when the screen must be drawn again.
+    pub fn count_seconds(&mut self, now: std::time::Instant) -> bool {
+        self.busy.as_mut().is_some_and(|busy| busy.count(now))
+    }
+
     /// One line about something done for the screen, until the next key or click.
     pub fn say(&mut self, line: String) {
         self.note = Some(line);
@@ -285,8 +304,23 @@ impl Library {
     /// Takes what a job answered.
     pub fn update(&mut self, update: Update) {
         match update {
-            Update::Installed(tool, result) => self.installed(tool, result),
-            Update::Catalog(tool, result) => self.catalog(tool, result),
+            Update::Installed(tool, result) => {
+                self.installed(tool, result);
+                // With the offers from before: they say what was just removed has gone.
+                self.fill_targets();
+                self.prune();
+                if let Some(held) = self.side_mut(tool).and_then(|side| side.held.take()) {
+                    self.catalog(tool, held);
+                }
+            }
+            Update::Catalog(tool, result) => match self.side_mut(tool) {
+                // Read again, the offers can answer first, and what was just added would then be
+                // in neither list.
+                Some(side) if side.reading && !matches!(side.installed, state::Load::Waiting) => {
+                    side.held = Some(result);
+                }
+                _ => self.catalog(tool, result),
+            },
             Update::Marketplaces(tool, result) => self.marketplaces(tool, result),
             Update::Servers(tool, result) => self.servers(tool, result),
             Update::Checks(tool, result) => self.checked(tool, result),
@@ -358,11 +392,16 @@ impl Library {
             return;
         }
         match self.page {
-            Page::Plugins => self.jobs.extend([
-                Job::ListPlugins(tool),
-                Job::ListCatalog(tool),
-                Job::ListMarketplaces(tool),
-            ]),
+            Page::Plugins => {
+                if let Some(side) = self.side_mut(tool) {
+                    side.read_again();
+                }
+                self.jobs.extend([
+                    Job::ListPlugins(tool),
+                    Job::ListCatalog(tool),
+                    Job::ListMarketplaces(tool),
+                ]);
+            }
             Page::Mcp => self.jobs.push(Job::ListServers(tool)),
             Page::Skills => {}
         }

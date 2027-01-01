@@ -22,8 +22,8 @@ pub mod skills;
 
 use std::io;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 pub use agent::{
@@ -131,20 +131,55 @@ pub enum PluginError {
 }
 
 /// Stops an adapter's running and later calls. Make a new adapter to go on. A change the tool has
-/// already made is still listed and reported as it went.
+/// already made is still listed and reported as it went; only a cancel asked for while that list
+/// runs stops it.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<Flags>);
 
 #[derive(Debug, Default)]
 struct Flags {
     asked: AtomicBool,
+    /// A change is made and is being confirmed.
     held: AtomicBool,
+    /// Asked for while held.
+    again: AtomicBool,
     ended: AtomicBool,
+    leave: Leave,
+}
+
+/// What is dropped when a change is made.
+#[derive(Default)]
+struct Leave(Mutex<Option<Box<dyn Send>>>);
+
+impl Leave {
+    fn put(&self, new: Option<Box<dyn Send>>) {
+        let old = std::mem::replace(
+            &mut *self.0.lock().unwrap_or_else(PoisonError::into_inner),
+            new,
+        );
+        // Outside the lock: dropping it runs the caller's own code.
+        drop(old);
+    }
+}
+
+impl std::fmt::Debug for Leave {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Leave")
+    }
 }
 
 impl Cancel {
     pub fn cancel(&self) {
+        if self.0.held.load(Ordering::Relaxed) {
+            self.0.again.store(true, Ordering::Relaxed);
+        }
         self.0.asked.store(true, Ordering::Relaxed);
+    }
+
+    /// Keeps `leave` until the adapter's change is made, and drops it then, before the change is
+    /// confirmed. It replaces what was kept before.
+    pub fn drop_when_made(&self, leave: impl Send + 'static) {
+        self.0.leave.put(Some(Box::new(leave)));
     }
 
     /// Cancels, and stops the call that confirms a change too: for a caller that is going and
@@ -160,13 +195,20 @@ impl Cancel {
 
     /// True when a call must stop now.
     pub(crate) fn stops(&self) -> bool {
-        let held = self.0.held.load(Ordering::Relaxed);
-        self.0.ended.load(Ordering::Relaxed) || self.is_cancelled() && !held
+        let asked = if self.0.held.load(Ordering::Relaxed) {
+            &self.0.again
+        } else {
+            &self.0.asked
+        };
+        self.0.ended.load(Ordering::Relaxed) || asked.load(Ordering::Relaxed)
     }
 
-    /// Until the result is dropped, [`Cancel::cancel`] stops no call.
+    /// The change is made. Until the result is dropped, only a [`Cancel::cancel`] asked for from
+    /// now on stops a call.
     pub(crate) fn hold(&self) -> Held {
+        self.0.again.store(false, Ordering::Relaxed);
         self.0.held.store(true, Ordering::Relaxed);
+        self.0.leave.put(None);
         Held(Arc::clone(&self.0))
     }
 }

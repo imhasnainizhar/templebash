@@ -127,6 +127,10 @@ You allow the exact text, so a changed command has to be allowed again. The perm
 
 Midnight (the default), Daylight, Organic, Mars, Forest, Ocean, Dusk and Blossom, each with its own art. In **Themes** you can copy one, change its colors, and import or export it as a file.
 
+To change a color, type its hex value in the row, or click the swatch beside it to open the color picker. Drag in the square for how strong and how light the color is, and on the strip for the hue. The picker also has a hex field, the old color beside the new one (click the old one to go back), the colors of the theme and the colors you used last.
+
+The color changes as you drag, and one undo takes back a whole drag. **Esc** goes back to the old color; a click outside the picker keeps the new one. With the keyboard, **Tab** moves between the parts of the picker, and the arrow keys change the square and the strip, in bigger steps with **Shift**.
+
 <p align="center">
   <img src="images/start-organic.png" width="800" alt="The Organic theme, warm and light, with leaves drawn in dots and a rounded information box">
 </p>

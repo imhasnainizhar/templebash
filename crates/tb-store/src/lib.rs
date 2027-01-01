@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tb_core::change::Change;
+use tb_core::change::{Change, ThemeEdit};
 use tb_core::clock::Clock;
 use tb_core::id::{TemplateId, ThemeId};
 use tb_core::settings::Settings;
@@ -35,7 +35,8 @@ pub use crate::theme_file::{export_theme, import_theme};
 
 /// The most changes that can be undone.
 const MAX_UNDO: usize = 80;
-/// Changes of one kind to one target closer together than this are one undo step.
+/// Changes of one kind to one target closer together than this are one undo step, as are all
+/// of one drag.
 const MERGE_WITHIN: Duration = Duration::from_millis(800);
 
 /// Why `Store::open` started with defaults, for everything (BR-set-09) or for what is in use.
@@ -184,7 +185,12 @@ impl Store {
     /// one once the file can be read again.
     pub fn apply(&mut self, change: Change) -> Result<Applied, StoreError> {
         let _lock = self.lock();
-        let closed = self.take_in()?;
+        // After a change that failed nothing joins the newest step: what would join it may
+        // belong to the change that is not there.
+        let closed = self.take_in().inspect_err(|_| self.last = None)?;
+        if matches!(change, Change::EditTheme(_, ThemeEdit::PickColor(..))) {
+            self.last = None;
+        }
         let shown = self.shown.get_mut().unwrap_or_else(PoisonError::into_inner);
         let meant = merge::rebase(&change, shown, &self.state.settings);
         let mut next = self.state.clone();
@@ -194,7 +200,7 @@ impl Store {
             return Ok(applied);
         }
         if closed.is_none() {
-            self.save(&next)?;
+            self.save(&next).inspect_err(|_| self.last = None)?;
         }
         self.follow_caller(&change);
         let before = std::mem::replace(&mut self.state, next);
@@ -210,9 +216,18 @@ impl Store {
 
         let now = self.clock.now();
         let key = edit::merge_key(&change, &applied);
+        // A drag joins the change it began with, however long it was held still.
+        let dragging = matches!(
+            change,
+            Change::EditTheme(
+                _,
+                ThemeEdit::DragColor(..) | ThemeEdit::Restore { joins: true, .. }
+            )
+        );
         let joins = matches!(
             (&self.last, &key),
-            (Some((last, at)), Some(key)) if last == key && now.saturating_sub(*at) < MERGE_WITHIN
+            (Some((last, at)), Some(key))
+                if last == key && (dragging || now.saturating_sub(*at) < MERGE_WITHIN)
         );
         let after = self.state.clone();
         match self.undo.back_mut() {

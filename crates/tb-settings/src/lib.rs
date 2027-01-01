@@ -20,6 +20,7 @@ mod themes;
 mod window;
 
 mod art_filter;
+mod color_picker;
 mod commands;
 pub mod context_menu;
 pub use context_menu::ContextMenu;
@@ -155,6 +156,7 @@ pub struct SettingsUi {
     art: text_art::State,
     text_boxes: text_boxes::State,
     commands: commands::State,
+    picker: color_picker::State,
     /// The shortcut that waits for its new keys.
     capture: Option<Action>,
     /// What happened last, and whether it is a warning.
@@ -181,6 +183,7 @@ impl SettingsUi {
         self.templates = templates::State::default();
         self.text_boxes = text_boxes::State::default();
         self.commands.asked = false;
+        self.picker.finish();
         self.capture = None;
         self.message = None;
         self.moved = Vec2::ZERO;
@@ -191,6 +194,7 @@ impl SettingsUi {
 
     pub fn close(&mut self) {
         self.open = false;
+        self.picker.finish();
         self.capture = None;
         self.setup = None;
     }
@@ -323,6 +327,7 @@ impl SettingsUi {
         let room = ((screen.size() - size) / 2.0).max(Vec2::ZERO);
         self.moved = self.moved.clamp(-room, room);
         let rect = Rect::from_center_size(screen.center() + self.moved, size);
+        self.picker.window = Some(rect);
         egui::Area::new(egui::Id::unique("settings"))
             .order(Order::Middle)
             .fixed_pos(rect.min)
@@ -354,6 +359,7 @@ impl SettingsUi {
                 inside.set_clip_rect(rect.shrink(1.0));
                 self.window(&mut inside, settings, history, &mut out);
             });
+        self.picker.end_frame();
         self.in_text = ctx.text_edit_focused();
         self.in_popup = egui::Popup::is_any_open(&ctx);
         self.fresh = false;
@@ -536,6 +542,7 @@ impl SettingsUi {
             }
             if response.clicked() && !current {
                 self.section = section;
+                self.picker.finish();
                 self.commands.asked = false;
                 self.capture = None;
                 self.message = None;
