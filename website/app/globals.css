@@ -78,9 +78,13 @@ h1 span { display: block; white-space: nowrap; }
 .agents > div { padding: 0 var(--c); }
 .agents strong { font-weight: 700; }
 .agents .links { white-space: pre; }
-/* A cell of padding on each side: the three targets meet and each is at least 44px wide. */
-.agents .commands { display: inline-block; padding: 10px var(--c); margin: -10px calc(var(--c) * -1); }
+/* A cell of padding on each side: the three targets meet and each is at least 44px wide. Positioned, so
+   that the box's title does not cover their tops. */
+.agents .commands { position: relative; display: inline-block; padding: 10px var(--c); margin: -10px calc(var(--c) * -1); }
 .agents .commands:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* The ring hugs the word: around the whole target it would cross the box's title and the line below. */
+.tb .agents .commands:focus-visible { outline: 0; }
+.agents .commands:focus-visible strong { outline: 2px solid var(--acc); outline-offset: 1px; }
 .agents .dimline { color: var(--dim); }
 .agents .names { display: grid; grid-template-columns: repeat(4, max-content); column-gap: calc(var(--c) * 4); white-space: nowrap; }
 
