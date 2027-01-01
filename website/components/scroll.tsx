@@ -16,9 +16,11 @@ const LINGER_MS = 900;
 function measure({ scroller, content, frame }: Parts, axis: Axis) {
   const vertical = axis === 'y';
   const view = vertical ? scroller.clientHeight : scroller.clientWidth;
-  // The bar sits inside an area, so its scrollHeight would count the bar itself.
-  const size = frame === 'page' ? scroller : content;
-  const total = frame === 'page' ? (vertical ? size.scrollHeight : size.scrollWidth) : vertical ? content.offsetHeight : content.offsetWidth;
+  // An area's bar is inside it, so the area's own scroll size would count the bar too.
+  const total =
+    frame === 'page'
+      ? scroller[vertical ? 'scrollHeight' : 'scrollWidth']
+      : content[vertical ? 'offsetHeight' : 'offsetWidth'];
   return { view, total, position: vertical ? scroller.scrollTop : scroller.scrollLeft };
 }
 
