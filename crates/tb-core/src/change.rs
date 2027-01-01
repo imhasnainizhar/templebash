@@ -22,10 +22,34 @@ pub enum ColorSlot {
     Ansi(u8),
 }
 
+/// One colour of a theme, and those that may be worked out from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColorGroup {
+    pub color: Rgb,
+    pub surface: Rgb,
+    pub surface_high: Rgb,
+    pub accent_text: Rgb,
+    pub settings_accent: Rgb,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ThemeEdit {
     Name(String),
     Color(ColorSlot, Rgb),
+    /// A colour newly picked, as a drag starts or a value is typed: never part of the undo step
+    /// before it.
+    PickColor(ColorSlot, Rgb),
+    /// A later colour of the drag or the typing that made the change before: one undo step with
+    /// it, however long it lasts.
+    DragColor(ColorSlot, Rgb),
+    /// A pick of `slot` that is taken back: that colour and what is worked out from it are as in
+    /// `was` again, and no other colour changes. `joins` while the typing that made the pick
+    /// goes on, else a step of its own.
+    Restore {
+        slot: ColorSlot,
+        was: ColorGroup,
+        joins: bool,
+    },
     Template(TemplateId),
     Art(ArtId),
     Cursor(CursorStyle),
