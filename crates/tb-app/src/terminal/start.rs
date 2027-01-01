@@ -199,6 +199,18 @@ impl Terminal {
     }
 }
 
+impl Terminal {
+    /// The cells of the view that shows the start screen: the one in front if it does, else
+    /// another that does, else the one in front.
+    pub fn start_view_size(&self) -> Option<GridSize> {
+        let shows = |view: &&tb_term::View| view.has_opening();
+        let mut views = self.tabs.sessions.values().filter_map(Session::view);
+        let front = self.view();
+        let view = front.filter(shows).or_else(|| views.find(shows)).or(front);
+        view.map(|view| view.snapshot().size())
+    }
+}
+
 /// [`composer_within`] for the whole of a view.
 #[cfg(test)]
 fn composer(
