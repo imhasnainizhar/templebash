@@ -1,6 +1,6 @@
-//! The twenty-eight built-in templates, each placed by hand for the wide, medium and small sizes.
-//! `x` and `width` count in the columns of their size: 112, 76 and 44. All of them start at the left
-//! edge of the window and stay there, however wide it is.
+//! The twenty-eight built-in templates, each placed by hand for the wide, medium and small sizes, the
+//! bigger ones for the large size too. `x` and `width` count in the columns of their size: 112, 76,
+//! 44 and 200. All of them start at the left edge of the window and stay there, however wide it is.
 
 use crate::art;
 use crate::color::ColorRole;
@@ -139,7 +139,7 @@ fn library_art(id: &str, size: (u16, u16)) -> Piece {
 /// The largest temple, as wide as the window, over two boxes. A lower window takes a smaller one and
 /// the boxes move up with it.
 fn big_temple() -> Template {
-    sized(
+    let template = sized(
         "big-temple",
         "Big temple",
         "The largest temple over two boxes.",
@@ -157,6 +157,42 @@ fn big_temple() -> Template {
             library_art("temple-small", ART),
             system_box((0, 13), 44),
             session_box((0, 18), 44),
+        ]),
+    );
+    // The temple over the whole width, without the sky above its roof.
+    let sky = Crop {
+        top: 7,
+        ..Crop::default()
+    };
+    let system = vec![
+        line("OS", Field::Os),
+        line("Kernel", Field::Kernel),
+        line("Shell", Field::Shell),
+        line("CPU", Field::Cpu),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+    ];
+    let session = vec![
+        line("Uptime", Field::Uptime),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+        line("Window", Field::TerminalSize),
+        line("Theme", Field::ThemeName),
+        line("", Field::Date),
+    ];
+    // Boxes this wide under a symmetric picture keep their lines in the middle.
+    let centred = |mut piece: Piece| {
+        if let PieceKind::Text(text) = &mut piece.kind {
+            text.align = TextAlign::Center;
+        }
+        piece
+    };
+    large(
+        template,
+        placed(vec![
+            drawn("art", "temple-full", (0, 0), (200, 48), sky),
+            centred(tile("system", "System", (0, 42), 99, 8, system)),
+            centred(tile("session", "Session", (101, 42), 99, 8, session)),
         ]),
     )
 }
@@ -597,12 +633,25 @@ fn sized(
 
 /// `template` with a large size made by hand: `large(sized(..), placed(vec![..]))`. Its pieces
 /// count in 200 columns, for a window of 56 rows.
-#[expect(dead_code, reason = "no built-in template has a large size yet")]
 fn large(template: Template, large: Arrangement) -> Template {
     Template {
         large: Some(large),
         ..template
     }
+}
+
+/// One of the library's pictures for a large size: drawn at `size` with `cut` off its edges. The
+/// piece is as large as what shows, and shrinks in proportion in a narrower window.
+fn drawn(piece: &str, id: &str, at: (u16, u16), size: (u16, u16), cut: Crop) -> Piece {
+    let shown = (size.0 - cut.left - cut.right, size.1 - cut.top - cut.bottom);
+    resized(trimmed(picture(piece, id, at, shown), cut), size)
+}
+
+fn resized(mut piece: Piece, to: (u16, u16)) -> Piece {
+    if let PieceKind::Art { size, .. } = &mut piece.kind {
+        *size = Some(ArtSize::new(to.0, to.1));
+    }
+    piece
 }
 
 /// An own size whose pieces stand where they are put, at any width of the size.
