@@ -3,7 +3,7 @@ In templebash @LABEL@, the start screen has layouts made for big windows, and th
 ## New since 1.1.0
 
 - **A Large size for big windows**, from 160 columns on. The 17 bigger built-in templates have their own Large layout, so a big window looks like its canvas in Settings, Layout.
-- **As in this window** in Settings, Layout shows the start screen just as the open window draws it.
+- **As in this window** in Settings, Layout shows the start screen laid out as in the open window, with sample values in its text.
 - **A colour picker** for theme colours and the cursor colour, with a hex value, the colours of the theme and the last ones used. One drag is one undo step, and Esc goes back.
 - **Plugins, MCP servers and skills:** turning something off or removing it no longer waits behind lists that are still loading, Cancel stops only that change, and the list is up to date right after it.
 

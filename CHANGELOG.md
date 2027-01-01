@@ -9,7 +9,7 @@ A start screen made for big windows, a colour picker, and a library that keeps u
 ### Added
 
 - A fourth window size, Large, from 160 columns on. The 17 bigger built-in templates have their own Large layout, with larger text boxes beside larger pictures; the others get one worked out from Wide. Every size can be edited in Settings, Layout.
-- Settings, Layout, As in this window: shows the start screen just as the open window draws it.
+- Settings, Layout, As in this window: shows the start screen laid out as in the open window, with sample values in its text.
 - A colour picker for theme colours and the cursor colour: a field and a hue strip, the hex value, the old colour beside the new one, the colours of the theme and the last ones used. It works with the keyboard.
 
 ### Changed
