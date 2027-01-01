@@ -5,12 +5,13 @@ use tb_core::art::{self, ArtSize, TextArt};
 use tb_core::id::{ArtId, TemplateId};
 use tb_core::settings::Settings;
 use tb_core::template::{
-    Anchor, ArtColor, ArtFrame, ArtSource, Charset, Crop, Layout, LineStyle, Piece, PieceKind,
-    Template,
+    Anchor, ArtColor, ArtFrame, ArtSource, Charset, Crop, Layout, LineStyle, MAX_WIDEST, Piece,
+    PieceKind, Template,
 };
 
 use crate::art_filter::Filter;
 use crate::kit::{self, Typing, color};
+use crate::layout::number;
 use crate::scrollbar;
 use crate::{SettingsUi, layout_screen as screen, themes, window};
 
@@ -49,6 +50,35 @@ pub fn frame_fields(ui: &mut Ui, page: &mut SettingsUi, frame: &mut Option<ArtFr
             kit::select(ui, &format!("{label} colour"), role, &window::ROLES);
         });
     }
+}
+
+/// How far a picture of `width` columns grows in a window wider than its size is designed for.
+pub fn widest_fields(ui: &mut Ui, widest: &mut Option<u16>, width: u16) {
+    kit::row(ui, "In a wide window", |ui| {
+        if kit::choice(ui, widest.is_none(), "Automatic").clicked() {
+            *widest = None;
+        }
+        if kit::choice(ui, widest.is_some(), "Up to a width").clicked() && widest.is_none() {
+            *widest = Some(width);
+        }
+    });
+    if let Some(columns) = widest {
+        ui.horizontal_wrapped(|ui| {
+            number(
+                ui,
+                "Widest",
+                columns,
+                tb_core::template::ArtSize::MIN_COLUMNS..=MAX_WIDEST,
+                true,
+            );
+        });
+    }
+    kit::hint(
+        ui,
+        "For a size that fills the window. Automatic takes a detailed picture to the edge and keeps \
+         a simple one, such as the planet, as it is. Widest sets the most columns by hand: the \
+         width of the picture keeps it at that.",
+    );
 }
 
 /// The name of a library subject: the id of a piece without the size it ends with.
@@ -130,6 +160,7 @@ pub fn drawing(ui: &mut Ui, settings: &Settings, art: &TextArt) {
                 crop: Crop::default(),
                 size: None,
                 frame: None,
+                widest: None,
             },
         }],
     );
