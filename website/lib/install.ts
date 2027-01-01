@@ -28,5 +28,5 @@ export function installFile({ rows, version }: Downloads, kind: FileKind): Insta
   const row = rows.find((found) => found.system === system && match.test(found.file));
   return row
     ? { name: row.file, url: row.url, size: row.size }
-    : { name: name(version ?? '1.0.0'), url: RELEASES_URL, size: null };
+    : { name: name(version ?? '1.1.0'), url: RELEASES_URL, size: null };
 }
