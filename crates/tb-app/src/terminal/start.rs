@@ -3,6 +3,8 @@
 
 #[cfg(unix)]
 mod command;
+#[cfg(test)]
+mod large_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod line_tests;
 mod motion;
