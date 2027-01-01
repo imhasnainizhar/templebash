@@ -17,6 +17,8 @@ pub const MAX_PIECE_X: u16 = 170;
 pub const MAX_PIECE_Y: u16 = 200;
 pub const MAX_PIECE_WIDTH: u16 = 170;
 pub const MAX_PIECE_HEIGHT: u16 = 60;
+/// The most columns that the user can let a picture grow to in a wide window.
+pub const MAX_WIDEST: u16 = 400;
 /// The smallest and the largest [`Layout::max_width_px`].
 pub const MIN_LAYOUT_WIDTH_PX: u16 = 360;
 pub const MAX_LAYOUT_WIDTH_PX: u16 = 960;
@@ -68,8 +70,9 @@ pub enum StackAlign {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Anchor {
-    /// The pieces move apart with the window, and a maximum width is centred: the only way until
-    /// 0.6.0, and that of every template saved by it.
+    /// Pictures take the free width at both sides, text boxes stay where they were put, and a
+    /// maximum width is centred: that of every template saved by 0.6.0 and older, where the text
+    /// boxes moved apart too.
     Spread,
     /// Together at the left edge.
     #[default]
@@ -88,6 +91,24 @@ impl Anchor {
     }
 }
 
+/// What the pictures of a size that fills the window do in one wider than it is designed for
+/// (BH-start-48, BH-start-49).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WideArt {
+    /// They grow to the edge or to the next piece. What is too tall for the window is cropped.
+    #[default]
+    Crop,
+    /// They grow as far as they fit whole.
+    Whole,
+}
+
+impl WideArt {
+    fn is_crop(&self) -> bool {
+        *self == Self::Crop
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Layout {
     pub mode: LayoutMode,
@@ -99,6 +120,9 @@ pub struct Layout {
         skip_serializing_if = "Anchor::is_spread"
     )]
     pub anchor: Anchor,
+    /// An older version drops it without harm.
+    #[serde(default, skip_serializing_if = "WideArt::is_crop")]
+    pub wide_art: WideArt,
 }
 
 impl Default for Layout {
@@ -109,6 +133,7 @@ impl Default for Layout {
             stack_when_small: true,
             stack_align: StackAlign::Left,
             anchor: Anchor::Left,
+            wide_art: WideArt::Crop,
         }
     }
 }
@@ -372,6 +397,10 @@ pub enum PieceKind {
         /// Round the picture; the piece's own rectangle then counts the frame too.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         frame: Option<ArtFrame>,
+        /// The most columns the piece grows to in a wider window (BH-start-50). `None`: to the edge
+        /// for a detailed picture, and not at all for a simple one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        widest: Option<u16>,
     },
     Text(TextBox),
 }
@@ -598,6 +627,8 @@ struct FileLayout {
         skip_serializing_if = "Anchor::is_spread"
     )]
     anchor: Anchor,
+    #[serde(default, skip_serializing_if = "WideArt::is_crop")]
+    wide_art: WideArt,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -635,6 +666,7 @@ impl From<TemplateFile> for Template {
                 stack_when_small: file.layout.stack_when_small,
                 stack_align: file.layout.stack_align,
                 anchor: file.layout.anchor,
+                wide_art: file.layout.wide_art,
             },
             pieces: file.pieces,
             medium: file.medium,
@@ -684,6 +716,7 @@ impl From<Template> for TemplateFile {
                 stack_when_small: template.layout.stack_when_small,
                 stack_align: template.layout.stack_align,
                 anchor: template.layout.anchor,
+                wide_art: template.layout.wide_art,
             },
             pieces: template.pieces,
             medium: template.medium,

@@ -45,6 +45,7 @@ fn layout_of(own_art: Vec<art::TextArt>, shown: &str) -> Vec<String> {
             crop: Crop::default(),
             size: None,
             frame: None,
+            widest: None,
         },
     };
     let template = Template {

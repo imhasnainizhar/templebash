@@ -2,9 +2,10 @@
 //! preview of Settings both ask here.
 
 use super::{find, fit};
-use crate::art::TextArt;
+use crate::art::{self, TextArt};
 use crate::builtin;
-use crate::template::{ArtSize, Crop, Template};
+use crate::geom::GridSize;
+use crate::template::{ArtSize, Crop, PieceKind, Template};
 
 /// Whether a picture may be cropped to fit: not where the user has cropped it. The crops of a
 /// built-in template are part of the program, not of the user.
@@ -48,4 +49,68 @@ pub fn fit_readable(
     let kept = crop.scaled(size.cells(), least.cells()).of(least.cells());
     let (drawn, crop) = fit(size, crop, width.max(kept.cols), rows)?;
     (width >= ArtSize::MIN_COLUMNS).then(|| (drawn, whole.focus.crop(drawn.cells(), crop, width)))
+}
+
+/// A drawing narrower than this is a simple one: made larger, it shows only its own cells as blocks.
+const DETAILED_COLUMNS: u16 = 60;
+
+/// The most columns that a piece with the picture `art` grows to in a wide window: what the user
+/// set, or the window's edge for a picture with enough detail for that.
+pub(super) fn widest(kind: &PieceKind, art: &TextArt, own: &[TextArt]) -> u16 {
+    match kind {
+        PieceKind::Art {
+            widest: Some(columns),
+            ..
+        } => *columns,
+        _ if art::largest(art, own).columns < DETAILED_COLUMNS => 0,
+        _ => u16::MAX,
+    }
+}
+
+/// A picture as it is drawn before it grows.
+#[derive(Clone, Copy)]
+pub(super) struct Base<'a> {
+    pub art: &'a TextArt,
+    pub size: ArtSize,
+    pub crop: Crop,
+}
+
+/// The size that `base` is drawn at and its crop there, so that `part` of it shows. What is taller
+/// than that is cropped round the best point.
+pub(super) fn grown(base: Base<'_>, part: GridSize) -> (ArtSize, Crop) {
+    let was = base.size.cells();
+    let old = base.crop.of(was);
+    let times = |v: u16| {
+        let of = u32::from(old.cols.max(1));
+        let v = (u32::from(v) * u32::from(part.cols) + of / 2) / of;
+        u16::try_from(v).unwrap_or(u16::MAX)
+    };
+    // Not `ArtSize::new`: a window can be wider than the widest piece of a template.
+    let near = GridSize::new(times(was.cols), times(was.rows));
+    let cut = base.crop.scaled(was, near);
+    let across = cut.left.saturating_add(cut.right);
+    let down = cut.top.saturating_add(cut.bottom);
+    let tall = near.rows.saturating_sub(down);
+    // Rounding leaves a column or a row too many or too few: the size gives it.
+    let tall = if tall <= part.rows + 1 {
+        part.rows
+    } else {
+        tall
+    };
+    let size = ArtSize {
+        columns: part.cols.saturating_add(across),
+        rows: tall.saturating_add(down),
+    };
+    (size, base.art.focus.crop_rows(size.cells(), cut, part.rows))
+}
+
+/// `base` drawn larger, as it is at `ms`, and its crop.
+pub(super) fn draw_grown(
+    base: Base<'_>,
+    part: GridSize,
+    own: &[TextArt],
+    ms: u64,
+) -> (std::sync::Arc<TextArt>, Crop) {
+    let (size, crop) = grown(base, part);
+    (art::drawn(art::largest(base.art, own), size, ms), crop)
 }

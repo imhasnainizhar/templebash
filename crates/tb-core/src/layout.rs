@@ -1,5 +1,6 @@
 //! Placing a template's pieces in a window of a given width.
 
+mod grow;
 mod reflow;
 
 use crate::geom::{CellPos, CellRect, GridSize};
@@ -9,6 +10,8 @@ use crate::template::{
     Anchor, Arrangement, DESIGN_COLUMNS, Layout, LayoutMode, LineStyle, Piece, PieceKind,
     STACK_COLUMNS, SizeClass, StackAlign, Template,
 };
+
+pub use grow::grow;
 
 /// Logical pixels of one cell at the default font size.
 const CELL_WIDTH: f32 = 8.4;
@@ -42,13 +45,15 @@ pub fn area(layout: &Layout, columns: u16, cell_width: f32) -> Area {
     };
     let stacked =
         layout.mode == LayoutMode::Stacked || layout.stack_when_small && width < STACK_COLUMNS;
-    // Kept together, the pieces stand as they were placed and do not move apart.
-    if !stacked && layout.anchor != Anchor::Spread {
+    // The pieces stand as they were placed: only pictures take more width (see `grow`).
+    if !stacked {
         width = width.min(SizeClass::of(columns).design_columns());
     }
     Area {
         left: match layout.anchor {
             Anchor::Left => 0,
+            // Spread out, the boxes stand where they do in a window of the design's width.
+            Anchor::Spread if !stacked && layout.mode == LayoutMode::Responsive => 0,
             Anchor::Spread | Anchor::Center => (columns - width) / 2,
         },
         width,

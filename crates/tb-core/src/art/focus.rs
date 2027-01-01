@@ -46,6 +46,22 @@ impl Focus {
             ..crop
         }
     }
+
+    /// [`Focus::crop`] from the top and the bottom, so that at most `rows` are left.
+    pub fn crop_rows(self, picture: GridSize, crop: Crop, rows: u16) -> Crop {
+        let turned = |c: Crop| Crop {
+            left: c.top,
+            top: c.left,
+            right: c.bottom,
+            bottom: c.right,
+        };
+        let point = Self {
+            x: self.y,
+            y: self.x,
+        };
+        let picture = GridSize::new(picture.rows, picture.cols);
+        turned(point.crop(picture, turned(crop), rows))
+    }
 }
 
 /// The best points of the built-in pictures whose subject is not in the middle, or whose lettering

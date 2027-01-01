@@ -44,6 +44,7 @@ fn art() -> Piece {
             crop: Crop::default(),
             size: None,
             frame: None,
+            widest: None,
         },
         ..words("art", 0)
     }

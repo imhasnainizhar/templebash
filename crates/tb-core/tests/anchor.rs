@@ -50,10 +50,10 @@ fn the_picture_comes_first() {
     }
 }
 
-/// Bug: a template saved before there was an anchor changes its look, or older versions no longer
-/// read it.
+/// BR-start-19. Bug: older versions no longer read a template saved before there was an anchor, or
+/// its text boxes move apart in a wide window.
 #[test]
-fn a_template_of_an_older_file_still_spreads_out() {
+fn a_template_of_an_older_file_keeps_its_text_in_place() {
     let mut old = builtin::templates()
         .iter()
         .find(|t| t.id.as_str() == "side-left")
@@ -68,5 +68,5 @@ fn a_template_of_an_older_file_still_spreads_out() {
     let read: Template = serde_json::from_value(file).unwrap();
     assert_eq!(read, old);
     let text = |columns| places(&read, columns)[1].0;
-    assert!(text(200) > text(112));
+    assert_eq!(text(200), text(112));
 }

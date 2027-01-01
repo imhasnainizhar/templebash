@@ -195,6 +195,7 @@ fn only(art: &TextArt, crop: Crop, size: Option<ArtSize>) -> Template {
             crop,
             size,
             frame: None,
+            widest: None,
         },
     }])
 }
