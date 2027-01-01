@@ -1,0 +1,42 @@
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px calc(var(--c) * 3); }
+.head .download { display: flex; align-items: center; justify-content: center; height: 48px; padding: 0 calc(var(--c) * 3); background: var(--acc); color: var(--accfg); font-weight: 700; }
+.head .download:hover { background: var(--fg); color: var(--bg); }
+.head .download:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.head p { flex: 1; min-width: min(100%, calc(var(--c) * 36)); max-width: calc(var(--c) * 80); color: var(--dim); text-wrap: pretty; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px calc(var(--c) * 4); align-items: start; margin-top: 36px; }
+.columns > div { min-width: 0; display: flex; flex-direction: column; gap: 36px; }
+
+/* As the opener's boxes: a thin border with its title in it, 11px of padding so rows stay on the grid. */
+.box { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; border: 1px solid var(--faint); padding: 23px calc(var(--c) * 2) 11px; }
+.box .title { position: absolute; top: -13px; left: calc(var(--c) * 2); max-width: calc(100% - var(--c) * 3); margin: 0; padding: 0 var(--c); background: var(--bg); font-size: 16px; line-height: 24px; font-weight: 700; color: var(--acc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box p { text-wrap: pretty; }
+.box code { font: inherit; color: var(--fg); overflow-wrap: anywhere; }
+.box .whole, .whole { white-space: nowrap; }
+.box p, .steps li { color: var(--dim); }
+.box b { color: var(--fg); }
+.box a, .head p a { color: var(--acc); text-decoration: underline; text-underline-offset: 4px; }
+.box .file { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--c); }
+.file a { overflow-wrap: anywhere; min-width: 0; font-weight: 700; }
+
+.box .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { position: relative; padding-left: calc(var(--c) * 3); counter-increment: step; text-wrap: pretty; }
+.steps li + li { margin-top: 12px; }
+.steps li::before { content: counter(step) '.'; position: absolute; left: 0; top: 0; color: var(--fg); }
+/* The one step that stops people: framed in the accent colour. */
+.steps li.warning { margin-left: calc(var(--c) * -1); padding: 11px var(--c) 11px calc(var(--c) * 4 - 1px); border: 1px solid var(--acc); }
+.steps li.warning::before { top: 11px; left: var(--c); }
+.warning strong { display: block; color: var(--acc); }
+
+@media (min-width: 1100px) {
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse), (max-width: 699px) {
+  /* A finger needs 44px; the negative margins keep the rows where they were. */
+  .box a, .head p a { display: inline-block; line-height: 44px; margin: -10px 0; min-width: 44px; }
+  /* A file name can take two lines: padding, not line height, gives it the room. */
+  .box .file a { line-height: 24px; padding: 10px 0; }
+}
+@media (max-width: 699px) {
+  .head .download { width: 100%; }
+}
