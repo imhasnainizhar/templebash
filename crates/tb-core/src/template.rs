@@ -8,14 +8,19 @@ use crate::id::{ArtId, PieceId, TemplateId};
 
 /// Columns of the wide window that the wide size's piece positions are designed for.
 pub const DESIGN_COLUMNS: u16 = 112;
+/// Columns and rows of the window that the large size is designed for (BH-start-53).
+pub const LARGE_COLUMNS: u16 = 200;
+pub const LARGE_ROWS: u16 = 56;
+/// The narrowest window of the large size.
+pub const LARGE_FROM: u16 = 160;
 /// Below this width a template that stacks puts its pieces in one column.
 pub const STACK_COLUMNS: u16 = 58;
 pub const MAX_PIECES: usize = 14;
 pub const MAX_BOX_LINES: usize = 16;
 /// The largest [`Piece::x`], `y`, `width` and `height`.
-pub const MAX_PIECE_X: u16 = 170;
+pub const MAX_PIECE_X: u16 = LARGE_COLUMNS;
 pub const MAX_PIECE_Y: u16 = 200;
-pub const MAX_PIECE_WIDTH: u16 = 170;
+pub const MAX_PIECE_WIDTH: u16 = LARGE_COLUMNS;
 pub const MAX_PIECE_HEIGHT: u16 = 60;
 /// The most columns that the user can let a picture grow to in a wide window.
 pub const MAX_WIDEST: u16 = 400;
@@ -335,11 +340,12 @@ impl ArtSize {
     pub const MIN_COLUMNS: u16 = 8;
     pub const MIN_ROWS: u16 = 3;
 
-    /// Within the smallest picture and the largest piece.
+    /// Within the smallest picture and the largest one. A size can be larger than the largest
+    /// piece: a picture that is cropped is drawn at its whole size first.
     pub fn new(columns: u16, rows: u16) -> Self {
         Self {
-            columns: columns.clamp(Self::MIN_COLUMNS, MAX_PIECE_WIDTH),
-            rows: rows.clamp(Self::MIN_ROWS, MAX_PIECE_HEIGHT),
+            columns: columns.clamp(Self::MIN_COLUMNS, MAX_WIDEST),
+            rows: rows.clamp(Self::MIN_ROWS, MAX_WIDEST),
         }
     }
 
