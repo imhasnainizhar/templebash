@@ -1,13 +1,13 @@
-In templebash @LABEL@, the text art of the start screen fills a wide or maximized window. templebash is a Bash-like terminal with customizable themes, split views and a start screen you can design. The files are not signed. Automatic tests run on Linux, Windows and macOS. **Windows has not been tried by hand yet**. If something is wrong on your computer, please [open an issue](https://github.com/imhasnainizhar/templebash/issues).
+In templebash @LABEL@, the start screen has layouts made for big windows, and theme colours have a real colour picker. templebash is a Bash-like terminal with customizable themes, split views and a start screen you can design. The files are not signed. Automatic tests run on Linux, Windows and macOS. **Windows has not been tried by hand yet**. If something is wrong on your computer, please [open an issue](https://github.com/imhasnainizhar/templebash/issues).
 
-## New since 1.0.0
+## New since 1.1.0
 
-- **Pictures grow with the window.** With Fill the window, a picture grows until it reaches the edge or the next piece. Room for the prompt stays free.
-- **Text boxes stay where you put them**, with Spread out too. Art placed above text no longer jumps beside it when you maximize the window.
-- **Crop or not, for each size.** Settings, Layout, Pictures too tall: crop a picture to fill the window, or never crop it.
-- **A widest size for each picture.** Select a picture in Layout and pick Up to a width. Simple drawings, such as the planet, keep their size unless you set this.
-- **The built-in templates** are adjusted to wide windows.
-- A setting that a newer version added is kept when an older version saves the settings file, from this version on.
+- **A Large size for big windows**, from 160 columns on. The 17 bigger built-in templates have their own Large layout, so a big window looks like its canvas in Settings, Layout.
+- **As in this window** in Settings, Layout shows the start screen just as the open window draws it.
+- **A colour picker** for theme colours and the cursor colour, with a hex value, the colours of the theme and the last ones used. One drag is one undo step, and Esc goes back.
+- **Plugins, MCP servers and skills:** turning something off or removing it no longer waits behind lists that are still loading, Cancel stops only that change, and the list is up to date right after it.
+
+These were checked with automatic tests and test pictures, not yet by hand in the finished app. Your own copies of built-in templates stay as they are. To get the new Large layout, make a new copy.
 
 ## What is in it
 
@@ -55,6 +55,7 @@ To remove it: on Windows, **Settings**, **Apps**, **Installed apps**; on macOS, 
 - Processor, graphics and network readings show on Linux only, and those of NVIDIA and AMD graphics have not been tried on real cards.
 - Gemini CLI, Antigravity, Copilot CLI and Devin follow their documents and were never tried with the real programs.
 - Suggestions need a shell that marks its prompt, so `sh` and `dash` have none.
-- 1.0.0 and older drop the two new settings for pictures when they save the settings file.
+- A plugins page that is already open in Claude Desktop may not show a plugin you just added until you open the page again.
+- 1.1.0 does not show your templates that have their own Large size, but keeps them in the settings file. 1.0.0 and older do not know the newer settings and can drop them when they save.
 
 [All known limits](https://github.com/imhasnainizhar/templebash/blob/v@LABEL@/docs/known-limits.md)
