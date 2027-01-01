@@ -1,0 +1,16 @@
+/* On the page's grid (--c by --r), with the opener's side margins. The selectors carry two classes to
+   win over the resets on `.tb h2` and `.tb p`. */
+.section { padding: 48px var(--side); border-top: 1px solid var(--faint); }
+.section .echo { white-space: pre-wrap; }
+.section .title { margin-top: 24px; font-size: 32px; line-height: 48px; font-weight: 800; text-wrap: balance; }
+.section .title:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.section .line { max-width: calc(var(--c) * 80); color: var(--dim); text-wrap: pretty; }
+.body { margin-top: 24px; }
+
+@media (max-width: 699px) {
+  .section .title { font-size: 24px; }
+}
+@media (max-height: 560px) and (min-width: 560px) and (orientation: landscape) {
+  .section { padding-top: 24px; padding-bottom: 24px; }
+  .section .title { margin-top: 12px; }
+}

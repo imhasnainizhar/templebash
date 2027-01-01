@@ -3,6 +3,7 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { menuFor, suggestionFor } from '../lib/commands.ts';
 import type { Downloads } from '../lib/release.ts';
+import { SECTIONS } from '../lib/sections.ts';
 import { PALETTES } from '../lib/themes.ts';
 import { DownloadLink } from './download-link.tsx';
 import { Printout } from './printout.tsx';
@@ -14,6 +15,21 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 function focusIfMouse(element: HTMLElement | null) {
   if (window.matchMedia('(pointer: fine)').matches) element?.focus({ preventScroll: true });
+}
+
+// Plain anchors, so they work without script. Narrow windows show only the first.
+function SectionLinks() {
+  return (
+    <nav className="more" aria-label="Sections">
+      <span className="label">more: </span>
+      {SECTIONS.map((id) => (
+        <a key={id} href={`#${id}`}>
+          /{id}{' '}
+        </a>
+      ))}
+      <i aria-hidden="true">↓</i>
+    </nav>
+  );
 }
 
 // The bottom of the window: the answer line, the prompt with its menu, and what /download prints.
@@ -94,16 +110,20 @@ export function Dock({ downloads }: { downloads: Downloads }) {
     <div className="dock">
       <Printout downloads={downloads} />
 
-      <div className="answer">
+      <div className={`answer answer-${answer.kind}`}>
         {answer.kind === 'hint' && (
-          <button type="button" className="hint" onMouseDown={keepFocus} onClick={() => run('/theme ocean')}>
-            <span className="type">
-              Type <em>/theme ocean</em> to change the colors, or click here.
-            </span>
-            <span className="tap">
-              Tap to try <em>/theme ocean</em>
-            </span>
-          </button>
+          <>
+            <button type="button" className="hint" onMouseDown={keepFocus} onClick={() => run('/theme ocean')}>
+              <span className="type">
+                Type <em>/theme ocean</em> to change the colors, or click here.
+              </span>
+              <span className="tap">
+                Tap <span className="long">to try </span>
+                <em>/theme ocean</em>
+              </span>
+            </button>
+            <SectionLinks />
+          </>
         )}
         <p aria-live="polite">
           {answer.kind === 'printed' && (
@@ -225,6 +245,7 @@ export function Dock({ downloads }: { downloads: Downloads }) {
             {atEnd ? rest.slice(1) : rest}
           </span>
         </div>
+        <SectionLinks />
         <button type="button" className="slash" onMouseDown={keepFocus} onClick={toggleMenu}>
           <b>/</b> commands
         </button>

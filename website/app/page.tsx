@@ -4,6 +4,10 @@ import { DownloadLink } from '../components/download-link.tsx';
 import { GitHubLink } from '../components/github-link.tsx';
 import { Logo } from '../components/logo.tsx';
 import { PageScrollbar } from '../components/scroll.tsx';
+import { AgentTools } from '../components/sections/agent-tools.tsx';
+import { Gallery } from '../components/sections/gallery.tsx';
+import { InstallHelp } from '../components/sections/install-help.tsx';
+import { Templates } from '../components/sections/templates.tsx';
 import { Stills } from '../components/stills.tsx';
 import { TerminalProvider } from '../components/terminal.tsx';
 import { getDownloads, getStars } from '../lib/github.ts';
@@ -39,60 +43,69 @@ export default async function Page() {
           </nav>
         </header>
 
-        <main className="screen">
-          <div className="left">
-            <div className="lead">
-              <h1>
-                <span>A terminal </span>
-                <span>you can make </span>
-                <span>beautiful</span>
-              </h1>
-              <p className="sub">
-                <span>without editing </span>
-                <span>config files.</span>
-              </p>
+        <main>
+          <div className="screen">
+            <div className="left">
+              <div className="lead">
+                <h1>
+                  <span>A terminal </span>
+                  <span>you can make </span>
+                  <span>beautiful</span>
+                </h1>
+                <p className="sub">
+                  <span>without editing </span>
+                  <span>config files.</span>
+                </p>
+              </div>
+              <section className="box install" aria-labelledby="h-install">
+                <h2 id="h-install">Install</h2>
+                <ul>
+                  {INSTALL.map(({ system, os, files, label }) => (
+                    <li key={os}>
+                      <DownloadLink system={system} aria-label={label}>
+                        <b>{os}</b>
+                        <span>{files}</span>
+                        <i aria-hidden="true">↓</i>
+                      </DownloadLink>
+                    </li>
+                  ))}
+                </ul>
+                <p className="note">
+                  <span className="full">free and open source, </span>
+                  <span className="short">free, </span>MIT
+                </p>
+              </section>
             </div>
-            <section className="box install" aria-labelledby="h-install">
-              <h2 id="h-install">Install</h2>
-              <ul>
-                {INSTALL.map(({ system, os, files, label }) => (
-                  <li key={os}>
-                    <DownloadLink system={system} aria-label={label}>
-                      <b>{os}</b>
-                      <span>{files}</span>
-                      <i aria-hidden="true">↓</i>
-                    </DownloadLink>
-                  </li>
-                ))}
-              </ul>
-              <p className="note">
-                <span className="full">free and open source, </span>
-                <span className="short">free, </span>MIT
-              </p>
+
+            <Art>
+              <Stills />
+            </Art>
+
+            <section className="box agents" aria-labelledby="h-agents">
+              <h2 id="h-agents">Agents</h2>
+              <p className="note">what works differs by agent</p>
+              <div>
+                <p>
+                  <a className="commands" href="#agents">
+                    <strong>/plugins  /mcp  /skills</strong>
+                  </a>
+                </p>
+                <p className="dimline">one place for plugins and MCP</p>
+              </div>
+              <div>
+                <ul className="names">
+                  {AGENTS.map((agent) => (
+                    <li key={agent}>{agent}</li>
+                  ))}
+                </ul>
+              </div>
             </section>
           </div>
 
-          <Art>
-            <Stills />
-          </Art>
-
-          <section className="box agents" aria-labelledby="h-agents">
-            <h2 id="h-agents">Agents</h2>
-            <p className="note">what works differs by agent</p>
-            <div>
-              <p>
-                <strong>/plugins  /mcp  /skills</strong>
-              </p>
-              <p className="dimline">one place for plugins and MCP</p>
-            </div>
-            <div>
-              <ul className="names">
-                {AGENTS.map((agent) => (
-                  <li key={agent}>{agent}</li>
-                ))}
-              </ul>
-            </div>
-          </section>
+          <Gallery />
+          <Templates />
+          <AgentTools />
+          <InstallHelp downloads={downloads} />
         </main>
 
         <Dock downloads={downloads} />

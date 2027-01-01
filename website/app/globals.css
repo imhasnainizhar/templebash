@@ -13,13 +13,15 @@
 :root { transition: --bg .35s, --bg2 .35s, --fg .35s, --dim .35s, --faint .35s, --acc .35s, --accfg .35s, --cur .35s, --user .35s, --path .35s; }
 html { background: var(--bg); }
 body { margin: 0; }
+/* The bar and the dock are fixed: nothing scrolled to, or focused, may end up behind them. */
+html { --barh: 48px; --dockh: 145px; scroll-padding: var(--barh) 0 var(--dockh); }
 *, *::before, *::after { box-sizing: border-box; }
 
 /* The grid: one cell is 9.6 by 24 (16px JetBrains Mono). */
 .tb {
-  --c: 9.6px; --r: 24px; --dockh: 145px;
+  --c: 9.6px; --r: 24px;
   --side: calc(var(--c) * 3);
-  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  min-height: 100vh; min-height: 100dvh; padding: var(--barh) 0 var(--dockh);
   background: var(--bg); color: var(--fg);
   font: 400 16px/24px var(--font-mono); font-variant-ligatures: none;
 }
@@ -31,7 +33,7 @@ body { margin: 0; }
 .note .short { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.bar { display: flex; align-items: stretch; height: 48px; border-bottom: 1px solid var(--faint); padding-left: var(--side); flex: none; }
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 6; display: flex; align-items: stretch; height: var(--barh); background: var(--bg); border-bottom: 1px solid var(--faint); padding-left: var(--side); }
 .bar .brand { display: flex; align-items: center; gap: var(--c); padding-right: calc(var(--c) * 3); font-weight: 700; }
 .bar nav { display: flex; flex: 1; }
 .bar .tab { display: flex; align-items: center; justify-content: center; min-width: 44px; padding: 0 calc(var(--c) * 2); border-left: 1px solid var(--faint); color: var(--dim); }
@@ -43,8 +45,10 @@ body { margin: 0; }
 .bar .get:hover { background: var(--fg); color: var(--bg); }
 .bar .get:focus-visible { outline-color: var(--accfg); outline-offset: -5px; }
 
+/* The opener fills the first screen. The small viewport unit keeps it still while a phone hides its bars. */
 .screen {
-  flex: 1; display: grid; align-content: center; column-gap: 0; row-gap: 48px; padding: 12px 0 12px var(--side);
+  min-height: calc(100vh - var(--barh) - var(--dockh)); min-height: calc(100svh - var(--barh) - var(--dockh));
+  display: grid; align-content: center; column-gap: 0; row-gap: 48px; padding: 12px 0 12px var(--side);
   --artw: min(60vw, calc((100vh - 264px) * 1.6364));
   grid-template-columns: calc(var(--c) * 50) minmax(0, 1fr) var(--artw);
 }
@@ -73,15 +77,24 @@ h1 span { display: block; white-space: nowrap; }
 .agents { grid-column: 1 / -1; grid-row: 2; margin-right: var(--side); display: grid; grid-template-columns: calc(100vw - var(--side) - var(--artw) - var(--c) - 1px) minmax(0, 1fr); padding: 11px var(--c); }
 .agents > div { padding: 0 var(--c); }
 .agents strong { font-weight: 700; white-space: pre; }
+.agents .commands { display: inline-block; padding: 10px 0; margin: -10px 0; }
+.agents .commands:hover { text-decoration: underline; text-underline-offset: 4px; }
 .agents .dimline { color: var(--dim); }
 .agents .names { display: grid; grid-template-columns: repeat(4, max-content); column-gap: calc(var(--c) * 4); white-space: nowrap; }
 
-.dock { position: sticky; bottom: 0; z-index: 5; flex: none; background: var(--bg); border-top: 1px solid var(--faint); }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--bg); border-top: 1px solid var(--faint); }
 .dock:focus-within { border-top-color: var(--acc); }
 .answer { height: 48px; overflow: hidden; display: flex; align-items: center; padding: 0 var(--side); color: var(--dim); }
 .answer p { max-height: 48px; overflow: hidden; }
 .answer a { color: var(--acc); text-decoration: underline; text-underline-offset: 4px; display: inline-block; line-height: 48px; margin: -12px 0; min-width: 44px; }
-.tb .answer .hint { height: 48px; width: 100%; color: var(--dim); }
+.tb .answer .hint { flex: 1; min-width: 0; height: 48px; color: var(--dim); white-space: nowrap; }
+/* Says there is more below, and links to it. */
+.more { display: flex; flex: none; white-space: pre; }
+.more a { display: inline-block; line-height: 48px; color: var(--dim); }
+.tb .more a { text-decoration: none; margin: 0; min-width: 44px; }
+.tb .more a:hover { color: var(--acc); }
+.more i { font-style: normal; line-height: 48px; }
+.line .more { display: none; }
 .hint em { font-style: normal; font-weight: 700; color: var(--acc); }
 .hint:hover { color: var(--fg) !important; }
 .tap { display: none; }
@@ -119,7 +132,7 @@ h1 span { display: block; white-space: nowrap; }
 .field.typing input:focus ~ .cur-at .cursor { animation: none; }
 
 /* /download: printed above the prompt, over the page, so nothing beneath moves. */
-.printout { position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); max-height: calc(100vh - var(--dockh) - 48px); max-height: calc(100dvh - var(--dockh) - 48px); background: var(--bg); border-top: 1px solid var(--faint); animation: rise .18s ease-out; }
+.printout { position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); max-height: calc(100vh - var(--dockh) - var(--barh)); max-height: calc(100dvh - var(--dockh) - var(--barh)); background: var(--bg); border-top: 1px solid var(--faint); animation: rise .18s ease-out; }
 .printout:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 .printout-content { padding: 12px var(--side); }
@@ -179,7 +192,7 @@ html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
 .sb-x:hover .sb-thumb, .sb-x[data-drag] .sb-thumb { bottom: 2px; height: 9px; }
 
 /* The page's own bar runs between the header and the dock. */
-.sb-page { position: fixed; top: 48px; bottom: var(--dockh); right: 0; width: 24px; z-index: 4; pointer-events: none; }
+.sb-page { position: fixed; top: var(--barh); bottom: var(--dockh); right: 0; width: 24px; z-index: 4; pointer-events: none; }
 .sb-page .sb { pointer-events: auto; height: 100%; }
 
 /* A finger scrolls the content itself: the bar only shows where it is. */
@@ -204,8 +217,11 @@ html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
   h1 { font-size: 48px; line-height: 48px; }
   .sub { font-size: 16px; line-height: 24px; color: var(--fg); }
 }
+@media (max-width: 1099px) {
+  .more .label, .more a:not(:first-of-type) { display: none; }
+}
 @media (max-height: 800px) and (min-width: 1000px) {
-  .tb { --dockh: 97px; }
+  html { --dockh: 97px; }
   .status { display: none; }
   .line .slash { display: block; }
   .screen { row-gap: 24px; --artw: min(60vw, calc((100vh - 265px) * 1.6364)); }
@@ -265,6 +281,7 @@ html::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
   .tb .menu[data-title='commands'] li button { grid-template-columns: calc(var(--c) * 11) minmax(0, 1fr) auto; }
 }
 @media (max-width: 374px) {
+  .tap .long { display: none; }
   h1 { font-size: 32px; line-height: 48px; }
   .install a { white-space: normal; height: auto; min-height: 48px; }
   .bar .brand .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
