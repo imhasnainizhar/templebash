@@ -1,1 +1,8 @@
-/* Styles for the content of the /install section. */
+/* The page's last line. */
+.end { display: flex; flex-wrap: wrap; column-gap: calc(var(--c) * 3); margin-top: 72px; padding-top: 11px; border-top: 1px solid var(--faint); }
+.end a { display: inline-flex; align-items: center; min-width: 44px; height: 48px; color: var(--dim); }
+.end a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 699px) {
+  .end { justify-content: space-between; column-gap: var(--c); }
+}
