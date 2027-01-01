@@ -2,8 +2,10 @@
    win over the resets on `.tb h2` and `.tb p`. */
 .section { padding: 48px var(--side); border-top: 1px solid var(--faint); }
 .section .echo { white-space: pre-wrap; }
-.section .title { width: fit-content; max-width: 100%; margin-top: 24px; font-size: 32px; line-height: 48px; font-weight: 800; text-wrap: balance; }
-.section .title:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.section .title { position: relative; width: fit-content; max-width: 100%; margin-top: 24px; font-size: 32px; line-height: 48px; font-weight: 800; text-wrap: balance; }
+/* Where a command landed: a block in the side margin. A border, so that forced colors still paint it. */
+.section .title:focus-visible { outline: 0; }
+.section .title:focus-visible::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: -12px; border-left: 6px solid var(--acc); }
 .section .line { margin-top: 12px; max-width: calc(var(--c) * 80); color: var(--dim); text-wrap: pretty; }
 .body { margin-top: 24px; }
 
