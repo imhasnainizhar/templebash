@@ -210,7 +210,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         });
     }
     // The size chosen under Layout is the one shown here and written to (BR-start-13).
-    let size = page.layout.size();
+    let size = page.layout.size_in(page.view);
     let view = settings
         .find_template(&settings.template)
         .map(|t| screen::sized(t, size, settings));
@@ -557,10 +557,10 @@ fn use_on_start(
     let Some(template) = template else {
         return;
     };
-    let size = page.layout.size();
+    let size = page.layout.size_in(page.view);
     out.push(Request::Apply(placed(template, size, source, art)));
     let shown = match size {
-        SizeClass::Large => "Set for the Large size only, as chosen under Layout.",
+        SizeClass::Large => "Set for the Large size only, used from 160 columns.",
         SizeClass::Wide => "New windows show it on their start screen.",
         SizeClass::Medium => "Set for the Medium size only, as chosen under Layout.",
         SizeClass::Small => "Set for the Small size only, as chosen under Layout.",

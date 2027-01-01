@@ -9,6 +9,7 @@ use tb_core::template::{
     Arrangement, ArtColor, ArtSize, ArtSource, BoxLine, Charset, Crop, Layout, LineValue, Piece,
     PieceKind, SizeClass, Template, TextBox,
 };
+use tb_settings::egui::accesskit::{Action, ActionRequest, NodeId, TreeId};
 use tb_settings::egui::{self, Event, Key, PointerButton, Pos2, RawInput, Rect, vec2};
 use tb_settings::{Environment, History, Request, Section, SettingsUi};
 
@@ -53,6 +54,8 @@ struct Window {
     context: egui::Context,
     ui: SettingsUi,
     settings: Settings,
+    /// The identifiers of the nodes of the last frame, by their labels.
+    ids: Vec<(String, TreeId, NodeId)>,
 }
 
 impl Window {
@@ -88,6 +91,7 @@ impl Window {
             context,
             ui,
             settings,
+            ids: Vec::new(),
         };
         for _ in 0..3 {
             window.frame(Vec::new());
@@ -109,6 +113,11 @@ impl Window {
         });
         output.textures_delta.clear();
         let tree = output.platform_output.accesskit_update.expect("a tree");
+        let ids = tree.nodes.iter().filter_map(|(id, node)| {
+            let label = node.label()?.to_owned();
+            Some((label, tree.tree_id, *id))
+        });
+        self.ids = ids.collect();
         let nodes = tree.nodes.iter().filter_map(|(_, node)| {
             let b = node.bounds()?;
             let rect = Rect::from_min_max(
@@ -118,6 +127,23 @@ impl Window {
             Some((node.label()?.to_owned(), rect, node.is_disabled()))
         });
         (requests, nodes.collect())
+    }
+
+    /// Presses the first control labelled `label`, wherever the page has scrolled it, and gives
+    /// what it asks for.
+    fn press(&mut self, label: &str) -> Vec<Request> {
+        let named = self.ids.iter().find(|(l, ..)| l == label).expect(label);
+        let (target_tree, target_node) = (named.1, named.2);
+        let mut asked = self
+            .frame(vec![Event::AccessKitActionRequest(ActionRequest {
+                action: Action::Click,
+                target_tree,
+                target_node,
+                data: None,
+            })])
+            .0;
+        asked.extend(self.frame(Vec::new()).0);
+        asked
     }
 
     fn node(&mut self, label: &str) -> Option<(Rect, bool)> {
@@ -224,6 +250,32 @@ fn as_in_this_window_only_shows() {
     window.click("Large (200)");
     assert!(window.node("top on the canvas").is_some());
     assert!(window.node(view).is_none());
+}
+
+/// Bug: before Layout is opened, Text art and Text change the wide size, which a window of 200
+/// columns does not show, and say that it will.
+#[test]
+fn a_page_opened_first_edits_the_size_the_window_shows() {
+    for (section, button) in [
+        (Section::TextArt, "Use on start screen"),
+        (
+            Section::Text,
+            "Add Hardware to the start screen, Large size",
+        ),
+    ] {
+        let mut window = Window::new(vec![words("top", 0, 0)]);
+        window.ui.set_view(Some(GridSize::new(200, 60)));
+        window.ui.open(section);
+        for _ in 0..3 {
+            window.frame(Vec::new());
+        }
+        let asked = window.press(button);
+        let size = asked.into_iter().find_map(|r| match r {
+            Request::Apply(Change::EditTemplate(_, TemplateEdit::At(size, _))) => Some(size),
+            _ => None,
+        });
+        assert_eq!(size, Some(SizeClass::Large), "{button}");
+    }
 }
 
 /// Bug: under "As in this window", which only shows, the piece list and its number fields still

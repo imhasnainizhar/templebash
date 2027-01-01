@@ -46,6 +46,21 @@ impl State {
     pub(crate) fn size(&self) -> SizeClass {
         self.size.unwrap_or(SizeClass::Wide)
     }
+
+    /// The size that is edited, also before Layout was shown: then the one it will open on.
+    pub(crate) fn size_in(&self, view: Option<GridSize>) -> SizeClass {
+        self.size.unwrap_or_else(|| opening(view))
+    }
+}
+
+/// The size to start on: a large window shows the large size, so that one, else the wide one
+/// (BH-set-04).
+pub(crate) fn opening(view: Option<GridSize>) -> SizeClass {
+    if view.is_some_and(|view| SizeClass::of(view.cols) == SizeClass::Large) {
+        SizeClass::Large
+    } else {
+        SizeClass::Wide
+    }
 }
 
 /// Said when a built-in template is edited (BR-set-05).
@@ -77,15 +92,7 @@ pub(crate) fn apply(
 }
 
 pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut Vec<Request>) {
-    // A large window shows the large size, so that is the one to open on (BH-set-04).
-    let large = page
-        .view
-        .is_some_and(|view| SizeClass::of(view.cols) == SizeClass::Large);
-    page.layout.size.get_or_insert(if large {
-        SizeClass::Large
-    } else {
-        SizeClass::Wide
-    });
+    page.layout.size.get_or_insert(opening(page.view));
     let whole = screen::current(settings);
     top(ui, page, settings, whole, out);
     let size = page.layout.size();

@@ -4,6 +4,7 @@ mod ready;
 
 use egui::{Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2};
 use tb_core::change::{SizeEdit, TemplateEdit};
+use tb_core::geom::GridSize;
 use tb_core::settings::Settings;
 use tb_core::template::{DESIGN_COLUMNS, MAX_PIECES, Piece, PieceKind, SizeClass, Template};
 
@@ -54,13 +55,13 @@ const KINDS: [(Option<Kind>, &str); 6] = [
 pub struct State {
     find: String,
     kind: Option<Kind>,
-    /// The size a box is added to, if one was chosen. The wide one until then.
+    /// The size a box is added to, if one was chosen. Until then, the one of the window.
     size: Option<SizeClass>,
 }
 
 impl State {
-    fn size(&self) -> SizeClass {
-        self.size.unwrap_or(SizeClass::Wide)
+    fn size(&self, view: Option<GridSize>) -> SizeClass {
+        self.size.unwrap_or_else(|| layout::opening(view))
     }
 
     fn narrows(&self) -> bool {
@@ -127,7 +128,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
     });
 
     let whole = screen::current(settings);
-    let size = page.text_boxes.size();
+    let size = page.text_boxes.size(page.view);
     let shown = screen::sized(whole, size, settings);
     kit::group(ui, "Add to the start screen", |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -143,7 +144,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         kit::row(ui, "Add to", |ui| {
             for (each, label) in layout::SIZES {
                 let label = format!("{label} ({})", each.design_columns());
-                if kit::choice(ui, page.text_boxes.size() == each, &label).clicked() {
+                if kit::choice(ui, page.text_boxes.size(page.view) == each, &label).clicked() {
                     page.text_boxes.size = Some(each);
                 }
             }
@@ -200,7 +201,7 @@ fn card(
     shown: &Template,
     out: &mut Vec<Request>,
 ) {
-    let size = name_of(page.text_boxes.size());
+    let size = name_of(page.text_boxes.size(page.view));
     let on = |p: &Piece| matches!(&p.kind, PieceKind::Text(text) if text == ready.text());
     let added = shown.pieces.iter().any(on);
     let edge = if added {
@@ -287,7 +288,7 @@ fn add(
     shown: &Template,
     out: &mut Vec<Request>,
 ) {
-    let size = page.text_boxes.size();
+    let size = page.text_boxes.size(page.view);
     let label = name_of(size);
     if shown.pieces.len() >= MAX_PIECES {
         page.say(FULL, true);
