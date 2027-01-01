@@ -1,5 +1,5 @@
-//! The Galleries: framed pictures with a little text. The wide sizes are hung as drawn; the medium
-//! and small ones take the same pictures, fewer or closer cut.
+//! The Galleries: framed pictures with a little text. The wide sizes are hung as drawn; the large
+//! ones take the same pictures larger, the medium and small ones fewer or closer cut.
 //!
 //! A framed picture's rectangle counts the frame: the picture starts two columns and one row in, and
 //! is four columns and two rows smaller. A window from 100 to 111 columns brings the places of the
@@ -12,8 +12,8 @@ use crate::template::{
 };
 
 use super::{
-    aligned, crop, headed, line, picture, placed, shrinks, sized, text_at, text_lines, trimmed,
-    up_to,
+    aligned, crop, drawn, headed, large, line, picture, placed, shrinks, sized, text_at,
+    text_lines, trimmed, up_to,
 };
 
 /// `piece` in a thin frame with `title` in it.
@@ -26,6 +26,13 @@ fn framed(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
         });
     }
     piece
+}
+
+/// [`framed`] for a picture of a large size, whose piece is as large as what shows of it.
+fn hung(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
+    piece.width += 4;
+    piece.height += 2;
+    framed(piece, title, title_color)
 }
 
 /// Text under a heading in the accent colour, as the Galleries write it.
@@ -74,7 +81,7 @@ pub(super) fn filmstrip() -> Template {
         up_to(framed(art, title, ColorRole::Dim), size.0)
     };
     let lake = |art: Piece| framed(art, "01  Temple lake", ColorRole::Text);
-    sized(
+    let template = sized(
         "gallery",
         "Gallery filmstrip",
         "A temple by a lake at night over three small framed pictures.",
@@ -111,6 +118,59 @@ pub(super) fn filmstrip() -> Template {
             windmill("02  Mars windmill", (0, 15), (36, 11), Crop::default()),
             centred("today", (0, 27), 38, day()),
             centred("system", (0, 30), 38, facts()),
+        ]),
+    );
+    let lake = drawn("art", "temple-lake", (0, 0), (204, 52), crop(4, 14, 4, 13));
+    let below = |piece, id, at, size, cut, title| {
+        let art = hung(drawn(piece, id, at, size, cut), title, ColorRole::Dim);
+        up_to(art, 66)
+    };
+    let today = {
+        let mut lines = vec![line("", Field::Greeting)];
+        lines.extend(day());
+        lines
+    };
+    let system = {
+        let mut lines = system();
+        lines.push(line("Kernel", Field::Kernel));
+        lines
+    };
+    let room = {
+        let mut lines = room();
+        lines.push(line("Uptime", Field::Uptime));
+        lines
+    };
+    large(
+        template,
+        placed(vec![
+            hung(lake, "01  Temple lake", ColorRole::Text),
+            below(
+                "art-2",
+                "night-train-small",
+                (0, 28),
+                (78, 24),
+                crop(9, 8, 7, 0),
+                "02  Night train",
+            ),
+            below(
+                "art-3",
+                "ringed-planet-small",
+                (67, 28),
+                (78, 24),
+                crop(9, 3, 7, 5),
+                "03  Ringed planet",
+            ),
+            below(
+                "art-4",
+                "mars-windmill-small",
+                (134, 28),
+                (74, 20),
+                crop(5, 4, 7, 0),
+                "04  Mars windmill",
+            ),
+            centred("today", (0, 47), 66, today),
+            centred("system", (67, 47), 66, system),
+            centred("load", (134, 47), 66, room),
         ]),
     )
 }
