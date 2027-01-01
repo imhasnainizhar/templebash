@@ -581,8 +581,11 @@ fn hex(ui: &mut Ui, open: &mut Open, name: &str, out: &mut Option<Picked>) {
         open.set(parse(&text).unwrap_or(before), out);
         open.typed = Some(Typed { text, before });
     }
-    let wrong = open.typed.as_ref().map(|t| parse(&t.text).is_none());
-    if wrong == Some(true) {
+    let wrong = open
+        .typed
+        .as_ref()
+        .is_some_and(|t| parse(&t.text).is_none());
+    if wrong {
         ui.painter().rect_stroke(
             response.rect.expand(1.0),
             0.0,
