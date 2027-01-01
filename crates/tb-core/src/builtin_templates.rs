@@ -482,7 +482,7 @@ fn panorama() -> Template {
         top: 5,
         ..Crop::default()
     };
-    sized(
+    let template = sized(
         "panorama",
         "Panorama",
         "A cabin across the window over boxes and a strip with the day.",
@@ -514,6 +514,43 @@ fn panorama() -> Template {
                 ("colours", "Colours", colour_lines()),
             ],
         ),
+    );
+    let machine = {
+        let mut lines = system_lines();
+        lines.push(line("Host", Field::Host));
+        lines
+    };
+    let gauges = {
+        let mut lines = load_lines();
+        lines.push(line("Processes", Field::Processes));
+        lines
+    };
+    let colours = {
+        let mut lines = vec![line("", Field::App)];
+        lines.extend(colour_lines());
+        lines
+    };
+    // The wide crop, twice as large.
+    let sides = Crop {
+        left: 4,
+        top: 24,
+        right: 4,
+        bottom: 0,
+    };
+    large(
+        template,
+        placed(vec![
+            drawn("art", "forest-cabin-night", (0, 0), (208, 60), sides),
+            tile("system", "System", (0, 37), 72, 7, machine),
+            tile("load", "Load", (74, 37), 62, 7, gauges),
+            tile("commands", "Commands", (138, 37), 62, 7, {
+                let mut lines = commands(4);
+                lines.push(text_lines(&[("tail -f", "follow a log")]).remove(0));
+                lines
+            }),
+            tile("today", "Today", (0, 45), 148, 5, today_lines()),
+            tile("colours", "Colours", (150, 45), 50, 5, colours),
+        ]),
     )
 }
 
