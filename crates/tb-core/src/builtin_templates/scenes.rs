@@ -7,8 +7,8 @@ use crate::template::{
 };
 
 use super::{
-    ART, aligned, card, crop, headed, line, picture, placed, sized, text_at, text_lines, trimmed,
-    uncropped, up_to,
+    ART, aligned, card, crop, headed, large, line, picture, placed, sized, text_at, text_lines,
+    trimmed, uncropped, up_to,
 };
 
 pub(super) fn build() -> Vec<Template> {
@@ -20,6 +20,27 @@ pub(super) fn build() -> Vec<Template> {
         waterfall(),
         lighthouse_watch(),
     ]
+}
+
+/// A picture drawn at `drawn` from its largest drawing, less what `cut` takes off it.
+fn enlarged(piece: &str, id: &str, at: (u16, u16), drawn: (u16, u16), cut: Crop) -> Piece {
+    let shown = (
+        drawn.0 - cut.left - cut.right,
+        drawn.1 - cut.top - cut.bottom,
+    );
+    let mut piece = trimmed(picture(piece, id, at, shown), cut);
+    if let PieceKind::Art { size, .. } = &mut piece.kind {
+        *size = Some(ArtSize::new(drawn.0, drawn.1));
+    }
+    piece
+}
+
+/// `piece` with `more` lines under its own, for the large size.
+fn with(mut piece: Piece, more: Vec<BoxLine>) -> Piece {
+    if let PieceKind::Text(text) = &mut piece.kind {
+        text.lines.extend(more);
+    }
+    piece
 }
 
 /// The drone show on top, over boxes about the system, the machine and the day.
@@ -55,7 +76,7 @@ fn new_year() -> Template {
         ];
         part("today", "Today", at, width, lines)
     };
-    let template = sized(
+    let wide = sized(
         "new-year",
         "New Year",
         "Drones write 2027 over a city, above boxes about this computer and the day.",
@@ -75,6 +96,36 @@ fn new_year() -> Template {
             picture("art", "new-year-small", (4, 0), ART),
             today((0, 13), 44),
             system((0, 18), 44),
+        ]),
+    );
+    // Of one height again, each with two lines more.
+    let tall = |piece, more| Piece {
+        height: 8,
+        ..with(piece, more)
+    };
+    let template = large(
+        wide,
+        placed(vec![
+            // Across all the columns: the city is wider than its height asks for.
+            enlarged("art", "new-year", (0, 0), (200, 42), Crop::default()),
+            tall(
+                system((0, 42), 64),
+                vec![
+                    line("Window", Field::TerminalSize),
+                    line("Theme", Field::ThemeName),
+                ],
+            ),
+            tall(
+                machine((66, 42), 66),
+                vec![
+                    line("Load", Field::Load),
+                    line("Processes", Field::Processes),
+                ],
+            ),
+            tall(
+                today((134, 42), 66),
+                vec![line("Up", Field::Uptime), line("", Field::Tip)],
+            ),
         ]),
     );
     // The homes at its foot stay in view in a low window.
