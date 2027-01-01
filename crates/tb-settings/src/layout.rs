@@ -14,7 +14,9 @@ use tb_core::template::{
 
 use crate::art_filter::Filter;
 use crate::layout_canvas::{self, name};
-use crate::{Request, SettingsUi, kit, layout_art, layout_box, layout_screen as screen, window};
+use crate::{
+    Request, SettingsUi, kit, layout_art, layout_box, layout_screen as screen, layout_view, window,
+};
 
 /// The sizes of a template, each edited by itself (BR-start-13).
 pub(crate) const SIZES: [(SizeClass, &str); 4] = [
@@ -33,6 +35,8 @@ pub struct State {
     pub(crate) drag: Option<layout_canvas::Drag>,
     /// The canvas crops the picked picture.
     cropping: bool,
+    /// "As in this window" is shown in place of the canvas.
+    as_window: bool,
     /// What the list of art is narrowed to.
     filter: Filter,
 }
@@ -83,7 +87,12 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
         page.layout.selected = template.pieces.first().map(|p| p.id.clone());
     }
     let columns = size.design_columns();
+    let window = page.as_in_view().filter(|_| page.layout.as_window);
     kit::group(ui, "Layout", |ui| {
+        if let Some((view, as_in)) = window {
+            layout_view::show(ui, settings, whole, view, as_in);
+            return;
+        }
         let state = &mut page.layout;
         let change = layout_canvas::show(
             ui,
@@ -207,13 +216,27 @@ fn top(
                 let label = format!("{label} ({})", size.design_columns());
                 if kit::choice(ui, page.layout.size() == size, &label).clicked() {
                     page.layout.size = Some(size);
+                    page.layout.as_window = false;
                     page.layout.drag = None;
                 }
             }
+            let known = page.as_in_view().is_some();
+            ui.add_enabled_ui(known, |ui| {
+                let on = known && page.layout.as_window;
+                let choice = kit::choice(ui, on, "As in this window");
+                let choice = choice.on_disabled_hover_text("The size of the window is not known.");
+                if choice.clicked() {
+                    page.layout.as_window = !on;
+                    page.layout.drag = None;
+                }
+            });
         });
         let size = page.layout.size();
         if size == SizeClass::Wide {
-            kit::hint(ui, "Large, Medium and Small follow this size until you edit them.");
+            kit::hint(
+                ui,
+                "Large, Medium and Small follow this size until you edit them.",
+            );
             return;
         }
         ui.horizontal_wrapped(|ui| {

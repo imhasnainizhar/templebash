@@ -19,7 +19,7 @@ use tb_core::template::{
 use tb_core::theme::Theme;
 
 use crate::kit::color;
-use crate::themes;
+use crate::{Composer, themes};
 
 pub fn is_builtin(template: &Template) -> bool {
     builtin::templates().iter().any(|t| t.id == template.id)
@@ -215,6 +215,32 @@ fn compose_at(
     };
     let narrowest = settings.narrowest_box;
     start::compose_narrowest_with(&screen, &values, commands, commands, narrowest)
+}
+
+/// `template` as a view of `view` cells shows it, with the values Settings shows and moving art at
+/// the frame of now. `as_in` is the terminal's own way to compose it.
+pub fn compose_view(
+    ui: &egui::Ui,
+    template: &Template,
+    settings: &Settings,
+    view: GridSize,
+    as_in: Composer,
+) -> Canvas {
+    let theme_art = &themes::current(settings).art;
+    let pace = start::pace(template, theme_art, &settings.own_art);
+    let mut values = sample_values();
+    values.insert(Field::TerminalSize, format!("{}×{}", view.cols, view.rows));
+    let screen = Screen {
+        template,
+        columns: view.cols,
+        rows: view.rows,
+        cell_width: cell_width(settings),
+        theme_art,
+        own_art: &settings.own_art,
+        values: &values,
+        time_ms: moment(ui, pace),
+    };
+    as_in(&screen, &previewed(ui), settings.narrowest_box)
 }
 
 /// The art the user made, then the pieces of the library, as the start screen looks them up.

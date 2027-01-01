@@ -7,6 +7,7 @@ mod layout_art;
 mod layout_box;
 mod layout_canvas;
 mod layout_screen;
+mod layout_view;
 mod scrollbar;
 mod setup;
 mod shortcuts;
@@ -28,9 +29,11 @@ use egui::{
 };
 use tb_core::action::{Action, KeyChord};
 use tb_core::change::Change;
+use tb_core::geom::GridSize;
 use tb_core::id::ThemeId;
 use tb_core::input::{COMMAND, Key, KeyEvent, Modifiers};
 use tb_core::settings::Settings;
+use tb_core::start::{Canvas, CommandValues, Screen};
 use tb_core::theme::ThemeColors;
 
 pub use egui;
@@ -106,6 +109,10 @@ pub enum Request {
     TakeBackCommand(String),
 }
 
+/// How the terminal composes a start screen in a view of [`Screen::rows`] rows, with what the
+/// allowed commands say and the narrowest text box.
+pub type Composer = fn(&Screen<'_>, &CommandValues, u16) -> Canvas;
+
 /// What the system and the program around Settings allow.
 #[derive(Debug, Clone, Default)]
 pub struct Environment {
@@ -123,6 +130,8 @@ pub struct Environment {
     pub offer_wsl: bool,
     /// The other shells that were found.
     pub shells: Vec<ShellEntry>,
+    /// The terminal's composer, for "As in this window" on Layout.
+    pub as_in_view: Option<Composer>,
 }
 
 /// The Settings window. Owns which section is open and unfinished input.
@@ -133,6 +142,8 @@ pub struct SettingsUi {
     fresh: bool,
     section: Section,
     environment: Environment,
+    /// The cells of the terminal view that shows the start screen.
+    view: Option<GridSize>,
     typing: kit::Typing,
     layout: layout::State,
     templates: templates::State,
@@ -191,6 +202,17 @@ impl SettingsUi {
 
     pub fn set_environment(&mut self, environment: Environment) {
         self.environment = environment;
+    }
+
+    /// The cells of the terminal view that shows the start screen, as it is now. Without them
+    /// Layout cannot show the start screen as in this window.
+    pub fn set_view(&mut self, view: Option<GridSize>) {
+        self.view = view;
+    }
+
+    /// What "As in this window" composes, where it can be shown.
+    fn as_in_view(&self) -> Option<(GridSize, Composer)> {
+        self.view.zip(self.environment.as_in_view)
     }
 
     /// The path typed for import and export.
