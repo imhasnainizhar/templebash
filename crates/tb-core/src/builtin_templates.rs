@@ -82,7 +82,95 @@ fn dashboard() -> Template {
         ];
         tile("today", "Today", at, width, lines)
     };
-    sized(
+    // The same four boxes with more to tell, as tall together as the picture.
+    let large_boxes = {
+        let tile = |id, title, at, fields: Vec<BoxLine>, hints: &[(&str, &str)]| {
+            let mut lines = fields;
+            lines.extend(text_lines(hints));
+            self::tile(id, title, at, 59, 12, lines)
+        };
+        let system = vec![
+            line("OS", Field::Os),
+            line("Kernel", Field::Kernel),
+            line("Shell", Field::Shell),
+            line("Window", Field::TerminalSize),
+            line("Theme", Field::ThemeName),
+            line("App", Field::App),
+            line("Colors", Field::ColorDots),
+        ];
+        let hardware = vec![
+            line("Host", Field::Host),
+            line("CPU", Field::Cpu),
+            line("GPU", Field::Gpu),
+            line("Memory", Field::Memory),
+            line("Disk", Field::Disk),
+            line("Load", Field::Load),
+            line("Processes", Field::Processes),
+        ];
+        let session = vec![line("User", Field::User), line("Uptime", Field::Uptime)];
+        vec![
+            tile(
+                "system",
+                "System",
+                (80, 0),
+                system,
+                &[
+                    ("uname -a", "the whole system"),
+                    ("env", "your settings"),
+                    ("alias", "your shortcuts"),
+                ],
+            ),
+            tile(
+                "hardware",
+                "Hardware",
+                (141, 0),
+                hardware,
+                &[
+                    ("free -h", "memory in use"),
+                    ("df -h", "room on disks"),
+                    ("lscpu", "the processor"),
+                ],
+            ),
+            tile(
+                "session",
+                "Session",
+                (80, 12),
+                session,
+                &[
+                    ("Tab", "finish a name"),
+                    ("Ctrl+R", "find in history"),
+                    ("Ctrl+A", "start of line"),
+                    ("Ctrl+E", "end of line"),
+                    ("Ctrl+L", "clear the screen"),
+                    ("Ctrl+C", "stop a program"),
+                    ("history", "what you ran"),
+                    ("exit", "end the session"),
+                ],
+            ),
+            tile(
+                "today",
+                "Today",
+                (141, 12),
+                today_lines(),
+                &[
+                    ("ls -la", "all files"),
+                    ("cd -", "last folder"),
+                    ("du -sh *", "folder sizes"),
+                    ("grep -rn", "search files"),
+                    ("tail -f", "follow a log"),
+                    ("find .", "files below"),
+                    ("mkdir -p", "make folders"),
+                ],
+            ),
+        ]
+    };
+    let mut large_pieces = vec![Piece {
+        width: 62,
+        height: 24,
+        ..resized(art_at(0, 0), (62, 24))
+    }];
+    large_pieces.extend(large_boxes);
+    let template = sized(
         "dashboard",
         "Dashboard",
         "Four boxes of everything the start screen can tell.",
@@ -107,7 +195,8 @@ fn dashboard() -> Template {
             session((0, 25), 44),
             today((0, 31), 44),
         ]),
-    )
+    );
+    large(template, placed(large_pieces))
 }
 
 /// A box about the computer and one about this session, for the big pictures.
