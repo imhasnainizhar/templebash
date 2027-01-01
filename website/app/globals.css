@@ -76,8 +76,10 @@ h1 span { display: block; white-space: nowrap; }
 
 .agents { grid-column: 1 / -1; grid-row: 2; margin-right: var(--side); display: grid; grid-template-columns: calc(100vw - var(--side) - var(--artw) - var(--c) - 1px) minmax(0, 1fr); padding: 11px var(--c); }
 .agents > div { padding: 0 var(--c); }
-.agents strong { font-weight: 700; white-space: pre; }
-.agents .commands { display: inline-block; padding: 10px 0; margin: -10px 0; }
+.agents strong { font-weight: 700; }
+.agents .links { white-space: pre; }
+/* A cell of padding on each side: the three targets meet and each is at least 44px wide. */
+.agents .commands { display: inline-block; padding: 10px var(--c); margin: -10px calc(var(--c) * -1); }
 .agents .commands:hover { text-decoration: underline; text-underline-offset: 4px; }
 .agents .dimline { color: var(--dim); }
 .agents .names { display: grid; grid-template-columns: repeat(4, max-content); column-gap: calc(var(--c) * 4); white-space: nowrap; }

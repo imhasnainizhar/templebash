@@ -1,4 +1,5 @@
 // What the prompt understands.
+import { AGENT_SCREENS, type AgentScreen } from './agents.ts';
 import type { SectionId } from './sections.ts';
 import { SYSTEM_NAMES, SYSTEMS, isSystem, type System } from './system.ts';
 import { PALETTES, THEMES, isTheme, type Theme } from './themes.ts';
@@ -17,7 +18,7 @@ export type Command =
   | { kind: 'open'; target: 'guide' | 'source' }
   | { kind: 'help' }
   | { kind: 'clear' }
-  | { kind: 'app-only'; command: string }
+  | { kind: 'app-only'; screen: AgentScreen['id'] }
   | { kind: 'unknown'; shown: string };
 
 export function parseCommand(raw: string): Command {
@@ -66,11 +67,9 @@ export function parseCommand(raw: string): Command {
     case '/source':
       if (!argument) return { kind: 'open', target: 'source' };
       break;
-    case '/plugins':
-    case '/mcp':
-    case '/skills':
-      return { kind: 'app-only', command: word };
   }
+  const screen = AGENT_SCREENS.find(({ id }) => word === `/${id}`);
+  if (screen) return { kind: 'app-only', screen: screen.id };
   return { kind: 'unknown', shown: raw.trim().slice(0, 14) };
 }
 
@@ -89,6 +88,12 @@ const COMMANDS: MenuRow[] = [
   { command: '/source', text: 'See the code' },
   { command: '/help', text: 'List what works here' },
 ];
+
+// The app's own commands. They are offered once a letter is typed, so `/` alone keeps its short list.
+const APP_ROWS: MenuRow[] = AGENT_SCREENS.map(({ id, title }) => ({
+  command: `/${id}`,
+  text: `See the ${id === 'mcp' ? title : title.toLowerCase()} screen`,
+}));
 
 function themeRows(current: Theme): MenuRow[] {
   return THEMES.map((theme) => ({
@@ -117,12 +122,13 @@ export function menuFor(input: string, current: Theme): Menu {
       ? { title: 'downloads', rows: DOWNLOAD_ROWS }
       : typed.startsWith('/install ')
         ? { title: 'install', rows: INSTALL_ROWS }
-        : { title: 'commands', rows: COMMANDS };
+        : { title: 'commands', rows: typed.length > 1 ? [...COMMANDS, ...APP_ROWS] : COMMANDS };
   return { ...menu, rows: typed.startsWith('/') ? menu.rows.filter((row) => row.command.startsWith(typed)) : [] };
 }
 
 const COMPLETIONS = [
   ...COMMANDS.map((row) => row.command),
+  ...APP_ROWS.map((row) => row.command),
   ...THEMES.map((theme) => `/theme ${theme}`),
   ...DOWNLOAD_ROWS.map((row) => row.command),
   ...INSTALL_ROWS.map((row) => row.command),

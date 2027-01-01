@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import type { AgentScreen } from '../lib/agents.ts';
 import { parseCommand } from '../lib/commands.ts';
 import { GUIDE_URL, SOURCE_URL } from '../lib/links.ts';
 import type { PieceId } from '../lib/pieces.ts';
@@ -52,6 +53,9 @@ type Terminal = {
   // The system whose install steps to show. Null until known, and on phones.
   installSystem: System | null;
   setInstallSystem(system: System): void;
+  // The open tab of the agents section.
+  agentScreen: AgentScreen['id'];
+  setAgentScreen(screen: AgentScreen['id']): void;
   download(system: System | null): void;
   finishTyping(): void;
   closePrintout(): void;
@@ -82,6 +86,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
   const [typing, setTyping] = useState(false);
   const [theme, paint] = useState<Theme>(DEFAULT_THEME);
   const [installSystem, setInstallSystem] = useState<System | null>(null);
+  const [agentScreen, setAgentScreen] = useState<AgentScreen['id']>('plugins');
   const [answer, setAnswer] = useState<Answer>({ kind: 'hint' });
   const [printout, setPrintout] = useState<Printout | null>(null);
 
@@ -172,7 +177,8 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
         goTo('install');
         return true;
       case 'app-only':
-        say(`${command.command} works inside templebash. This is what it does.`);
+        setAgentScreen(command.screen);
+        say(`/${command.screen} works inside templebash. This is what it does.`);
         goTo('agents');
         return true;
       case 'download':
@@ -277,6 +283,8 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     showArt,
     installSystem,
     setInstallSystem,
+    agentScreen,
+    setAgentScreen,
     download,
     finishTyping: () => autoType.current?.finish(),
     closePrintout,

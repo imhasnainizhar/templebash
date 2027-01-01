@@ -1,3 +1,4 @@
+import { AgentLinks } from '../components/agent-links.tsx';
 import { Art } from '../components/art.tsx';
 import { Dock } from '../components/dock.tsx';
 import { DownloadLink } from '../components/download-link.tsx';
@@ -85,11 +86,7 @@ export default async function Page() {
               <h2 id="h-agents">Agents</h2>
               <p className="note">what works differs by agent</p>
               <div>
-                <p>
-                  <a className="commands" href="#agents">
-                    <strong>/plugins  /mcp  /skills</strong>
-                  </a>
-                </p>
+                <AgentLinks />
                 <p className="dimline">one place for plugins and MCP</p>
               </div>
               <div>

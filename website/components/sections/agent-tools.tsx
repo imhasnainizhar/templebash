@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import { AGENT_SCREENS, type AgentScreen as Screen } from '../../lib/agents.ts';
 import { Section } from '../section.tsx';
+import { useTerminal } from '../terminal.tsx';
 import { AgentScreen } from './agent-screen.tsx';
 import { AgentNotes, AgentTable } from './agent-table.tsx';
 import { Tabs } from './agent-tabs.tsx';
@@ -11,7 +11,7 @@ import styles from './agent-tools.module.css';
 const TABS = AGENT_SCREENS.map(({ id }) => ({ id, name: `/${id}` }));
 
 export function AgentTools() {
-  const [shown, setShown] = useState<Screen['id']>('plugins');
+  const { agentScreen, setAgentScreen } = useTerminal();
   return (
     <Section
       id="agents"
@@ -20,7 +20,7 @@ export function AgentTools() {
     >
       <div className={styles.columns}>
         <div className={styles.screens}>
-          <Tabs<Screen['id']> label="Screens" tabs={TABS} selected={shown} onSelect={setShown} sameHeight>
+          <Tabs<Screen['id']> label="Screens" tabs={TABS} selected={agentScreen} onSelect={setAgentScreen} sameHeight>
             {(id) => AGENT_SCREENS.map((screen) => screen.id === id && <AgentScreen key={id} screen={screen} />)}
           </Tabs>
         </div>
