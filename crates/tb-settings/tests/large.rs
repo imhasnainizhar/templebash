@@ -290,3 +290,47 @@ fn as_in_this_window_turns_off_the_piece_list() {
         assert_eq!(window.node(label).map(|n| n.1), Some(true), "{label}");
     }
 }
+
+/// Bug: a corner of a cropped picture that is dragged outward makes it smaller: the limits of a
+/// piece are held against the whole picture and not against the part that shows.
+#[test]
+fn a_corner_dragged_outward_never_shrinks_a_cropped_picture() {
+    let mut wide = picture("view", 0);
+    (wide.width, wide.height) = (180, 40);
+    if let PieceKind::Art { crop, size, .. } = &mut wide.kind {
+        (crop.left, crop.right) = (20, 20);
+        *size = Some(ArtSize::new(220, 40));
+    }
+    let mut window = Window::new(vec![wide]);
+    window.click("Large (200)");
+    window.click("Art on the canvas");
+    let canvas = window.node("Art on the canvas").expect("the picture").0;
+    let cell = vec2(canvas.width() / 180.0, canvas.height() / 40.0);
+    let from = window
+        .node("Resize Art (bottom right)")
+        .expect("the grip")
+        .0
+        .center();
+    let to = from + vec2(6.0 * cell.x, 2.0 * cell.y);
+    window.frame(vec![Event::PointerMoved(from)]);
+    window.frame(vec![button(from, true)]);
+    let mut asked = window
+        .frame(vec![Event::PointerMoved(from + vec2(3.0, 3.0))])
+        .0;
+    asked.extend(
+        window
+            .frame(vec![Event::PointerMoved(to), button(to, false)])
+            .0,
+    );
+    let [
+        Request::Apply(Change::EditTemplate(
+            _,
+            TemplateEdit::At(SizeClass::Large, SizeEdit::UpdatePiece(piece)),
+        )),
+    ] = &asked[..]
+    else {
+        panic!("one edit of the large size, not {asked:?}");
+    };
+    assert!(piece.width > 180 && piece.width <= 200, "{}", piece.width);
+    assert!(piece.height >= 40, "{}", piece.height);
+}

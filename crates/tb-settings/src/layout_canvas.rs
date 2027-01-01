@@ -128,9 +128,10 @@ fn dragged_to(
         };
         // Both sides stop together at a limit.
         let least = part(ArtSize::MIN_COLUMNS, at.cols).max(part(ArtSize::MIN_ROWS, at.rows));
-        let most = part(MAX_PIECE_WIDTH, at.cols)
-            .min(part(MAX_PIECE_HEIGHT, at.rows))
-            .min(part(widest, shown.cols));
+        // A piece holds the part that shows; the whole picture has the limit of a size.
+        let most = part(MAX_PIECE_WIDTH.min(widest), shown.cols)
+            .min(part(MAX_PIECE_HEIGHT, shown.rows))
+            .min(part(ArtSize::MAX_CELLS, at.cols.max(at.rows)));
         let factor = factor.max(least).min(most.max(least));
         let times = |v: u16| (f32::from(v) * factor).round().max(1.0) as u16;
         wanted = GridSize::new(times(shown.cols), times(shown.rows));
