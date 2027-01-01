@@ -290,3 +290,98 @@ fn built_in_templates_grow_without_overlaps() {
         }
     }
 }
+
+/// The places of `ids` in the built-in template `of`, as the start screen draws them.
+fn places(of: &str, columns: u16, ids: &[&str]) -> Vec<CellRect> {
+    let wanted = TemplateId::new(of);
+    let template = builtin::templates().iter().find(|t| t.id == wanted);
+    let template = template.unwrap();
+    let placed = layout::arrange(template, columns);
+    let capped = |piece: &Piece| match &piece.kind {
+        PieceKind::Art { widest, .. } => widest.unwrap_or(u16::MAX),
+        PieceKind::Text(_) => 0,
+    };
+    let grown = layout::grow(template, columns, ROWS, 8.4, placed, capped);
+    let place = |id: &&str| grown.iter().find(|p| p.piece == PieceId::new(*id));
+    ids.iter().map(|id| place(id).unwrap().rect).collect()
+}
+
+/// BH-start-51. Bug: only the last frame of a row grows, so that the others stay small beside it, or
+/// the first row takes all of the free height.
+#[test]
+fn pictures_side_by_side_grow_together() {
+    let end = |r: &CellRect| r.origin.col + r.size.cols;
+    for columns in [140, 180, 228] {
+        for (id, rows) in [
+            ("gallery-launch-night", vec![["art", "art-2"]]),
+            (
+                "gallery-night-shift",
+                vec![["art-2", "art-3"], ["art-4", "art-5"]],
+            ),
+            ("magazine", vec![["art-2", "art-3"], ["art-4", "art-5"]]),
+        ] {
+            let rows: Vec<_> = rows.iter().map(|ids| places(id, columns, ids)).collect();
+            for row in &rows {
+                let [left, right] = row[..] else { panic!() };
+                assert_eq!(left.origin.row, right.origin.row, "{id} {columns}");
+                assert_eq!(left.size.rows, right.size.rows, "{id} {columns}");
+                assert!(left.size.cols.abs_diff(right.size.cols) <= 1, "{id}");
+                assert!(end(&left) < right.origin.col, "{id} {columns}");
+                assert_eq!(end(&right), columns, "{id}");
+            }
+            let tall = |row: &Vec<CellRect>| row[0].size.rows;
+            let even = rows.iter().all(|r| tall(r).abs_diff(tall(&rows[0])) <= 2);
+            assert!(even, "{id} {columns}: {rows:?}");
+        }
+    }
+}
+
+/// BH-start-51. Bug: a picture moves away from the text that the user put under it.
+#[test]
+fn a_picture_with_text_under_it_keeps_its_column() {
+    let pieces = vec![
+        art("left", "night-train-small", (0, 0), None),
+        art("right", "temple-lake-small", (40, 0), None),
+        text("caption", (40, 13)),
+    ];
+    let set = template(Layout::default(), pieces);
+    let placed = layout::arrange(&set, 200);
+    let grown = layout::grow(&set, 200, ROWS, 8.4, placed, |_| u16::MAX);
+    let right = grown.iter().find(|p| p.piece == PieceId::new("right"));
+    assert_eq!(right.unwrap().rect.origin.col, 40);
+}
+
+/// BH-start-52. Bug: the sea of Lighthouse watch ends in the middle of the window.
+#[test]
+fn the_sea_goes_from_edge_to_edge() {
+    for columns in [100, 105, 112, 150, 228, 300] {
+        let sea = places("lighthouse-watch", columns, &["art"])[0];
+        assert_eq!(sea.origin.col, 0);
+        assert!(sea.size.cols >= columns, "{columns}: {sea:?}");
+    }
+}
+
+/// BH-start-05. Bugs: in a window a little narrower than the design, a frame no longer fits beside
+/// the next one and drops under it, or a box of Magazine leaves its column.
+#[test]
+fn frames_of_one_row_stay_in_it_in_every_wide_window() {
+    for columns in 100..=112 {
+        for (id, pairs) in [
+            ("gallery-launch-night", vec![["Lift off", "Temple lake"]]),
+            (
+                "gallery-night-shift",
+                vec![["Cabin", "Lift off"], ["Lighthouse", "Rain in town"]],
+            ),
+        ] {
+            let wanted = TemplateId::new(id);
+            let built_in = builtin::templates().iter().find(|t| t.id == wanted);
+            let drawn = lines(built_in.unwrap(), columns);
+            for [left, right] in pairs {
+                let row = |word| find(&drawn, word).1;
+                assert_eq!(row(left), row(right), "{id} {columns}");
+            }
+        }
+        let boxes = places("magazine", columns, &["system", "load"]);
+        assert_eq!(boxes[0].origin.col, boxes[1].origin.col, "{columns}");
+    }
+}
