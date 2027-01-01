@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use tb_core::id::ViewId;
 use tb_core::input::{KeyEvent, MouseEvent};
@@ -359,6 +360,10 @@ impl Terminal {
     /// would cut that off.
     pub fn read_plugin_job(&mut self) {
         self.take_answers();
+        let now = Instant::now();
+        for panel in self.screens.iter_mut().filter(|p| p.shown) {
+            self.dirty |= panel.library.get_mut().count_seconds(now);
+        }
         let gone = |view| !self.tabs.sessions.contains_key(&view);
         for panel in &mut self.screens {
             if !panel.shown && gone(panel.view) && panel.changing().is_none() {
@@ -369,6 +374,12 @@ impl Terminal {
             .retain(|p| p.exit.is_some() || !(p.runner.closed() && p.runner.finished()));
         let job = self.screens.iter().find_map(Panel::changing);
         self.set_plugin_job(job);
+    }
+
+    /// A screen in sight runs something, and counts its seconds.
+    pub fn counts_seconds(&self) -> bool {
+        let running = |p: &Panel| p.library.borrow().busy();
+        self.screens.iter().any(|p| p.shown && running(p))
     }
 
     /// Ends what the screens run, all at once, so that the wait for it is one and not one each.

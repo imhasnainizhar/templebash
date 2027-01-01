@@ -306,9 +306,11 @@ impl Window {
         self.request_redraw();
     }
 
-    /// Nothing tells the window that a plugin command has ended, so it looks again.
+    /// Nothing tells the window that a plugin command has ended, or that another second of it
+    /// has passed, so it looks again.
     pub fn look_at(&self, now: Instant) -> Option<Instant> {
-        self.terminal.awaits_plugin_job().then(|| now + LOOK)
+        let looks = self.terminal.awaits_plugin_job() || self.terminal.counts_seconds();
+        looks.then(|| now + LOOK)
     }
 
     pub fn tick(&mut self, now: Instant) -> Vec<Effect> {

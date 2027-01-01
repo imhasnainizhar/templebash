@@ -1,5 +1,7 @@
-//! Runs a screen's jobs on a thread of their own, in order, so that the window never waits for a
-//! tool. The only part of the library with a thread.
+//! Runs a screen's jobs off the window's thread, so that the window never waits for a tool.
+//! Changes run in order on one thread. Each list has a thread of its own, so that none waits for
+//! another or holds up a change, and the answers of one list come in the order it was asked for.
+//! The only part of the library with threads.
 
 use std::io;
 use std::path::PathBuf;
@@ -131,40 +133,112 @@ impl Stop {
     }
 }
 
-/// A job, what stops it, and the permit it holds until it has ended.
+/// A job, what stops it, and a change's permit.
 type Work = (Job, Stop, Option<Permit>);
+/// An answer, and the id of the thread it comes from.
+type Answer = (u64, Update);
+/// The id of the thread of the changes.
+const CHANGES: u64 = 0;
 
-pub struct Runner {
+/// The jobs of one thread.
+struct Lane {
+    id: u64,
     /// `None` once no more is to run.
     send: Option<Sender<Work>>,
-    got: Receiver<Update>,
     /// One for the jobs before each cancel; the last is for the jobs to come.
     stops: Vec<Stop>,
+}
+
+impl Lane {
+    fn new(
+        id: u64,
+        tools: Tools,
+        folder: Option<PathBuf>,
+        answer: Sender<Answer>,
+        wake: Arc<Mutex<dyn Fn() + Send>>,
+    ) -> io::Result<Self> {
+        let (send, jobs) = mpsc::channel();
+        thread::Builder::new()
+            .name("plugins".into())
+            .spawn(move || {
+                let wake = || wake.lock().unwrap_or_else(PoisonError::into_inner)();
+                let answer = |update| answer.send((id, update)).is_ok();
+                work(&tools, folder.as_deref(), &jobs, &answer, &wake);
+            })?;
+        Ok(Self {
+            id,
+            send: Some(send),
+            stops: vec![Stop::default()],
+        })
+    }
+
+    fn push(&self, job: Job, permit: Option<Permit>) {
+        if let (Some(send), Some(stop)) = (&self.send, self.stops.last()) {
+            // Fails only if the thread is gone, and then nothing answers.
+            let _ = send.send((job, stop.clone(), permit));
+        }
+    }
+
+    /// Stops what runs and waits here.
+    fn cancel(&mut self) {
+        self.stops.iter().for_each(Stop::stop);
+        self.stops.push(Stop::default());
+    }
+
+    fn close(&mut self) {
+        self.send = None;
+        self.stops.iter().for_each(Stop::end);
+    }
+}
+
+pub struct Runner {
+    tools: Tools,
+    folder: Option<PathBuf>,
+    /// One caller at a time: `wake` need not be safe to call from two threads.
+    wake: Arc<Mutex<dyn Fn() + Send>>,
+    /// `None` once no more is to run.
+    answer: Option<Sender<Answer>>,
+    changes: Lane,
+    /// One for each list that was asked for, made then, and dropped when a change outdates it.
+    reads: Vec<(Job, Lane)>,
+    /// The id of the last thread made.
+    last: u64,
+    got: Receiver<Answer>,
     finished: bool,
 }
 
 impl Runner {
-    /// `folder` is the view's. `wake` is called from the thread after each answer.
+    /// `folder` is the view's. `wake` is called from a thread after each answer.
     pub fn new(
         tools: Tools,
         folder: Option<PathBuf>,
         wake: impl Fn() + Send + 'static,
     ) -> io::Result<Self> {
-        let (send, jobs) = mpsc::channel();
         let (answer, got) = mpsc::channel();
-        thread::Builder::new()
-            .name("plugins".into())
-            .spawn(move || work(&tools, folder.as_deref(), &jobs, &answer, &wake))?;
+        let wake: Arc<Mutex<dyn Fn() + Send>> = Arc::new(Mutex::new(wake));
+        let changes = Lane::new(
+            CHANGES,
+            tools.clone(),
+            folder.clone(),
+            answer.clone(),
+            Arc::clone(&wake),
+        )?;
         Ok(Self {
-            send: Some(send),
+            tools,
+            folder,
+            wake,
+            answer: Some(answer),
+            changes,
+            reads: Vec::new(),
+            last: CHANGES,
             got,
-            stops: vec![Stop::default()],
             finished: false,
         })
     }
 
-    /// Runs `job` after those before it. [`Job::Cancel`] stops them now; each still answers.
-    /// What only the window can do, such as opening a tab, is not for here.
+    /// Runs a change after the changes before it, and a list after the same list before it.
+    /// [`Job::Cancel`] stops the changes and [`Job::CancelLook`] a check or a fetch; each still
+    /// answers. What only the window can do, such as opening a tab, is not for here.
     pub fn push(&mut self, job: Job) {
         self.push_holding(job, None);
     }
@@ -172,13 +246,69 @@ impl Runner {
     /// [`Runner::push`] for a change: `permit` is given back when it has ended, also when
     /// nobody takes its answer.
     pub fn push_holding(&mut self, job: Job, permit: Option<Permit>) {
-        if job == Job::Cancel {
-            self.stops.iter().for_each(Stop::stop);
-            self.stops.push(Stop::default());
-        } else if let (Some(send), Some(stop)) = (&self.send, self.stops.last()) {
-            // Fails only if the thread is gone, and then nothing answers.
-            let _ = send.send((job, stop.clone(), permit));
+        match job {
+            Job::Cancel => self.changes.cancel(),
+            Job::CancelLook => {
+                let looks = self.reads.iter_mut();
+                let looks = looks.filter(|(job, _)| matches!(job, Job::Check(_) | Job::Stage(_)));
+                looks.for_each(|(_, lane)| lane.cancel());
+            }
+            Job::Change { .. } | Job::Skill(_) => self.changes.push(job, permit),
+            job => self.read(job),
         }
+    }
+
+    fn read(&mut self, job: Job) {
+        let Some(answer) = &self.answer else {
+            return;
+        };
+        // Sources are fetched one after the other, whatever they are.
+        let list = match &job {
+            Job::Stage(_) => Job::Stage(String::new()),
+            job => job.clone(),
+        };
+        let at = match self.reads.iter().position(|(other, _)| *other == list) {
+            Some(at) => at,
+            None => {
+                self.last += 1;
+                let lane = Lane::new(
+                    self.last,
+                    self.tools.clone(),
+                    self.folder.clone(),
+                    answer.clone(),
+                    Arc::clone(&self.wake),
+                );
+                // With no thread to be had it still runs, in line with the changes.
+                let Ok(lane) = lane else {
+                    return self.changes.push(job, None);
+                };
+                self.reads.push((list, lane));
+                self.reads.len() - 1
+            }
+        };
+        self.reads[at].1.push(job, None);
+    }
+
+    /// Stops the lists that a change has made out of date. What they still answer is dropped.
+    fn outdate(&mut self, update: &Update) {
+        let outdated = |job: &Job| match (update, job) {
+            (
+                Update::Done { results, .. },
+                Job::ListPlugins(tool)
+                | Job::ListCatalog(tool)
+                | Job::ListMarketplaces(tool)
+                | Job::ListServers(tool),
+            ) => results.iter().any(|(changed, _)| changed == tool),
+            (Update::SkillDone(_), Job::ListSkills) => true,
+            _ => false,
+        };
+        self.reads.retain_mut(|(job, lane)| {
+            let keep = !outdated(job);
+            if !keep {
+                lane.close();
+            }
+            keep
+        });
     }
 
     /// What has answered since the last call.
@@ -186,7 +316,7 @@ impl Runner {
         let mut all = Vec::new();
         loop {
             match self.got.try_recv() {
-                Ok(update) => all.push(update),
+                Ok(answer) => all.push(answer),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     self.finished = true;
@@ -194,21 +324,26 @@ impl Runner {
                 }
             }
         }
-        all
+        // First, so that a list which came in beside the change is dropped with the later ones.
+        all.iter().for_each(|(_, update)| self.outdate(update));
+        let current = |id| id == CHANGES || self.reads.iter().any(|(_, lane)| lane.id == id);
+        all.retain(|&(id, _)| current(id));
+        all.into_iter().map(|(_, update)| update).collect()
     }
 
     /// Ends everything that runs or waits, without waiting for it. Nothing more is run.
     pub fn close(&mut self) {
-        self.send = None;
-        self.stops.iter().for_each(Stop::end);
+        self.answer = None;
+        self.changes.close();
+        self.reads.iter_mut().for_each(|(_, lane)| lane.close());
     }
 
     /// Whether [`Runner::close`] was called.
     pub fn closed(&self) -> bool {
-        self.send.is_none()
+        self.answer.is_none()
     }
 
-    /// The thread has ended, as [`Runner::answers`] found.
+    /// The threads have ended, as [`Runner::answers`] found.
     pub fn finished(&self) -> bool {
         self.finished
     }
@@ -220,7 +355,7 @@ impl Drop for Runner {
     fn drop(&mut self) {
         self.close();
         let deadline = Instant::now() + STOP_WAIT;
-        // The thread hangs up when it ends, which is after it has killed the command.
+        // Each thread hangs up when it ends, which is after it has killed its command.
         while self
             .got
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
@@ -274,7 +409,7 @@ fn work(
     tools: &Tools,
     folder: Option<&std::path::Path>,
     jobs: &Receiver<Work>,
-    answer: &Sender<Update>,
+    answer: &dyn Fn(Update) -> bool,
     wake: &dyn Fn(),
 ) {
     let mut made = Made::default();
@@ -285,14 +420,13 @@ fn work(
                 ..Made::default()
             };
         }
-        let update = carry_out(&mut made, tools, folder, job);
-        // Before the answer: whoever reads it may start the next change.
-        drop(permit);
-        let Some(update) = update else {
+        // The permit is gone when this returns: whoever reads the answer may start the next
+        // change.
+        let Some(update) = carry_out(&mut made, tools, folder, job, permit) else {
             continue;
         };
         // Fails only when nobody listens any more.
-        if answer.send(update).is_err() {
+        if !answer(update) {
             break;
         }
         wake();
@@ -304,6 +438,7 @@ fn carry_out(
     tools: &Tools,
     folder: Option<&std::path::Path>,
     job: Job,
+    mut permit: Option<Permit>,
 ) -> Option<Update> {
     Some(match job {
         Job::ListPlugins(tool) => {
@@ -328,12 +463,15 @@ fn carry_out(
             tools: agents,
         } => {
             let mut results = Vec::new();
+            let count = agents.len();
             for (at, tool) in agents.into_iter().enumerate() {
                 // A stopped first agent answers for itself; those after it are left alone.
                 let result = if at > 0 && made.stop.asked() {
                     Err("Not started.".to_owned())
                 } else {
-                    make(made, tools, folder, tool, &change).map_err(|e| said(tool, e))
+                    // The permit goes back when the last change is made, confirmed or not.
+                    let leave = permit.take_if(|_| at + 1 == count);
+                    make(made, tools, folder, tool, &change, leave).map_err(|e| said(tool, e))
                 };
                 results.push((tool, result));
             }
@@ -353,12 +491,33 @@ fn carry_out(
             Update::Staged(stage(&source, &limits).map_err(|e| e.to_string()))
         }
         Job::Skill(change) => Update::SkillDone(change.make(|| made.stop.asked())),
-        Job::Open(_) | Job::SignIn | Job::McpSignIn(..) | Job::Cancel => return None,
+        Job::Open(_) | Job::SignIn | Job::McpSignIn(..) | Job::Cancel | Job::CancelLook => {
+            return None;
+        }
     })
 }
 
 /// Makes `change` for one agent.
 fn make(
+    made: &mut Made,
+    tools: &Tools,
+    folder: Option<&std::path::Path>,
+    tool: Tool,
+    change: &Change,
+    leave: Option<Permit>,
+) -> Result<(), PluginError> {
+    let cancel = match change {
+        Change::Server(_) => made.mcp(tools, folder, tool)?.canceller(),
+        _ => made.plugin(tools, tool)?.canceller(),
+    };
+    cancel.drop_when_made(leave);
+    let result = apply(made, tools, folder, tool, change);
+    // A change that was not made still holds it.
+    cancel.drop_when_made(());
+    result
+}
+
+fn apply(
     made: &mut Made,
     tools: &Tools,
     folder: Option<&std::path::Path>,
