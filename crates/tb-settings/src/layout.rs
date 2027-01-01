@@ -75,7 +75,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
     let whole = screen::current(settings);
     top(ui, page, settings, whole, out);
     let size = page.layout.size();
-    let shown = screen::sized(whole, size, settings.narrowest_box);
+    let shown = screen::sized(whole, size, settings);
     let template = &shown;
     let there = |id: &PieceId| template.pieces.iter().any(|p| &p.id == id);
     if !page.layout.selected.as_ref().is_some_and(there) {
@@ -252,7 +252,7 @@ fn narrow_windows(ui: &mut Ui, settings: &Settings, out: &mut Vec<Request>) {
 
 /// An id that no size of `template` has.
 pub(crate) fn new_id(template: &Template) -> PieceId {
-    let own = template.medium.iter().chain(&template.small);
+    let own = template.own_sizes();
     let taken: Vec<&Piece> = own
         .flat_map(|own| &own.pieces)
         .chain(&template.pieces)

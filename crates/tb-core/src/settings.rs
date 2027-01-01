@@ -9,7 +9,8 @@ use crate::art::TextArt;
 use crate::builtin;
 use crate::color::ColorRole;
 use crate::id::{TemplateId, ThemeId};
-use crate::template::{LineStyle, PerSize, Template};
+use crate::layout;
+use crate::template::{Arrangement, LineStyle, PerSize, SizeClass, Template};
 use crate::theme::{CursorStyle, Theme};
 
 /// Goes up when something in the file changes its meaning or shape, or gains a field that older
@@ -230,5 +231,18 @@ impl Settings {
             .iter()
             .chain(&self.own_templates)
             .find(|t| &t.id == id)
+    }
+
+    /// [`layout::settled`] with the narrowest box and the pictures that these settings draw with.
+    pub fn settled(&self, template: &Template, size: SizeClass) -> Arrangement {
+        let theme = self.find_theme(&self.theme);
+        let theme = theme.unwrap_or_else(|| builtin::default_theme());
+        layout::settled(
+            template,
+            size,
+            self.narrowest_box,
+            &theme.art,
+            &self.own_art,
+        )
     }
 }

@@ -9,10 +9,12 @@ use crate::template::{Fill, LineStyle, Piece, PieceKind};
 /// Free columns between two boxes that are put side by side.
 const GAP: u16 = 2;
 /// The narrowest window of the wide size.
-const WIDE_FROM: u16 = 100;
+pub(super) const WIDE_FROM: u16 = 100;
 
 /// The window the boxes are placed in.
 pub(super) struct Room {
+    /// The narrowest window of the size drawn: [`WIDE_FROM`] or that of the large size.
+    pub from: u16,
     /// Columns that the pieces' positions count in.
     pub design: u16,
     /// Columns of the window.
@@ -25,11 +27,11 @@ pub(super) struct Room {
 
 impl Room {
     /// The columns that `piece` must get. A box that was made narrower than the limit keeps its
-    /// width, and no box can be wider than the window. A wide size counts from its narrowest window,
-    /// so that its arrangement stays in all of them (BH-start-05).
+    /// width, and no box can be wider than the window. A wide or large size counts from its
+    /// narrowest window, so that its arrangement stays in all of them (BH-start-05).
     fn need(&self, piece: &Piece) -> u16 {
         let own = if self.columns >= WIDE_FROM {
-            scaled(piece.width, WIDE_FROM, self.design)
+            scaled(piece.width, self.from, self.design)
         } else {
             piece.width
         };

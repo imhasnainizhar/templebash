@@ -213,7 +213,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
     let size = page.layout.size();
     let view = settings
         .find_template(&settings.template)
-        .map(|t| screen::sized(t, size, settings.narrowest_box));
+        .map(|t| screen::sized(t, size, settings));
     let template = view.as_ref();
     let used = template.and_then(art_source);
     let own = own_pictures(settings);
@@ -560,6 +560,7 @@ fn use_on_start(
     let size = page.layout.size();
     out.push(Request::Apply(placed(template, size, source, art)));
     let shown = match size {
+        SizeClass::Large => "Set for the Large size only, as chosen under Layout.",
         SizeClass::Wide => "New windows show it on their start screen.",
         SizeClass::Medium => "Set for the Medium size only, as chosen under Layout.",
         SizeClass::Small => "Set for the Small size only, as chosen under Layout.",

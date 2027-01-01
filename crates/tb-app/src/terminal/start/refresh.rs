@@ -105,8 +105,7 @@ fn changes(field: Field) -> bool {
 
 /// The fields that the text of `template` names, in any of its sizes.
 pub(super) fn fields(template: &Template) -> impl Iterator<Item = Field> {
-    let own = [&template.medium, &template.small];
-    let own = own.into_iter().flatten().flat_map(|a| &a.pieces);
+    let own = template.own_sizes().flat_map(|a| &a.pieces);
     template
         .pieces
         .iter()

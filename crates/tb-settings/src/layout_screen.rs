@@ -35,21 +35,23 @@ pub fn current(settings: &Settings) -> &Template {
 /// `template` as Settings edits its `size`. An automatic size is shown as the arrangement that its
 /// first edit gives it, so that nothing moves then. That arrangement is put in every field that
 /// drawing and editing read.
-pub fn sized(template: &Template, size: SizeClass, narrowest: u16) -> Template {
+pub fn sized(template: &Template, size: SizeClass, settings: &Settings) -> Template {
     let own = match size {
         SizeClass::Wide => return template.clone(),
+        SizeClass::Large => template.large.as_ref(),
         SizeClass::Medium => template.medium.as_ref(),
         SizeClass::Small => template.small.as_ref(),
     };
     let own = own
         .cloned()
-        .unwrap_or_else(|| layout::settled(template, size, narrowest));
+        .unwrap_or_else(|| settings.settled(template, size));
     Template {
         id: template.id.clone(),
         name: template.name.clone(),
         note: template.note.clone(),
         layout: own.layout,
         pieces: own.pieces.clone(),
+        large: Some(own.clone()),
         medium: Some(own.clone()),
         small: Some(own),
     }
@@ -97,8 +99,7 @@ fn cell_width(settings: &Settings) -> f32 {
 }
 
 pub fn area(template: &Template, settings: &Settings, columns: u16) -> Area {
-    let arranged = template.at(SizeClass::of(columns));
-    layout::area(arranged.layout, columns, cell_width(settings))
+    layout::area(template, columns, cell_width(settings))
 }
 
 /// Where a frame of Settings keeps whether moving art may move in it.
@@ -284,7 +285,8 @@ pub fn placements(template: &Template, settings: &Settings, columns: u16) -> Vec
 /// `template` with `piece` in the place of the piece that has its id.
 pub fn with(template: &Template, piece: &Piece) -> Template {
     let mut next = template.clone();
-    let others = next.medium.iter_mut().chain(&mut next.small);
+    let others = next.large.iter_mut().chain(&mut next.medium);
+    let others = others.chain(&mut next.small);
     let all = others
         .map(|own| &mut own.pieces)
         .chain(std::iter::once(&mut next.pieces));

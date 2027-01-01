@@ -103,14 +103,3 @@ pub(super) fn grown(base: Base<'_>, part: GridSize) -> (ArtSize, Crop) {
     };
     (size, base.art.focus.crop_rows(size.cells(), cut, part.rows))
 }
-
-/// `base` drawn larger, as it is at `ms`, and its crop.
-pub(super) fn draw_grown(
-    base: Base<'_>,
-    part: GridSize,
-    own: &[TextArt],
-    ms: u64,
-) -> (std::sync::Arc<TextArt>, Crop) {
-    let (size, crop) = grown(base, part);
-    (art::drawn(art::largest(base.art, own), size, ms), crop)
-}

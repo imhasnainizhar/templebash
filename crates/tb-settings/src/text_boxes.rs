@@ -130,7 +130,7 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
 
     let whole = screen::current(settings);
     let size = SIZES[page.text_boxes.size].0;
-    let shown = screen::sized(whole, size, settings.narrowest_box);
+    let shown = screen::sized(whole, size, settings);
     kit::group(ui, "Add to the start screen", |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label("Template");

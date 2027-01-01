@@ -4,12 +4,14 @@ mod grow;
 mod lower;
 mod reflow;
 
+use crate::art::TextArt;
 use crate::geom::{CellPos, CellRect, GridSize};
-use crate::id::PieceId;
+use crate::id::{ArtId, PieceId};
 use crate::settings::DEFAULT_NARROWEST_BOX;
+use crate::start;
 use crate::template::{
-    Anchor, Arrangement, DESIGN_COLUMNS, Layout, LayoutMode, LineStyle, Piece, PieceKind,
-    STACK_COLUMNS, SizeClass, StackAlign, Template,
+    Anchor, Arrangement, ArtSource, DESIGN_COLUMNS, LARGE_FROM, Layout, LayoutMode, LineStyle,
+    Piece, PieceKind, STACK_COLUMNS, SizeClass, StackAlign, Template,
 };
 
 pub use grow::grow;
@@ -36,8 +38,16 @@ pub struct Area {
     pub stacked: bool,
 }
 
-/// `cell_width` is in logical pixels, for [`LayoutMode::MaxWidth`].
-pub fn area(layout: &Layout, columns: u16, cell_width: f32) -> Area {
+/// Where the pieces of `template` can be in a window `columns` wide. `cell_width` is in logical
+/// pixels, for [`LayoutMode::MaxWidth`].
+pub fn area(template: &Template, columns: u16, cell_width: f32) -> Area {
+    let size = template.drawn(columns);
+    let layout = template.at(size).layout;
+    area_of(layout, columns, cell_width, size.design_columns())
+}
+
+/// [`area`] of `layout`, whose pieces were placed in `design` columns.
+fn area_of(layout: &Layout, columns: u16, cell_width: f32, design: u16) -> Area {
     let mut width = match layout.mode {
         LayoutMode::Responsive | LayoutMode::Stacked => columns,
         LayoutMode::MaxWidth => {
@@ -49,7 +59,7 @@ pub fn area(layout: &Layout, columns: u16, cell_width: f32) -> Area {
         layout.mode == LayoutMode::Stacked || layout.stack_when_small && width < STACK_COLUMNS;
     // The pieces stand as they were placed: only pictures take more width (see `grow`).
     if !stacked {
-        width = width.min(SizeClass::of(columns).design_columns());
+        width = width.min(design);
     }
     Area {
         left: match layout.anchor {
@@ -146,11 +156,19 @@ fn art_x(col: u16, cols: u16, design: u16, width: u16, anchor: Anchor) -> u16 {
 }
 
 /// The arrangement an automatic size gets with its first edit: where its pieces are placed at the
-/// size's design width, written as positions, so that the look there does not change. `narrowest` is
-/// the narrowest text box that the screen is drawn with.
-pub fn settled(template: &Template, size: SizeClass, narrowest: u16) -> Arrangement {
+/// size's design width, written as positions, so that the look there does not change. The large
+/// size also takes the sizes and crops that its grown pictures have at 200 by 56, which
+/// `theme_art` and `own_art` are needed for. `narrowest` is the narrowest text box that the screen
+/// is drawn with.
+pub fn settled(
+    template: &Template,
+    size: SizeClass,
+    narrowest: u16,
+    theme_art: &ArtId,
+    own_art: &[TextArt],
+) -> Arrangement {
     let columns = size.design_columns();
-    let room = area(&template.layout, columns, CELL_WIDTH);
+    let room = area_of(&template.layout, columns, CELL_WIDTH, columns);
     let mut own = Arrangement {
         layout: template.layout,
         pieces: template.pieces.clone(),
@@ -165,10 +183,40 @@ pub fn settled(template: &Template, size: SizeClass, narrowest: u16) -> Arrangem
     } else {
         (room.left, room.width)
     };
-    let placed = arrange_narrowest(template, columns, narrowest);
+    let large = size == SizeClass::Large;
+    let placed = if large {
+        start::shown_at_large(template, narrowest, CELL_WIDTH, theme_art, own_art)
+    } else {
+        let placed = arrange_narrowest(template, columns, narrowest).into_iter();
+        placed
+            .map(|Placed { piece, rect }| start::Shown {
+                piece,
+                rect,
+                picture: None,
+            })
+            .collect()
+    };
     for piece in &mut own.pieces {
         match placed.iter().find(|p| p.piece == piece.id) {
             Some(at) => {
+                if let PieceKind::Art {
+                    source, size, crop, ..
+                } = &mut piece.kind
+                {
+                    match &at.picture {
+                        Some(start::Picture::Sized(drawn, cut)) => {
+                            (*size, *crop) = (Some(*drawn), *cut);
+                        }
+                        // Only where the large size was too tall for the full drawing.
+                        Some(start::Picture::Version(id, cut)) => {
+                            (*source, *crop) = (ArtSource::Piece(id.clone()), *cut);
+                        }
+                        None => {}
+                    }
+                }
+                if large && matches!(piece.kind, PieceKind::Art { .. }) {
+                    piece.height = at.rect.size.rows;
+                }
                 let col = at.rect.origin.col.saturating_sub(left);
                 let cols = at.rect.size.cols;
                 piece.y = at.rect.origin.row;
@@ -236,9 +284,10 @@ pub fn place_narrowest(
     narrowest: u16,
     mut size: impl FnMut(&Piece, u16) -> Option<GridSize>,
 ) -> Vec<Placed> {
-    let arranged = template.at(SizeClass::of(columns));
+    let drawn = template.drawn(columns);
+    let arranged = template.at(drawn);
     let design = arranged.design_columns;
-    let area = area(arranged.layout, columns, cell_width);
+    let area = area(template, columns, cell_width);
     let wide = area.width;
     let mut pieces: Vec<&Piece> = arranged.pieces.iter().filter(|p| p.visible).collect();
     let mut placed: Vec<(&Piece, CellRect)> = Vec::new();
@@ -364,6 +413,12 @@ pub fn place_narrowest(
             placed.push((piece, rect));
         }
         let room = reflow::Room {
+            // Under a maximum width, the large size has no window as wide as it counts from.
+            from: if drawn == SizeClass::Large {
+                LARGE_FROM.min(wide)
+            } else {
+                reflow::WIDE_FROM
+            },
             design,
             columns,
             wide,

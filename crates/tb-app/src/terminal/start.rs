@@ -274,8 +274,7 @@ fn composer_within(
         if too_tall(&canvas) {
             let mut bare = without_art(template);
             canvas = compose(&bare);
-            let arranged = bare.at(SizeClass::of(size.cols));
-            let stacked = layout::area(arranged.layout, size.cols, cell_width).stacked;
+            let stacked = layout::area(&bare, size.cols, cell_width).stacked;
             while too_tall(&canvas) && drop_lowest(&mut bare, stacked) {
                 canvas = compose(&bare);
             }
@@ -287,9 +286,10 @@ fn composer_within(
 /// The pieces of the wide size and of each own size, with the columns their positions count in.
 fn sizes(template: &mut Template) -> impl Iterator<Item = (&mut Vec<Piece>, u16)> {
     let wide = (&mut template.pieces, SizeClass::Wide.design_columns());
+    let large = template.large.as_mut().map(|a| (a, SizeClass::Large));
     let medium = template.medium.as_mut().map(|a| (a, SizeClass::Medium));
     let small = template.small.as_mut().map(|a| (a, SizeClass::Small));
-    let own = medium.into_iter().chain(small);
+    let own = large.into_iter().chain(medium).chain(small);
     let own = own.map(|(a, size)| (&mut a.pieces, size.design_columns()));
     std::iter::once(wide).chain(own)
 }
