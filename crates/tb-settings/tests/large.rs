@@ -225,3 +225,16 @@ fn as_in_this_window_only_shows() {
     assert!(window.node("top on the canvas").is_some());
     assert!(window.node(view).is_none());
 }
+
+/// Bug: under "As in this window", which only shows, the piece list and its number fields still
+/// edit.
+#[test]
+fn as_in_this_window_turns_off_the_piece_list() {
+    let mut window = Window::new(vec![words("top", 0, 0)]);
+    window.ui.set_view(Some(GridSize::new(223, 65)));
+    assert_eq!(window.node("Remove top").map(|n| n.1), Some(false));
+    window.click("As in this window");
+    for label in ["Remove top", "Add a text box", "Add art", "Show"] {
+        assert_eq!(window.node(label).map(|n| n.1), Some(true), "{label}");
+    }
+}

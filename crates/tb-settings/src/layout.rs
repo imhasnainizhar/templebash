@@ -140,36 +140,40 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             },
         );
     });
+    // Under the view of the window, which only shows, nothing edits a piece.
+    let edits = window.is_none();
     let selected = page.layout.selected.clone();
     let piece = template
         .pieces
         .iter()
         .find(|p| Some(&p.id) == selected.as_ref());
-    page.pair(
-        ui,
-        out,
-        |ui, page, out| {
-            kit::group(ui, "Pieces", |ui| pieces(ui, page, settings, template, out));
-        },
-        |ui, page, out| {
-            if let Some(piece) = piece {
-                selected_piece(ui, page, settings, template, piece, out);
+    ui.add_enabled_ui(edits, |ui| {
+        page.pair(
+            ui,
+            out,
+            |ui, page, out| {
+                kit::group(ui, "Pieces", |ui| pieces(ui, page, settings, template, out));
+            },
+            |ui, page, out| {
+                if let Some(piece) = piece {
+                    selected_piece(ui, page, settings, template, piece, out);
+                }
+            },
+        );
+        if let Some(piece) = piece
+            && let PieceKind::Text(text) = &piece.kind
+        {
+            let mut next = text.clone();
+            layout_box::show(ui, page, &mut next);
+            if &next != text {
+                let piece = Piece {
+                    kind: PieceKind::Text(next),
+                    ..piece.clone()
+                };
+                edit(page, template, SizeEdit::UpdatePiece(piece), out);
             }
-        },
-    );
-    if let Some(piece) = piece
-        && let PieceKind::Text(text) = &piece.kind
-    {
-        let mut next = text.clone();
-        layout_box::show(ui, page, &mut next);
-        if &next != text {
-            let piece = Piece {
-                kind: PieceKind::Text(next),
-                ..piece.clone()
-            };
-            edit(page, template, SizeEdit::UpdatePiece(piece), out);
         }
-    }
+    });
     small_windows(ui, page, template, out);
     // Under the rest: a control above the canvas would move it.
     narrow_windows(ui, settings, out);
