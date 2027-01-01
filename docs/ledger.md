@@ -115,3 +115,4 @@ the project uses them), constraint (scope, limits).
 | U-106 | "fill window and spread like things should spread the text art not the text blocks. text blocks are set by hand in that case and crop of text art can be managed as we have decided to add a feature setting" | business | promoted, changes what Spread out does (U-57) | rules/start-screen.md BR-start-19, BH-start-48, 49 |
 | U-107 | "update templates also now according to this new update to look ok with this new update." | business | promoted | crates/tb-core/src/builtin_templates |
 | U-108 | "can we adjust size of each text art by hand like currently planet was exploded by u" | business | promoted | rules/start-screen.md BH-start-50 |
+| U-109 | "make it a good looking template. show me screenshots of all complex tehmapltes then pr" | business | promoted | crates/tb-core/src/builtin_templates |
