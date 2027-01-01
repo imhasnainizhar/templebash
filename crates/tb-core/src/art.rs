@@ -239,6 +239,24 @@ pub fn library() -> &'static [TextArt] {
     &LIBRARY
 }
 
+/// The families of built-in pictures that are lettering. The library carries no mark for it. A
+/// user's own picture has an `own-` identifier, so it is never one of them.
+const LETTERING: [&str; 8] = [
+    "decode",
+    "headline-",
+    "neon-sign",
+    "new-year",
+    "split-flap",
+    "templebash-",
+    "typewriter",
+    "wave-word",
+];
+
+/// The picture is words, which cannot be read when cut (BH-start-55).
+pub fn is_lettering(id: &ArtId) -> bool {
+    LETTERING.iter().any(|name| id.as_str().starts_with(name))
+}
+
 /// The piece `id` of the [`library`].
 pub fn find(id: &ArtId) -> Option<&'static TextArt> {
     if let Some(library) = LazyLock::get(&LIBRARY) {

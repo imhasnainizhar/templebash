@@ -66,6 +66,7 @@ impl Window {
             note: String::new(),
             layout: Layout::default(),
             pieces: vec![words("top", 0), words("low", 6), art()],
+            large: None,
             medium: None,
             small: None,
         };

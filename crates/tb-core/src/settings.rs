@@ -8,8 +8,10 @@ use crate::action::{Shortcut, default_shortcuts};
 use crate::art::TextArt;
 use crate::builtin;
 use crate::color::ColorRole;
+use crate::geom::CELL_ADVANCE;
 use crate::id::{TemplateId, ThemeId};
-use crate::template::{LineStyle, PerSize, Template};
+use crate::layout;
+use crate::template::{Arrangement, LineStyle, PerSize, SizeClass, Template};
 use crate::theme::{CursorStyle, Theme};
 
 /// Goes up when something in the file changes its meaning or shape, or gains a field that older
@@ -230,5 +232,15 @@ impl Settings {
             .iter()
             .chain(&self.own_templates)
             .find(|t| &t.id == id)
+    }
+
+    /// [`layout::settled`] with the font, the narrowest box and the pictures that these settings
+    /// draw with.
+    pub fn settled(&self, template: &Template, size: SizeClass) -> Arrangement {
+        let theme = self.find_theme(&self.theme);
+        let theme = theme.unwrap_or_else(|| builtin::default_theme());
+        let cell = f32::from(self.font_size) * CELL_ADVANCE;
+        let narrowest = self.narrowest_box;
+        layout::settled_at(template, size, narrowest, cell, &theme.art, &self.own_art)
     }
 }

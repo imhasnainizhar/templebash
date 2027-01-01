@@ -14,10 +14,13 @@ use tb_core::template::{
 
 use crate::art_filter::Filter;
 use crate::layout_canvas::{self, name};
-use crate::{Request, SettingsUi, kit, layout_art, layout_box, layout_screen as screen, window};
+use crate::{
+    Request, SettingsUi, kit, layout_art, layout_box, layout_screen as screen, layout_view, window,
+};
 
 /// The sizes of a template, each edited by itself (BR-start-13).
-const SIZES: [(SizeClass, &str); 3] = [
+pub(crate) const SIZES: [(SizeClass, &str); 4] = [
+    (SizeClass::Large, "Large"),
     (SizeClass::Wide, "Wide"),
     (SizeClass::Medium, "Medium"),
     (SizeClass::Small, "Small"),
@@ -27,11 +30,13 @@ const SIZES: [(SizeClass, &str); 3] = [
 #[derive(Debug, Default)]
 pub struct State {
     selected: Option<PieceId>,
-    /// Which of [`SIZES`].
-    size: usize,
+    /// The size that was chosen. Until then, the one Layout opened on.
+    size: Option<SizeClass>,
     pub(crate) drag: Option<layout_canvas::Drag>,
     /// The canvas crops the picked picture.
     cropping: bool,
+    /// "As in this window" is shown in place of the canvas.
+    as_window: bool,
     /// What the list of art is narrowed to.
     filter: Filter,
 }
@@ -39,7 +44,22 @@ pub struct State {
 impl State {
     /// The size that is edited.
     pub(crate) fn size(&self) -> SizeClass {
-        SIZES[self.size].0
+        self.size.unwrap_or(SizeClass::Wide)
+    }
+
+    /// The size that was chosen, here or by opening Layout.
+    pub(crate) fn chosen(&self) -> Option<SizeClass> {
+        self.size
+    }
+}
+
+/// The size to start on: a large window shows the large size, so that one, else the wide one
+/// (BH-set-04).
+pub(crate) fn opening(view: Option<GridSize>) -> SizeClass {
+    if view.is_some_and(|view| SizeClass::of(view.cols) == SizeClass::Large) {
+        SizeClass::Large
+    } else {
+        SizeClass::Wide
     }
 }
 
@@ -72,17 +92,25 @@ pub(crate) fn apply(
 }
 
 pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut Vec<Request>) {
+    if page.layout.size.is_none() {
+        page.layout.size = Some(page.opening_size(settings));
+    }
     let whole = screen::current(settings);
     top(ui, page, settings, whole, out);
     let size = page.layout.size();
-    let shown = screen::sized(whole, size, settings.narrowest_box);
+    let shown = screen::sized(whole, size, settings);
     let template = &shown;
     let there = |id: &PieceId| template.pieces.iter().any(|p| &p.id == id);
     if !page.layout.selected.as_ref().is_some_and(there) {
         page.layout.selected = template.pieces.first().map(|p| p.id.clone());
     }
     let columns = size.design_columns();
+    let window = page.as_in_view().filter(|_| page.layout.as_window);
     kit::group(ui, "Layout", |ui| {
+        if let Some((view, as_in)) = window {
+            layout_view::show(ui, settings, whole, view, as_in);
+            return;
+        }
         let state = &mut page.layout;
         let change = layout_canvas::show(
             ui,
@@ -121,36 +149,40 @@ pub fn show(ui: &mut Ui, page: &mut SettingsUi, settings: &Settings, out: &mut V
             },
         );
     });
+    // Under the view of the window, which only shows, nothing edits a piece.
+    let edits = window.is_none();
     let selected = page.layout.selected.clone();
     let piece = template
         .pieces
         .iter()
         .find(|p| Some(&p.id) == selected.as_ref());
-    page.pair(
-        ui,
-        out,
-        |ui, page, out| {
-            kit::group(ui, "Pieces", |ui| pieces(ui, page, settings, template, out));
-        },
-        |ui, page, out| {
-            if let Some(piece) = piece {
-                selected_piece(ui, page, settings, template, piece, out);
+    ui.add_enabled_ui(edits, |ui| {
+        page.pair(
+            ui,
+            out,
+            |ui, page, out| {
+                kit::group(ui, "Pieces", |ui| pieces(ui, page, settings, template, out));
+            },
+            |ui, page, out| {
+                if let Some(piece) = piece {
+                    selected_piece(ui, page, settings, template, piece, out);
+                }
+            },
+        );
+        if let Some(piece) = piece
+            && let PieceKind::Text(text) = &piece.kind
+        {
+            let mut next = text.clone();
+            layout_box::show(ui, page, &mut next);
+            if &next != text {
+                let piece = Piece {
+                    kind: PieceKind::Text(next),
+                    ..piece.clone()
+                };
+                edit(page, template, SizeEdit::UpdatePiece(piece), out);
             }
-        },
-    );
-    if let Some(piece) = piece
-        && let PieceKind::Text(text) = &piece.kind
-    {
-        let mut next = text.clone();
-        layout_box::show(ui, page, &mut next);
-        if &next != text {
-            let piece = Piece {
-                kind: PieceKind::Text(next),
-                ..piece.clone()
-            };
-            edit(page, template, SizeEdit::UpdatePiece(piece), out);
         }
-    }
+    });
     small_windows(ui, page, template, out);
     // Under the rest: a control above the canvas would move it.
     narrow_windows(ui, settings, out);
@@ -202,23 +234,42 @@ fn top(
         }
         ui.horizontal_wrapped(|ui| {
             ui.label("Size");
-            for (i, (size, label)) in SIZES.iter().enumerate() {
+            for (size, label) in SIZES {
                 let label = format!("{label} ({})", size.design_columns());
-                if kit::choice(ui, page.layout.size == i, &label).clicked() {
-                    page.layout.size = i;
+                if kit::choice(ui, page.layout.size() == size, &label).clicked() {
+                    page.layout.size = Some(size);
+                    page.layout.as_window = false;
                     page.layout.drag = None;
                 }
             }
+            let known = page.as_in_view().is_some();
+            ui.add_enabled_ui(known, |ui| {
+                let on = known && page.layout.as_window;
+                let choice = kit::choice(ui, on, "As in this window");
+                let choice = choice.on_disabled_hover_text("The size of the window is not known.");
+                if choice.clicked() {
+                    page.layout.as_window = !on;
+                    page.layout.drag = None;
+                }
+            });
         });
         let size = page.layout.size();
         if size == SizeClass::Wide {
-            kit::hint(ui, "Medium and Small follow this size until you edit them.");
+            kit::hint(
+                ui,
+                "Large, Medium and Small follow this size until you edit them.",
+            );
             return;
         }
         ui.horizontal_wrapped(|ui| {
             if template.at(size).automatic {
                 ui.strong("Automatic");
-                ui.label(egui::RichText::new("follows the Wide size").color(kit::DIM));
+                let follows = if size == SizeClass::Large {
+                    "follows the Wide size, with larger pictures"
+                } else {
+                    "follows the Wide size"
+                };
+                ui.label(egui::RichText::new(follows).color(kit::DIM));
             } else {
                 ui.strong("Edited");
                 if kit::button_if(ui, true, "Reset this size").clicked() {
@@ -252,7 +303,7 @@ fn narrow_windows(ui: &mut Ui, settings: &Settings, out: &mut Vec<Request>) {
 
 /// An id that no size of `template` has.
 pub(crate) fn new_id(template: &Template) -> PieceId {
-    let own = template.medium.iter().chain(&template.small);
+    let own = template.own_sizes();
     let taken: Vec<&Piece> = own
         .flat_map(|own| &own.pieces)
         .chain(&template.pieces)

@@ -1,11 +1,12 @@
-Rev: 5 | Updated: 2027-01-01
+Rev: 6 | Updated: 2027-01-01
 
 # Settings (U-03, U-18, U-21, U-26, U-40, U-41, U-74, U-75)
 
 - BH-set-01 Settings opens as a normal graphical window, dark, with grid-style boxes, in every theme.
 - BH-set-02 Sections: Layout, Templates, Text art, Text, Themes, Cursor, Window, Suggestions, Shortcuts.
 - BH-set-03 Layout: pieces can be dragged, resized, added, copied, reordered, hidden and removed, by mouse, keyboard or number fields. A piece stays where it is dropped, also below a large art piece.
-- BH-set-04 The Layout section has a Wide, Medium and Small choice. It shows the template at that size, and every edit made there belongs to that size only (BR-start-13). The screen says whether a size is automatic or edited. (U-41)
+- BH-set-04 The Layout section has a Large, Wide, Medium and Small choice. It shows the template at that size, and every edit made there belongs to that size only (BR-start-13). The screen says whether a size is automatic or edited. (U-41) In a terminal window of 160 columns or more, Layout opens on Large. ASSUMED 2027-01-01
+- BH-set-15 The canvas of the large size shows 200 columns by 56 rows, as a terminal of that size shows it, and marks where the prompt starts. "As in this window" shows the chosen template as the terminal window shows it at its real columns and rows; nothing can be edited in that view. (U-125, U-126)
 - BR-set-05 Changing a built-in template or theme makes a copy. Built-ins can never be changed or deleted.
 - BH-set-06 Every theme colour can be edited; a colour that makes text hard to read shows a warning but is allowed.
 - BH-set-07 Themes can be exported and imported as files. A bad file gives a clear message and changes nothing.

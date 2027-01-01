@@ -77,9 +77,9 @@ impl Family {
             }
         }
         // Solid blocks give halves and quarters too: the same kind of character, which follows an
-        // edge closer.
-        if blocks.contains(&'█') {
-            for ch in "▀▄▌▐▘▝▖▗▚▞▙▛▜▟".chars() {
+        // edge closer. Both side halves give the solid block, for a stroke they draw together.
+        if blocks.contains(&'█') || (blocks.contains(&'▌') && blocks.contains(&'▐')) {
+            for ch in "█▀▄▌▐▘▝▖▗▚▞▙▛▜▟".chars() {
                 push_new(&mut blocks, ch);
             }
         }

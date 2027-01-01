@@ -2,22 +2,24 @@
 //! template, drawn where [`crate::layout`] puts them.
 
 mod pictures;
+mod view;
 
 use std::collections::HashMap;
 
 use crate::art::{self, TextArt};
 use crate::color::ColorRole;
-use crate::geom::GridSize;
+use crate::geom::{CellRect, GridSize};
 use crate::id::{ArtId, PieceId};
 use crate::layout::{self, Placed};
 use crate::settings::DEFAULT_NARROWEST_BOX;
 use crate::template::{
-    ArtColor, ArtSize, ArtSource, Crop, Field, Fill, LineStyle, LineValue, Piece, PieceKind,
-    SizeClass, StackAlign, Template, TextAlign, TextBox,
+    ArtColor, ArtSize, ArtSource, Crop, Field, Fill, LARGE_COLUMNS, LARGE_ROWS, LineStyle,
+    LineValue, Piece, PieceKind, SizeClass, StackAlign, Template, TextAlign, TextBox, WideArt,
 };
 
-use pictures::{Base, draw_grown, widest};
+use pictures::{Base, grown, widest};
 pub use pictures::{cropped, fit_readable, may_crop};
+pub use view::{InView, in_view, size_in_view};
 
 /// The second cell of a wide character.
 pub const WIDE_REST: char = '\0';
@@ -216,11 +218,20 @@ impl Screen<'_> {
     }
 }
 
+/// `size` within the limits of [`ArtSize`], with the same part of the picture cropped.
+fn bounded(size: ArtSize, crop: Crop) -> (ArtSize, Crop) {
+    let held = ArtSize::new(size.columns, size.rows);
+    if held == size {
+        return (size, crop);
+    }
+    (held, crop.scaled(size.cells(), held.cells()))
+}
+
 /// The size a picture of the user's chosen `size` is drawn at in `width` columns and `rows` rows,
 /// and its crop there: the same proportions, smaller where it does not fit. `None` where not even
 /// the smallest picture does.
 pub fn fit(size: ArtSize, crop: Crop, width: u16, rows: u16) -> Option<(ArtSize, Crop)> {
-    let size = ArtSize::new(size.columns, size.rows);
+    let (size, crop) = bounded(size, crop);
     let part = crop.of(size.cells());
     // The prompt and the line before it stay on the screen (BR-start-03).
     let rows = rows.saturating_sub(2);
@@ -251,8 +262,7 @@ pub fn fit(size: ArtSize, crop: Crop, width: u16, rows: u16) -> Option<(ArtSize,
 /// versions and every size of the template counted. `None` when nothing in it moves.
 pub fn pace(template: &Template, theme_art: &ArtId, own_art: &[TextArt]) -> Option<u16> {
     let find = |id: &ArtId| find(own_art, id);
-    let own = [&template.medium, &template.small];
-    let pieces = own.into_iter().flatten().flat_map(|own| &own.pieces);
+    let pieces = template.own_sizes().flat_map(|own| &own.pieces);
     let shown = pieces
         .chain(&template.pieces)
         .filter_map(|piece| match &piece.kind {
@@ -319,6 +329,17 @@ pub fn compose_narrowest_with(
     commands: &CommandValues,
     narrowest: u16,
 ) -> Canvas {
+    compose_counted(screen, laid, laid_commands, commands, narrowest).0
+}
+
+/// [`compose_narrowest_with`], and how many pieces are on the screen it made.
+pub fn compose_counted(
+    screen: &Screen<'_>,
+    laid: &HashMap<Field, String>,
+    laid_commands: &CommandValues,
+    commands: &CommandValues,
+    narrowest: u16,
+) -> (Canvas, usize) {
     let laid = Values {
         fields: laid,
         commands: laid_commands,
@@ -327,12 +348,57 @@ pub fn compose_narrowest_with(
         fields: screen.values,
         commands,
     };
+    let drawing = draw_to_fit(screen, laid, now, narrowest);
+    (drawing.canvas, drawing.shown.len())
+}
+
+/// What the window of the large size's design shows of `template`, every value taken as there:
+/// what the first edit of an automatic large size starts from.
+pub(crate) fn shown_at_large(
+    template: &Template,
+    narrowest: u16,
+    cell_width: f32,
+    theme_art: &ArtId,
+    own_art: &[TextArt],
+) -> Vec<Shown> {
+    let lines = template.pieces.iter().filter_map(|p| match &p.kind {
+        PieceKind::Text(text) => Some(&text.lines),
+        PieceKind::Art { .. } => None,
+    });
+    let values: HashMap<Field, String> = lines
+        .flatten()
+        .filter_map(|line| match line.value {
+            LineValue::Field(field) => Some((field, "0".to_owned())),
+            _ => None,
+        })
+        .collect();
+    let commands = CommandValues::new();
+    let screen = Screen {
+        template,
+        columns: LARGE_COLUMNS,
+        rows: LARGE_ROWS,
+        cell_width,
+        theme_art,
+        own_art,
+        values: &values,
+        time_ms: 0,
+    };
+    let all = Values {
+        fields: &values,
+        commands: &commands,
+    };
+    draw_to_fit(&screen, all, all, narrowest).shown
+}
+
+/// [`draw`], with as much given way as it takes for the screen to fit.
+fn draw_to_fit(screen: &Screen<'_>, laid: Values<'_>, now: Values<'_>, narrowest: u16) -> Drawing {
     let mut less = Less::default();
     loop {
-        let (canvas, used) = draw(screen, laid, now, &less, narrowest);
+        let drawing = draw(screen, laid, now, &less, narrowest);
+        let Drawing { canvas, used, .. } = &drawing;
         let over = (canvas.rows.len() + 2).saturating_sub(usize::from(screen.rows));
         if over == 0 || less.smaller.len() + less.rows.len() > 8 {
-            return canvas;
+            return drawing;
         }
         let next = used.iter().any(|used| match used {
             Drawn::Version(id) => screen
@@ -349,7 +415,7 @@ pub fn compose_narrowest_with(
             }
         });
         if !next {
-            return canvas;
+            return drawing;
         }
     }
 }
@@ -368,17 +434,50 @@ enum Drawn {
     Sized(PieceId, u16),
 }
 
-/// One pass. Also returns the art it drew.
+/// A piece as a pass put it on the screen.
+pub(crate) struct Shown {
+    pub piece: PieceId,
+    pub rect: CellRect,
+    /// `None`: a box, or a picture drawn as its piece says it.
+    pub picture: Option<Picture>,
+}
+
+/// How a picture was drawn, where that is not what its piece says.
+pub(crate) enum Picture {
+    /// At this size, with this crop.
+    Sized(ArtSize, Crop),
+    /// As a smaller version of the picture that the piece names, with this crop.
+    Version(ArtId, Crop),
+}
+
+/// What one pass drew.
+struct Drawing {
+    canvas: Canvas,
+    /// The art that can give way in another pass.
+    used: Vec<Drawn>,
+    shown: Vec<Shown>,
+}
+
+/// One pass.
 fn draw(
     screen: &Screen<'_>,
     laid: Values<'_>,
     now: Values<'_>,
     less: &Less,
     narrowest: u16,
-) -> (Canvas, Vec<Drawn>) {
+) -> Drawing {
     let template = screen.template;
-    let arranged = template.at(SizeClass::of(screen.columns));
-    let area = layout::area(arranged.layout, screen.columns, screen.cell_width);
+    let size_drawn = template.drawn(screen.columns);
+    let arranged = template.at(size_drawn);
+    let area = layout::area(template, screen.columns, screen.cell_width);
+    // An own large size places its pictures at their full height, and they get lower after where
+    // the view has too few rows (BH-start-55).
+    let lowers = size_drawn == SizeClass::Large;
+    let most_rows = if lowers { u16::MAX } else { screen.rows };
+    let roomy = Screen {
+        rows: most_rows,
+        ..*screen
+    };
     let mut blocks: HashMap<_, Canvas> = HashMap::new();
     let mut used = Vec::new();
     // What each picture on screen is drawn from, for those that grow.
@@ -397,7 +496,7 @@ fn draw(
                     size,
                     ..
                 } => {
-                    let room = piece.kind.inner(GridSize::new(width, screen.rows));
+                    let room = piece.kind.inner(GridSize::new(width, most_rows));
                     let width = room.cols;
                     let whole = match source {
                         ArtSource::Theme => screen.theme_art,
@@ -432,7 +531,7 @@ fn draw(
                             id = less.smaller.get(id).unwrap_or(id);
                         }
                         let (art, crop) =
-                            screen.fitting(id, whole, *crop, width, &piece.kind, may)?;
+                            roomy.fitting(id, whole, *crop, width, &piece.kind, may)?;
                         used.push(Drawn::Version(art.id.clone()));
                         let size = ArtSize {
                             columns: art.columns,
@@ -459,7 +558,7 @@ fn draw(
             Some(size)
         },
     );
-    let placed = layout::grow(
+    let mut placed = layout::grow(
         template,
         screen.columns,
         screen.rows,
@@ -470,22 +569,78 @@ fn draw(
             base.map_or(0, |base| widest(&piece.kind, base.art, screen.own_art))
         },
     );
-    for Placed { piece, rect } in &placed {
-        let same =
-            |block: &Canvas| GridSize::new(block.width, block.rows.len() as u16) == rect.size;
-        let Some(&base) = bases.get(piece) else {
-            continue;
-        };
-        let found = arranged.pieces.iter().find(|p| &p.id == piece);
-        if let Some(kind) = found.map(|p| &p.kind)
-            && let PieceKind::Art { color, .. } = kind
-            && !blocks.get(piece).is_some_and(same)
+    // The sizes before any picture gets lower.
+    let full: Vec<GridSize> = placed.iter().map(|p| p.rect.size).collect();
+    let kind_of = |id: &PieceId| {
+        arranged
+            .pieces
+            .iter()
+            .find(|p| &p.id == id)
+            .map(|p| &p.kind)
+    };
+    let lettering = |id: &PieceId| {
+        let base = bases.get(id);
+        base.is_some_and(|base| art::is_lettering(&base.art.id))
+    };
+    if lowers {
+        let most = screen.rows.saturating_sub(2);
+        let words = |at: &Placed| lettering(&at.piece);
+        layout::lower(&mut placed, most, arranged.layout, arranged.pieces, words);
+    }
+    let mut shown = Vec::new();
+    for (Placed { piece, rect }, full) in placed.iter().zip(full) {
+        let mut picture_as = None;
+        if let Some(&base) = bases.get(piece)
+            && let Some(kind) = kind_of(piece)
+            && let PieceKind::Art {
+                color, size: own, ..
+            } = kind
         {
-            let part = kind.inner(rect.size);
-            let (art, crop) = draw_grown(base, part, screen.own_art, screen.time_ms);
-            let block = framed(picture(&art, *color, crop, screen.time_ms), kind);
-            blocks.insert(piece.clone(), block);
+            let same = |block: &Canvas| GridSize::new(block.width, block.rows.len() as u16) == full;
+            let larger = !blocks.get(piece).is_some_and(same);
+            let lower = rect.size.rows < full.rows;
+            let (size, mut crop) = if larger {
+                grown(base, kind.inner(full))
+            } else {
+                (base.size, base.crop)
+            };
+            let mut size = size;
+            let never = arranged.layout.wide_art == WideArt::Whole;
+            if lower && (never || lettering(piece)) {
+                (size, crop) = smaller(size, crop, kind.inner(full), kind.inner(rect.size));
+            } else if lower {
+                let rows = kind.inner(rect.size).rows;
+                crop = base.art.focus.crop_rows(size.cells(), crop, rows);
+            }
+            if larger || lower {
+                let made;
+                let art = if !larger && size.cells() == base.art.cells() {
+                    base.art
+                } else {
+                    let largest = art::largest(base.art, screen.own_art);
+                    made = art::drawn(largest, size, screen.time_ms);
+                    &made
+                };
+                let block = framed(self::picture(art, *color, crop, screen.time_ms), kind);
+                blocks.insert(piece.clone(), block);
+            }
+            if larger || lower || own.is_some() {
+                picture_as = Some(Picture::Sized(size, crop));
+            } else if let PieceKind::Art { source, .. } = kind {
+                let named = match source {
+                    ArtSource::Theme => screen.theme_art,
+                    ArtSource::Piece(id) => id,
+                };
+                if &base.art.id != named {
+                    picture_as = Some(Picture::Version(base.art.id.clone(), base.crop));
+                }
+            }
         }
+        shown.push(Shown {
+            piece: piece.clone(),
+            rect: *rect,
+            picture: picture_as,
+        });
     }
     let mut canvas = Canvas::new(screen.columns);
     for Placed { piece, rect } in placed {
@@ -493,7 +648,27 @@ fn draw(
             canvas.blit(block, rect.origin.col, rect.origin.row);
         }
     }
-    (canvas, used)
+    Drawing {
+        canvas,
+        used,
+        shown,
+    }
+}
+
+/// The size and the crop at which the part of a picture that `was` shows is drawn in `now`.
+fn smaller(size: ArtSize, crop: Crop, was: GridSize, now: GridSize) -> (ArtSize, Crop) {
+    let scaled = |v: u16| {
+        let v = (u32::from(v) * u32::from(now.rows) + u32::from(was.rows) / 2)
+            / u32::from(was.rows.max(1));
+        u16::try_from(v).unwrap_or(u16::MAX)
+    };
+    let near = GridSize::new(scaled(size.columns), scaled(size.rows));
+    let cut = crop.scaled(size.cells(), near);
+    let next = ArtSize {
+        columns: now.cols.saturating_add(cut.left + cut.right),
+        rows: now.rows.saturating_add(cut.top + cut.bottom),
+    };
+    (next, cut)
 }
 
 /// The part of `art` that `crop` leaves, at `ms` milliseconds.
@@ -728,6 +903,13 @@ fn border(style: LineStyle) -> Option<[char; 6]> {
 
 /// `None` when the box has lines and none of them has a value. The rows and columns are those of
 /// the values in `laid`; what they say is from the screen.
+/// Whether a box has lines and none of them a value, so that it is not drawn.
+fn silent(values: Values<'_>, text: &TextBox) -> bool {
+    let mut lines = text.lines.iter();
+    !text.lines.is_empty()
+        && lines.all(|l| value_runs(values, &l.value, text.value_color).is_none())
+}
+
 fn text_box(
     laid: Values<'_>,
     now_values: Values<'_>,

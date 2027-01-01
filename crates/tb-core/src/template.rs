@@ -8,14 +8,19 @@ use crate::id::{ArtId, PieceId, TemplateId};
 
 /// Columns of the wide window that the wide size's piece positions are designed for.
 pub const DESIGN_COLUMNS: u16 = 112;
+/// Columns and rows of the window that the large size is designed for (BH-start-53).
+pub const LARGE_COLUMNS: u16 = 200;
+pub const LARGE_ROWS: u16 = 56;
+/// The narrowest window of the large size.
+pub const LARGE_FROM: u16 = 160;
 /// Below this width a template that stacks puts its pieces in one column.
 pub const STACK_COLUMNS: u16 = 58;
 pub const MAX_PIECES: usize = 14;
 pub const MAX_BOX_LINES: usize = 16;
 /// The largest [`Piece::x`], `y`, `width` and `height`.
-pub const MAX_PIECE_X: u16 = 170;
+pub const MAX_PIECE_X: u16 = LARGE_COLUMNS;
 pub const MAX_PIECE_Y: u16 = 200;
-pub const MAX_PIECE_WIDTH: u16 = 170;
+pub const MAX_PIECE_WIDTH: u16 = LARGE_COLUMNS;
 pub const MAX_PIECE_HEIGHT: u16 = 60;
 /// The most columns that the user can let a picture grow to in a wide window.
 pub const MAX_WIDEST: u16 = 400;
@@ -334,12 +339,15 @@ pub struct ArtSize {
 impl ArtSize {
     pub const MIN_COLUMNS: u16 = 8;
     pub const MIN_ROWS: u16 = 3;
+    /// Columns or rows. A size can be much larger than the largest piece: a picture that is
+    /// cropped to a strip is drawn at its whole size first.
+    pub const MAX_CELLS: u16 = 2000;
 
-    /// Within the smallest picture and the largest piece.
+    /// Within the smallest picture and the largest one.
     pub fn new(columns: u16, rows: u16) -> Self {
         Self {
-            columns: columns.clamp(Self::MIN_COLUMNS, MAX_PIECE_WIDTH),
-            rows: rows.clamp(Self::MIN_ROWS, MAX_PIECE_HEIGHT),
+            columns: columns.clamp(Self::MIN_COLUMNS, Self::MAX_CELLS),
+            rows: rows.clamp(Self::MIN_ROWS, Self::MAX_CELLS),
         }
     }
 
@@ -449,9 +457,10 @@ pub struct Piece {
     pub kind: PieceKind,
 }
 
-/// Which of a template's three sizes a view takes, by its own width.
+/// Which of a template's four sizes a view takes, by its own width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SizeClass {
+    Large,
     Wide,
     Medium,
     Small,
@@ -460,6 +469,7 @@ pub enum SizeClass {
 impl SizeClass {
     pub fn of(columns: u16) -> Self {
         match columns {
+            LARGE_FROM.. => Self::Large,
             100.. => Self::Wide,
             60.. => Self::Medium,
             _ => Self::Small,
@@ -469,6 +479,7 @@ impl SizeClass {
     /// The columns that `x` and `width` of this size's own pieces count in.
     pub fn design_columns(self) -> u16 {
         match self {
+            Self::Large => LARGE_COLUMNS,
             Self::Wide => DESIGN_COLUMNS,
             Self::Medium => 76,
             Self::Small => 44,
@@ -476,7 +487,7 @@ impl SizeClass {
     }
 }
 
-/// One value for each [`SizeClass`].
+/// One value for each [`SizeClass`] but the large one, which takes the wide value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     default,
@@ -491,14 +502,14 @@ pub struct PerSize<T> {
 impl<T> PerSize<T> {
     pub fn get(&self, size: SizeClass) -> &T {
         match size {
-            SizeClass::Wide => &self.wide,
+            SizeClass::Large | SizeClass::Wide => &self.wide,
             SizeClass::Medium => &self.medium,
             SizeClass::Small => &self.small,
         }
     }
 }
 
-/// A medium or small size with its own layout and pieces.
+/// A large, medium or small size with its own layout and pieces.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Arrangement {
     pub layout: Layout,
@@ -526,6 +537,8 @@ pub struct Template {
     pub layout: Layout,
     /// The order is the stacking order on small windows.
     pub pieces: Vec<Piece>,
+    /// `None`: automatic, which is the wide size with its pictures grown (BH-start-53).
+    pub large: Option<Arrangement>,
     /// `None`: automatic.
     pub medium: Option<Arrangement>,
     /// `None`: automatic.
@@ -533,7 +546,7 @@ pub struct Template {
 }
 
 impl Template {
-    /// A template whose medium and small sizes are automatic.
+    /// A template whose large, medium and small sizes are automatic.
     pub fn new(
         id: TemplateId,
         name: impl Into<String>,
@@ -546,6 +559,7 @@ impl Template {
             note: String::new(),
             layout,
             pieces,
+            large: None,
             medium: None,
             small: None,
         }
@@ -553,12 +567,15 @@ impl Template {
 
     /// The commands that the boxes on screen ask to run, in any size, each once.
     pub fn commands(&self) -> Vec<&str> {
-        let own = [&self.medium, &self.small];
-        let own = own.into_iter().flatten().flat_map(|own| &own.pieces);
-        let lines = self.pieces.iter().chain(own).filter_map(|p| match &p.kind {
-            PieceKind::Text(text) if p.visible => Some(&text.lines),
-            _ => None,
-        });
+        let pieces = self.own_sizes().flat_map(|own| &own.pieces);
+        let lines = self
+            .pieces
+            .iter()
+            .chain(pieces)
+            .filter_map(|p| match &p.kind {
+                PieceKind::Text(text) if p.visible => Some(&text.lines),
+                _ => None,
+            });
         let mut commands = Vec::new();
         for line in lines.flatten() {
             if let LineValue::Command(command) = &line.value
@@ -571,8 +588,24 @@ impl Template {
         commands
     }
 
+    /// The large, medium and small sizes that have an arrangement of their own.
+    pub fn own_sizes(&self) -> impl Iterator<Item = &Arrangement> {
+        let own = [&self.large, &self.medium, &self.small];
+        own.into_iter().flatten()
+    }
+
+    /// The size that a window of `columns` is drawn as: that of its width, but the wide one where
+    /// the large size is automatic. Its [`SizeClass::design_columns`] are those the pieces take.
+    pub fn drawn(&self, columns: u16) -> SizeClass {
+        match SizeClass::of(columns) {
+            SizeClass::Large if self.large.is_none() => SizeClass::Wide,
+            size => size,
+        }
+    }
+
     pub fn at(&self, size: SizeClass) -> Arranged<'_> {
         let own = match size {
+            SizeClass::Large => self.large.as_ref(),
             SizeClass::Wide => None,
             SizeClass::Medium => self.medium.as_ref(),
             SizeClass::Small => self.small.as_ref(),
@@ -597,8 +630,9 @@ impl Template {
 /// A template as the settings file holds it. With every size automatic this is the 0.5.0 form. With
 /// an own size the mode is one that 0.4.0 to 0.5.0 do not know, so that they leave the whole
 /// template alone and write it back as it was. An anchor or a crop does the same for 0.6.0, a
-/// picture size for 1.0.0-beta.1, and a frame for 1.0.0-beta.2. A note is plain text that an older
-/// version drops without harm.
+/// picture size for 1.0.0-beta.1, a frame for 1.0.0-beta.2, and a large size for 1.1.0, which
+/// would read the rest and drop the large size on save. A note is plain text that an older version
+/// drops without harm.
 #[derive(Serialize, Deserialize)]
 struct TemplateFile {
     id: TemplateId,
@@ -608,6 +642,8 @@ struct TemplateFile {
     layout: FileLayout,
     pieces: Vec<Piece>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    large: Option<Arrangement>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     medium: Option<Arrangement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     small: Option<Arrangement>,
@@ -616,7 +652,7 @@ struct TemplateFile {
 #[derive(Serialize, Deserialize)]
 struct FileLayout {
     mode: FileMode,
-    /// The real mode when `mode` is [`FileMode::BySize`] or [`FileMode::Anchored`].
+    /// The real mode when `mode` is not the name of one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     wide_mode: Option<LayoutMode>,
     max_width_px: u16,
@@ -644,6 +680,8 @@ enum FileMode {
     Sized,
     /// Some picture has an [`ArtFrame`].
     Framed,
+    /// The large size is own.
+    Large,
 }
 
 impl From<TemplateFile> for Template {
@@ -652,9 +690,11 @@ impl From<TemplateFile> for Template {
             FileMode::Responsive => LayoutMode::Responsive,
             FileMode::MaxWidth => LayoutMode::MaxWidth,
             FileMode::Stacked => LayoutMode::Stacked,
-            FileMode::BySize | FileMode::Anchored | FileMode::Sized | FileMode::Framed => {
-                file.layout.wide_mode.unwrap_or_default()
-            }
+            FileMode::BySize
+            | FileMode::Anchored
+            | FileMode::Sized
+            | FileMode::Framed
+            | FileMode::Large => file.layout.wide_mode.unwrap_or_default(),
         };
         Self {
             id: file.id,
@@ -669,6 +709,7 @@ impl From<TemplateFile> for Template {
                 wide_art: file.layout.wide_art,
             },
             pieces: file.pieces,
+            large: file.large,
             medium: file.medium,
             small: file.small,
         }
@@ -681,15 +722,17 @@ impl From<Template> for TemplateFile {
         let cropped = |p: &Piece| matches!(&p.kind, PieceKind::Art { crop, .. } if !crop.is_none());
         let framed = |p: &Piece| matches!(p.kind, PieceKind::Art { frame: Some(_), .. });
         let sized = |p: &Piece| matches!(p.kind, PieceKind::Art { size: Some(_), .. });
-        let own = [&template.medium, &template.small];
         let arranged = || {
-            let own = own.into_iter().flatten();
+            let own = template.own_sizes();
             own.map(|own| (&own.layout, &own.pieces))
                 .chain([(&template.layout, &template.pieces)])
         };
         let anchored = arranged()
             .any(|(layout, pieces)| !layout.anchor.is_spread() || pieces.iter().any(cropped));
-        let (mode, wide_mode) = if arranged().any(|(_, pieces)| pieces.iter().any(framed)) {
+        // Before the others: a version that knows them would still drop the large size.
+        let (mode, wide_mode) = if template.large.is_some() {
+            (FileMode::Large, Some(real))
+        } else if arranged().any(|(_, pieces)| pieces.iter().any(framed)) {
             (FileMode::Framed, Some(real))
         } else if arranged().any(|(_, pieces)| pieces.iter().any(sized)) {
             (FileMode::Sized, Some(real))
@@ -719,6 +762,7 @@ impl From<Template> for TemplateFile {
                 wide_art: template.layout.wide_art,
             },
             pieces: template.pieces,
+            large: template.large,
             medium: template.medium,
             small: template.small,
         }

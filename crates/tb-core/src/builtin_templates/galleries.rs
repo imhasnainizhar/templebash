@@ -1,5 +1,5 @@
-//! The Galleries: framed pictures with a little text. The wide sizes are hung as drawn; the medium
-//! and small ones take the same pictures, fewer or closer cut.
+//! The Galleries: framed pictures with a little text. The wide sizes are hung as drawn; the large
+//! ones take the same pictures larger, the medium and small ones fewer or closer cut.
 //!
 //! A framed picture's rectangle counts the frame: the picture starts two columns and one row in, and
 //! is four columns and two rows smaller. A window from 100 to 111 columns brings the places of the
@@ -12,8 +12,8 @@ use crate::template::{
 };
 
 use super::{
-    aligned, crop, headed, line, picture, placed, shrinks, sized, text_at, text_lines, trimmed,
-    up_to,
+    aligned, crop, drawn, headed, large, line, picture, placed, shrinks, sized, text_at,
+    text_lines, trimmed, up_to,
 };
 
 /// `piece` in a thin frame with `title` in it.
@@ -26,6 +26,13 @@ fn framed(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
         });
     }
     piece
+}
+
+/// [`framed`] for a picture of a large size, whose piece is as large as what shows of it.
+fn hung(mut piece: Piece, title: &str, title_color: ColorRole) -> Piece {
+    piece.width += 4;
+    piece.height += 2;
+    framed(piece, title, title_color)
 }
 
 /// Text under a heading in the accent colour, as the Galleries write it.
@@ -74,7 +81,7 @@ pub(super) fn filmstrip() -> Template {
         up_to(framed(art, title, ColorRole::Dim), size.0)
     };
     let lake = |art: Piece| framed(art, "01  Temple lake", ColorRole::Text);
-    sized(
+    let template = sized(
         "gallery",
         "Gallery filmstrip",
         "A temple by a lake at night over three small framed pictures.",
@@ -111,6 +118,59 @@ pub(super) fn filmstrip() -> Template {
             windmill("02  Mars windmill", (0, 15), (36, 11), Crop::default()),
             centred("today", (0, 27), 38, day()),
             centred("system", (0, 30), 38, facts()),
+        ]),
+    );
+    let lake = drawn("art", "temple-lake", (0, 0), (204, 52), crop(4, 14, 4, 13));
+    let below = |piece, id, at, size, cut, title| {
+        let art = hung(drawn(piece, id, at, size, cut), title, ColorRole::Dim);
+        up_to(art, 66)
+    };
+    let today = {
+        let mut lines = vec![line("", Field::Greeting)];
+        lines.extend(day());
+        lines
+    };
+    let system = {
+        let mut lines = system();
+        lines.push(line("Kernel", Field::Kernel));
+        lines
+    };
+    let room = {
+        let mut lines = room();
+        lines.push(line("Uptime", Field::Uptime));
+        lines
+    };
+    large(
+        template,
+        placed(vec![
+            hung(lake, "01  Temple lake", ColorRole::Text),
+            below(
+                "art-2",
+                "night-train-small",
+                (0, 28),
+                (78, 24),
+                crop(9, 8, 7, 0),
+                "02  Night train",
+            ),
+            below(
+                "art-3",
+                "ringed-planet-small",
+                (67, 28),
+                (78, 24),
+                crop(9, 3, 7, 5),
+                "03  Ringed planet",
+            ),
+            below(
+                "art-4",
+                "mars-windmill-small",
+                (134, 28),
+                (74, 20),
+                crop(5, 4, 7, 0),
+                "04  Mars windmill",
+            ),
+            centred("today", (0, 47), 66, today),
+            centred("system", (67, 47), 66, system),
+            centred("load", (134, 47), 66, room),
         ]),
     )
 }
@@ -162,7 +222,7 @@ pub(super) fn launch_night() -> Template {
         pieces.extend(rest);
         pieces
     };
-    sized(
+    let template = sized(
         "gallery-launch-night",
         "Gallery launch night",
         "A rocket and a temple in two equal frames beside a column of text.",
@@ -192,6 +252,71 @@ pub(super) fn launch_night() -> Template {
             story(0, 15, 44),
             [now((0, 19), 44), keys((0, 24), 44)],
         )),
+    );
+    let opening = plain_lines(&[
+        "The pad is lit, the lake still.",
+        "The count is on, the tea is hot,",
+        "and nothing needs you yet.",
+    ]);
+    let closing = [
+        "The last train is heading home.",
+        "Good night to the rails.",
+    ];
+    let readings = vec![
+        line("", Field::Date),
+        line("OS", Field::Os),
+        line("Host", Field::Host),
+        line("Shell", Field::Shell),
+        line("Window", Field::TerminalSize),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Processes", Field::Processes),
+        line("Uptime", Field::Uptime),
+    ];
+    let more_keys = text_lines(&[
+        ("Tab", "finish a name"),
+        ("Ctrl+R", "find an old command"),
+        ("Ctrl+A", "jump to the line start"),
+        ("Ctrl+E", "jump to the line end"),
+        ("Ctrl+U", "erase to the start"),
+        ("Ctrl+W", "erase a word"),
+        ("Ctrl+L", "clear the screen"),
+        ("Ctrl+C", "stop a program"),
+        ("cd -", "the last folder"),
+        ("ls -la", "every file"),
+        ("du -sh *", "folder sizes"),
+        ("grep -rn", "search files"),
+    ]);
+    let frame = |piece, id, at, size, cut, title, color| {
+        hung(drawn(piece, id, at, size, cut), title, color)
+    };
+    large(
+        template,
+        placed(vec![
+            frame(
+                "art",
+                "rocket-liftoff-small",
+                (58, 0),
+                (104, 30),
+                crop(19, 0, 19, 0),
+                "Lift off",
+                ColorRole::Text,
+            ),
+            frame(
+                "art-2",
+                "temple-lake-small",
+                (130, 0),
+                (112, 30),
+                crop(34, 0, 12, 0),
+                "Temple lake",
+                ColorRole::Dim,
+            ),
+            text_at("story", (0, 0), 56, accented("Launch night", opening)),
+            text_at("train", (0, 4), 56, dim(&closing)),
+            text_at("now", (0, 7), 56, accented("Right now", readings)),
+            text_at("keys", (0, 19), 56, accented("Worth knowing", more_keys)),
+        ]),
     )
 }
 
@@ -237,7 +362,7 @@ pub(super) fn triptych() -> Template {
         pieces.extend(readings);
         pieces
     };
-    sized(
+    let template = sized(
         "gallery-triptych",
         "Gallery triptych",
         "Three tall pictures side by side, a short caption under each.",
@@ -352,6 +477,96 @@ pub(super) fn triptych() -> Template {
                 ),
             )],
         )),
+    );
+    let tall = |piece, id, at, size, cut, title: &str, width| {
+        let art = hung(drawn(piece, id, at, size, cut), title, ColorRole::Text);
+        up_to(art, width)
+    };
+    large(
+        template,
+        placed(with(
+            vec![
+                tall(
+                    "art",
+                    "rocket-liftoff-large",
+                    (0, 0),
+                    (124, 38),
+                    crop(35, 0, 28, 0),
+                    "I.  Lift off",
+                    65,
+                ),
+                tall(
+                    "art-2",
+                    "waterfall-large",
+                    (67, 0),
+                    (124, 38),
+                    crop(34, 0, 28, 0),
+                    "II.  Falling water",
+                    66,
+                ),
+                tall(
+                    "art-3",
+                    "mars-windmill",
+                    (135, 0),
+                    (124, 38),
+                    crop(21, 0, 42, 0),
+                    "III.  Red wind",
+                    65,
+                ),
+            ],
+            vec![
+                caption(
+                    "lift",
+                    (0, 41),
+                    65,
+                    &["Every build starts on the ground."],
+                    &[
+                        "Read the command once, count down,",
+                        "then press Enter and watch it go.",
+                    ],
+                ),
+                caption(
+                    "fall",
+                    (67, 41),
+                    66,
+                    &["Long output keeps falling."],
+                    &[
+                        "Send it through less and take your time,",
+                        "or follow a log with tail -f.",
+                    ],
+                ),
+                caption(
+                    "wind",
+                    (135, 41),
+                    65,
+                    &["Two moons, one steady turbine."],
+                    &[
+                        "cd - takes you back to where you were,",
+                        "and Ctrl+R finds what you did there.",
+                    ],
+                ),
+            ],
+            vec![
+                reading(
+                    "today",
+                    (0, 45),
+                    65,
+                    [vec![line("", Field::Greeting)], date()].concat(),
+                ),
+                reading(
+                    "memory",
+                    (67, 45),
+                    66,
+                    [memory(), vec![line("Disk", Field::Disk)]].concat(),
+                ),
+                reading(
+                    "uptime",
+                    (135, 45),
+                    65,
+                    [uptime(), vec![line("Load", Field::Load)]].concat(),
+                ),
+            ],
+        )),
     )
 }
 
@@ -414,7 +629,7 @@ pub(super) fn night_shift() -> Template {
         pieces.extend(rest);
         pieces
     };
-    sized(
+    let template = sized(
         "gallery-night-shift",
         "Gallery night shift",
         "Large lettering and a text column beside four equal night scenes.",
@@ -458,5 +673,79 @@ pub(super) fn night_shift() -> Template {
             after(0, 27, 44),
             vec![now((0, 34), 44)],
         )),
-    )
+    );
+    let keys = text_lines(&[
+        ("Tab", "finish a name"),
+        ("Ctrl+R", "search your history"),
+        ("Ctrl+A", "jump to the line start"),
+        ("Ctrl+E", "jump to the line end"),
+        ("Ctrl+L", "clear the screen"),
+        ("Ctrl+C", "stop a program"),
+        ("cd -", "the last folder"),
+        ("ls -la", "every file"),
+    ]);
+    let readings = vec![
+        line("", Field::Date),
+        line("OS", Field::Os),
+        line("Shell", Field::Shell),
+        line("Memory", Field::Memory),
+        line("Disk", Field::Disk),
+        line("Load", Field::Load),
+        line("Uptime", Field::Uptime),
+        line("Window", Field::TerminalSize),
+    ];
+    let quarter = |piece, id, size, cut, title, at| {
+        hung(drawn(piece, id, at, size, cut), title, ColorRole::Dim)
+    };
+    let mut pieces = vec![
+        drawn(
+            "art",
+            "headline-night-shift",
+            (0, 0),
+            (63, 18),
+            crop(0, 0, 7, 0),
+        ),
+        quarter(
+            "art-2",
+            "forest-cabin-night-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Cabin",
+            (58, 0),
+        ),
+        quarter(
+            "art-3",
+            "rocket-liftoff-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Lift off",
+            (130, 0),
+        ),
+        quarter(
+            "art-4",
+            "lighthouse-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Lighthouse",
+            (58, 25),
+        ),
+        quarter(
+            "art-5",
+            "rainy-city-small",
+            (74, 22),
+            crop(4, 0, 4, 0),
+            "Rain in town",
+            (130, 25),
+        ),
+    ];
+    // Its last line starts above the second row of frames, so that it does not move down with it.
+    pieces.extend(after(0, 19, 56));
+    pieces.push(text_at(
+        "worth",
+        (0, 29),
+        56,
+        accented("Worth knowing", keys),
+    ));
+    pieces.push(text_at("now", (0, 40), 56, accented("Right now", readings)));
+    large(template, placed(pieces))
 }

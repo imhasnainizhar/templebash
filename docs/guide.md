@@ -44,7 +44,9 @@ These thirteen fill a wide window with large art and text:
 | Gallery night shift | Large lettering and a text column beside four equal frames: a cabin, a rocket, a lighthouse and a rainy town. |
 | Magazine | Four pictures in a grid beside a column of boxes. |
 
-A start screen has a wide, a medium and a small size, for windows and splits of different widths. Pick the size in **Layout** and edit it by itself. A size you have not edited follows the wide one. On Linux and macOS the start screen rearranges while you resize.
+A start screen has a large, a wide, a medium and a small size, for windows and splits of different widths. The large size is for windows of 160 columns and more, and is designed for 200 columns by 56 rows. Pick the size in **Layout** and edit it by itself. A size you have not edited follows the wide one; the large one then shows it with larger pictures. On Linux and macOS the start screen rearranges while you resize.
+
+The canvas of the large size shows the whole of 200 columns by 56 rows, with a mark where the prompt starts. **As in this window**, beside the sizes, shows the template at the columns and rows of your window; you cannot edit there.
 
 In a narrow window, a text box that would be squeezed moves to a new row, and goes back when there is room again. **Narrowest text box**, under **Narrow windows** in **Layout**, sets the width at which it moves: 24 columns unless you change it.
 
@@ -95,7 +97,7 @@ Search by words from the name, the note or a picture in the template. You can al
 
 To add one:
 
-1. Under **Add to**, pick the wide, medium or small size.
+1. Under **Add to**, pick the large, wide, medium or small size.
 2. Press **Add to start screen** on the box you want.
 
 The box goes to a free place in the template you use, and you can undo it. If the template is built in, you get a copy with the box in it. A size holds 14 pieces; when it is full, the page says so and adds nothing. Move, resize and rewrite the box in **Layout**.

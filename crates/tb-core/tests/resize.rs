@@ -29,6 +29,7 @@ fn only(id: &ArtId, crop: Crop, size: Option<ArtSize>) -> Template {
         (*source, *cut, *at) = (ArtSource::Piece(id.clone()), crop, size);
     }
     (template.medium, template.small) = (None, None);
+    template.large = None;
     template.layout.stack_when_small = false;
     template
 }

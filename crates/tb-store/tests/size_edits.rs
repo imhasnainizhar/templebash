@@ -168,7 +168,7 @@ fn removing_a_picture_and_repairing_reach_every_size() {
 
     store.apply(Change::RemoveArt(cat.id)).unwrap();
     for size in [SizeClass::Medium, SizeClass::Small] {
-        assert_eq!(art_of(&mine(&store), size), (ArtSource::Theme, 170));
+        assert_eq!(art_of(&mine(&store), size), (ArtSource::Theme, 200));
     }
 }
 

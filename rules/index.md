@@ -1,4 +1,4 @@
-Rev: 5 | Updated: 2027-01-01
+Rev: 6 | Updated: 2027-01-01
 
 # templebash rules
 
@@ -21,4 +21,4 @@ The approved look is the preview, `docs/design-system/preview/index.html`.
 
 Words: **view** = one shell on screen. **Split** = two or more views in one tab. **Piece** = one thing on the start screen (art or text box).
 **Template** = an arrangement of pieces. **Theme** = colours, plus its default template and art.
-**Agent** = a coding program such as Claude Code or Codex. **Size** = wide, medium or small, by the view's width.
+**Agent** = a coding program such as Claude Code or Codex. **Size** = large, wide, medium or small, by the view's width.

@@ -29,7 +29,7 @@ fn piece_positions_and_sizes_are_limited() {
     for piece in &store.snapshot().own_templates[0].pieces {
         assert_eq!(
             (piece.x, piece.y, piece.width, piece.height),
-            (170, 200, 170, 60)
+            (200, 200, 200, 60)
         );
     }
 }

@@ -105,7 +105,10 @@ fn nothing_is_cut_or_covered_at_any_width() {
                     for title in ["Hardware", "Software", "Session"] {
                         assert!(screen.contains(title), "{title} {at}");
                     }
-                } else if columns >= 34 && shows_theme_art(template) {
+                } else if columns >= 34
+                    && !(columns >= 160 && template.large.is_some())
+                    && shows_theme_art(template)
+                {
                     assert!(whole(&screen, piece(theme.art.as_str())), "{at}");
                 }
             }

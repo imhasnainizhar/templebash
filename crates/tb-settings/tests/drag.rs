@@ -41,6 +41,7 @@ impl Window {
             note: String::new(),
             layout: Layout::default(),
             pieces: vec![piece],
+            large: None,
             medium: None,
             small: None,
         };

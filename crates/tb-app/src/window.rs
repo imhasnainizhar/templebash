@@ -672,6 +672,13 @@ impl Window {
         self.renderer
             .set_scrollbars(bars, self.terminal.base_panes());
         let mut egui_again = None;
+        // Read at each frame, so that it follows the window while it is resized.
+        if self.settings.is_open() {
+            let view = self.terminal.start_view_size();
+            self.settings.ui.set_view(view);
+            let readings = self.terminal.start_readings();
+            self.settings.ui.set_readings(readings);
+        }
         let settings = self.settings.frame(&self.window, &mut egui_again);
         let menu = self.terminal.menu.is_open();
         let mut paint = |over: Overlay<'_>| {
