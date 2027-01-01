@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use tb_core::builtin;
 use tb_core::id::ArtId;
-use tb_core::start::{Canvas, Cell, Screen, compose};
+use tb_core::start::{Canvas, Cell, CommandValues, Screen, compose, compose_counted};
 use tb_core::template::{Field, LARGE_COLUMNS, LARGE_ROWS, LineValue, Piece, PieceKind, Template};
 
 /// The prompt keeps six of the rows.
@@ -130,4 +130,45 @@ fn every_large_built_in_template_is_shown_whole() {
     ] {
         assert!(checked.contains(&id), "{id} has no large size");
     }
+}
+
+/// BH-start-55. Bug: in a large window of 41 rows the lettering of Gallery night shift is cut to
+/// its middle rows.
+#[test]
+fn lettering_gets_smaller_whole_in_a_low_window() {
+    let template = builtin::templates()
+        .iter()
+        .find(|t| t.id.as_str() == "gallery-night-shift")
+        .unwrap();
+    let at = |rows| {
+        let values = values(template);
+        let screen = Screen {
+            template,
+            columns: 182,
+            rows,
+            cell_width: 8.4,
+            theme_art: &builtin::default_theme().art,
+            own_art: &[],
+            values: &values,
+            time_ms: 0,
+        };
+        let none = CommandValues::new();
+        let (canvas, shown) = compose_counted(&screen, &values, &none, &none, 24);
+        let row = |cells: &Vec<Cell>| cells.iter().map(|c| c.ch).collect::<String>();
+        let lines: Vec<String> = canvas.rows().iter().map(row).collect();
+        (lines, shown)
+    };
+    let (low, shown) = at(41);
+    assert_eq!(shown, template.large.as_ref().unwrap().pieces.len());
+    assert!(low[0].starts_with("╔╗"), "the top of NIGHT: {}", low[0]);
+    let foot = low.iter().any(|line| line.starts_with("╚═════╝"));
+    assert!(foot, "the foot of SHIFT");
+    // The frames beside it are cropped as before, and keep their width.
+    let frames = |lines: &[String]| {
+        lines[0]
+            .chars()
+            .skip_while(|c| *c != '┌')
+            .collect::<String>()
+    };
+    assert_eq!(frames(&low), frames(&at(56).0));
 }

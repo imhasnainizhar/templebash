@@ -23,21 +23,28 @@ fn is_gap(placed: &[Placed], row: u16) -> bool {
 }
 
 /// Makes the pictures of `pieces` lower in `placed`, until it ends at the row `most` or none can
-/// get lower. Where `layout` never crops a picture, one that got lower is narrower too, in
-/// proportion.
-pub fn lower(placed: &mut [Placed], most: u16, layout: &Layout, pieces: &[Piece]) {
+/// get lower. Where `layout` never crops a picture, or the picture is `lettering`, one that got
+/// lower is narrower too, in proportion.
+pub fn lower(
+    placed: &mut [Placed],
+    most: u16,
+    layout: &Layout,
+    pieces: &[Piece],
+    lettering: impl Fn(&Placed) -> bool,
+) {
     let picture = |at: &Placed| {
         let piece = pieces.iter().find(|p| p.id == at.piece);
         let art = piece.filter(|p| matches!(p.kind, PieceKind::Art { .. }));
         art.map(|p| &p.kind)
     };
-    let whole = layout.wide_art == WideArt::Whole;
+    let never = layout.wide_art == WideArt::Whole;
+    let whole = |at: &Placed| never || lettering(at);
     let spare = placed.iter().map(|at| {
         picture(at).map_or(0, |kind| {
             let part = kind.inner(at.rect.size);
             let mut least = ArtSize::MIN_ROWS;
             // Made smaller in proportion, it keeps the columns of the smallest picture too.
-            if whole {
+            if whole(at) {
                 let narrow = u32::from(ArtSize::MIN_COLUMNS) * u32::from(part.rows);
                 let narrow = narrow.div_ceil(u32::from(part.cols.max(1)));
                 least = least.max(u16::try_from(narrow).unwrap_or(u16::MAX));
@@ -48,11 +55,9 @@ pub fn lower(placed: &mut [Placed], most: u16, layout: &Layout, pieces: &[Piece]
     let spare = spare.collect();
     let full: Vec<GridSize> = placed.iter().map(|p| p.rect.size).collect();
     take_rows(placed, most, spare);
-    if !whole {
-        return;
-    }
     for (at, full) in placed.iter_mut().zip(full) {
-        let Some(kind) = picture(at).filter(|_| at.rect.size.rows < full.rows) else {
+        let narrows = at.rect.size.rows < full.rows && whole(at);
+        let Some(kind) = picture(at).filter(|_| narrows) else {
             continue;
         };
         let (was, now) = (kind.inner(full), kind.inner(at.rect.size));

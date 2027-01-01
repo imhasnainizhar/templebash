@@ -362,3 +362,21 @@ fn the_whole_of_a_cropped_picture_lines_up_when_it_is_drawn_lower() {
     let whole = whole.expect("the whole picture");
     assert!(whole.top() < piece.top() - 1.0, "{whole:?} round {piece:?}");
 }
+
+/// BH-start-55. Bug: on a canvas too tall for its window, the outline of lettering is wider than
+/// the lettering that is drawn in it, which got smaller in proportion.
+#[test]
+fn lettering_on_a_canvas_too_tall_is_outlined_as_drawn() {
+    let mut lettering = picture("first", 0);
+    if let PieceKind::Art { source, .. } = &mut lettering.kind {
+        *source = ArtSource::Piece(ArtId::new("headline-night-shift"));
+    }
+    let mut window = Window::new(vec![lettering, picture("second", 31)]);
+    window.click("Large (200)");
+    let first = window.node("Art on the canvas").expect("the lettering").0;
+    let second = window.node("Art 2 on the canvas").expect("the picture").0;
+    assert!(
+        first.width() < second.width() - 10.0,
+        "{first:?} {second:?}"
+    );
+}

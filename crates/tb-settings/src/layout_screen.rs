@@ -352,6 +352,14 @@ fn place(template: &Template, settings: &Settings, columns: u16, sizes: &mut Siz
     })
 }
 
+/// The piece shows a picture that is words, which gets smaller in place of cropped.
+pub(crate) fn is_lettering(settings: &Settings, piece: &Piece) -> bool {
+    let PieceKind::Art { source, .. } = &piece.kind else {
+        return false;
+    };
+    art_of(settings, source).is_some_and(|picture| art::is_lettering(&picture.id))
+}
+
 /// Where each visible piece is drawn by [`compose`].
 pub fn placements(template: &Template, settings: &Settings, columns: u16) -> Vec<Placed> {
     place(template, settings, columns, &mut Sizes::new())
@@ -365,7 +373,10 @@ pub fn drawn_placements(template: &Template, settings: &Settings, columns: u16) 
     if let Some(rows) = window_rows(columns).filter(|_| large) {
         let arranged = template.at(SizeClass::Large);
         let most = rows.saturating_sub(2);
-        layout::lower(&mut placed, most, arranged.layout, arranged.pieces);
+        layout::lower(&mut placed, most, arranged.layout, arranged.pieces, |at| {
+            let piece = arranged.pieces.iter().find(|p| p.id == at.piece);
+            piece.is_some_and(|p| is_lettering(settings, p))
+        });
     }
     placed
 }

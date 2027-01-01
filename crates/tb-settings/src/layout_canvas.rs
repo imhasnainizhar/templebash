@@ -427,7 +427,8 @@ pub fn show(
                     f32::from(inset.rows) * cell.y,
                 );
             let drawn = piece.kind.inner(each.rect.size);
-            let never = shown.layout.wide_art == WideArt::Whole;
+            let never =
+                shown.layout.wide_art == WideArt::Whole || screen::is_lettering(settings, piece);
             whole_picture(ui, &painter, settings, piece, drawn, never, kept, cell, ink);
         }
         let mut handles = Vec::new();

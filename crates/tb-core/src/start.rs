@@ -576,9 +576,14 @@ fn draw(
             .find(|p| &p.id == id)
             .map(|p| &p.kind)
     };
+    let lettering = |id: &PieceId| {
+        let base = bases.get(id);
+        base.is_some_and(|base| art::is_lettering(&base.art.id))
+    };
     if lowers {
         let most = screen.rows.saturating_sub(2);
-        layout::lower(&mut placed, most, arranged.layout, arranged.pieces);
+        let words = |at: &Placed| lettering(&at.piece);
+        layout::lower(&mut placed, most, arranged.layout, arranged.pieces, words);
     }
     let mut shown = Vec::new();
     for (Placed { piece, rect }, full) in placed.iter().zip(full) {
@@ -598,7 +603,8 @@ fn draw(
                 (base.size, base.crop)
             };
             let mut size = size;
-            if lower && arranged.layout.wide_art == WideArt::Whole {
+            let never = arranged.layout.wide_art == WideArt::Whole;
+            if lower && (never || lettering(piece)) {
                 (size, crop) = smaller(size, crop, kind.inner(full), kind.inner(rect.size));
             } else if lower {
                 let rows = kind.inner(rect.size).rows;
