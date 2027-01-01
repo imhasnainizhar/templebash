@@ -137,17 +137,38 @@ pub fn preview_commands(ctx: &egui::Context, allowed: &BTreeSet<String>) {
     ctx.data_mut(|d| d.insert_temp(allowed_commands(), Arc::new(values)));
 }
 
-/// [`compose_at`] for the frame that moving art shows now.
+/// [`compose_at`] for the frame that moving art shows now, with no art giving way.
 pub fn compose_now(
     ui: &egui::Ui,
     template: &Template,
     settings: &Settings,
     columns: u16,
 ) -> Canvas {
+    compose_in(ui, template, settings, columns, u16::MAX)
+}
+
+/// [`compose_now`] for a canvas, in the rows of the window it stands for.
+pub fn compose_canvas(
+    ui: &egui::Ui,
+    template: &Template,
+    settings: &Settings,
+    columns: u16,
+) -> Canvas {
+    let rows = window_rows(columns).unwrap_or(u16::MAX);
+    compose_in(ui, template, settings, columns, rows)
+}
+
+fn compose_in(
+    ui: &egui::Ui,
+    template: &Template,
+    settings: &Settings,
+    columns: u16,
+    rows: u16,
+) -> Canvas {
     let theme_art = &themes::current(settings).art;
     let pace = start::pace(template, theme_art, &settings.own_art);
     let time = moment(ui, pace);
-    compose_at(template, settings, columns, u16::MAX, time, &previewed(ui))
+    compose_at(template, settings, columns, rows, time, &previewed(ui))
 }
 
 /// What the allowed commands say in the previews of this frame.
@@ -160,20 +181,6 @@ fn previewed(ui: &egui::Ui) -> Arc<CommandValues> {
 /// pictures get lower to fit (BH-start-55).
 pub fn window_rows(columns: u16) -> Option<u16> {
     (SizeClass::of(columns) == SizeClass::Large).then_some(LARGE_ROWS)
-}
-
-/// [`compose_now`] for a canvas, in the rows of the window it stands for.
-pub fn compose_canvas(
-    ui: &egui::Ui,
-    template: &Template,
-    settings: &Settings,
-    columns: u16,
-) -> Canvas {
-    let theme_art = &themes::current(settings).art;
-    let pace = start::pace(template, theme_art, &settings.own_art);
-    let rows = window_rows(columns).unwrap_or(u16::MAX);
-    let time = moment(ui, pace);
-    compose_at(template, settings, columns, rows, time, &previewed(ui))
 }
 
 /// What the canvas of the large size shows of `template`, with moving art at its first frame and no
