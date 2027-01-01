@@ -483,6 +483,7 @@ impl SettingsUi {
             }
             if response.clicked() && !current {
                 self.section = section;
+                self.picker.finish();
                 self.commands.asked = false;
                 self.capture = None;
                 self.message = None;

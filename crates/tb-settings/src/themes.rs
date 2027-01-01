@@ -29,7 +29,7 @@ fn is_own(settings: &Settings, theme: &Theme) -> bool {
     settings.own_themes.iter().any(|t| t.id == theme.id)
 }
 
-fn slot_color(colors: &ThemeColors, slot: ColorSlot) -> Rgb {
+pub fn slot_color(colors: &ThemeColors, slot: ColorSlot) -> Rgb {
     match slot {
         ColorSlot::Background => colors.background,
         ColorSlot::Text => colors.text,
@@ -376,13 +376,8 @@ pub fn color_row(
                 FontId::proportional(12.0),
                 kit::TEXT,
             );
-        let colors = &theme.colors;
-        if let Some(picked) = color_picker::swatch(ui, &mut page.picker, &name, now, colors) {
-            change(if picked.same_drag {
-                ThemeEdit::DragColor(slot, picked.rgb)
-            } else {
-                ThemeEdit::Color(slot, picked.rgb)
-            });
+        if let Some(edit) = color_picker::swatch(ui, &mut page.picker, slot, &name, theme) {
+            change(edit);
         }
         let field = format!("{name} hex value");
         if let Some(text) = page.typing.field(ui, &field, &now.to_string(), 68.0)

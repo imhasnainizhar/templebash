@@ -8,9 +8,13 @@ use egui::{
     Response, Role, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, pos2, vec2,
     widgets::text_edit::TextEditState,
 };
+use tb_core::builtin;
+use tb_core::change::{ColorSlot, ThemeEdit};
 use tb_core::color::Rgb;
-use tb_core::theme::ThemeColors;
+use tb_core::id::ThemeId;
+use tb_core::theme::{Theme, ThemeColors};
 
+use crate::themes::slot_color;
 use crate::{kit, scrollbar};
 
 /// The most colours kept as used last.
@@ -26,13 +30,6 @@ const HUE_WIDTH: f32 = 18.0;
 /// The side of a small swatch.
 const CHIP: f32 = 16.0;
 
-/// A colour that was picked. `same_drag` is set for each after the first of one drag.
-#[derive(Debug, Clone, Copy)]
-pub struct Picked {
-    pub rgb: Rgb,
-    pub same_drag: bool,
-}
-
 #[derive(Debug, Default)]
 pub struct State {
     open: Option<Open>,
@@ -44,26 +41,53 @@ pub struct State {
 struct Open {
     /// The swatch it belongs to.
     of: Id,
-    /// Where that swatch was when it opened. The picker stays there while the page below moves.
+    /// Where that swatch was when it opened, from the corner of the window. The picker stays
+    /// there while the page below moves.
     anchor: Rect,
-    old: Rgb,
-    /// The colour as it is now.
+    /// The theme it was opened on, and that colour of it.
+    theme: ThemeId,
+    slot: ColorSlot,
+    /// The colours to go back to: as they were at the opening, or after the last change that
+    /// was not the picker's.
+    before: ThemeColors,
+    /// The colours in the last frame.
+    seen: ThemeColors,
+    /// The colour of the slot as it is now.
     last: Rgb,
-    /// The colour the settings had in the last frame.
-    seen: Rgb,
     hsv: Hsv,
     typed: Option<Typed>,
+    /// A change was asked for and has not shown yet.
+    asked: bool,
+    /// The picker has changed something since `before`.
+    picked: bool,
     /// The drag that is going on has picked a colour.
     dragged: bool,
+    /// The last pick was an arrow key's.
+    arrows: bool,
     height: f32,
     drawn: bool,
 }
 
-/// What is in the hex field in place of the colour, and the colour from before it was typed.
+/// What is in the hex field in place of the colour.
 #[derive(Debug, Clone)]
 struct Typed {
     text: String,
-    before: Rgb,
+    /// The colours from before the typing.
+    before: ThemeColors,
+    /// This typing has picked a colour.
+    picked: bool,
+}
+
+/// What a colour was picked with, which says the undo step it belongs to.
+#[derive(Debug, Clone, Copy)]
+enum By {
+    Drag,
+    Arrows,
+    Swatch,
+    /// `again` once this typing has picked a colour.
+    Typing {
+        again: bool,
+    },
 }
 
 /// Hue, saturation and brightness, each from 0 to 1. A colour alone does not say the hue of a
@@ -107,38 +131,112 @@ impl Hsv {
     }
 }
 
+fn is_built_in(id: &ThemeId) -> bool {
+    builtin::themes().iter().any(|t| &t.id == id)
+}
+
 impl Open {
-    fn new(of: Id, anchor: Rect, now: Rgb) -> Self {
+    fn new(of: Id, anchor: Rect, slot: ColorSlot, theme: &Theme) -> Self {
+        let now = slot_color(&theme.colors, slot);
         Self {
             of,
             anchor,
-            old: now,
+            theme: theme.id.clone(),
+            slot,
+            before: theme.colors,
+            seen: theme.colors,
             last: now,
-            seen: now,
             hsv: Hsv::of(now),
             typed: None,
+            asked: false,
+            picked: false,
             dragged: false,
+            arrows: false,
             height: 0.0,
             drawn: true,
         }
     }
 
-    /// A colour from the field or a swatch.
-    fn set(&mut self, rgb: Rgb, out: &mut Option<Picked>) {
-        self.hsv.follow(rgb);
-        self.pick(rgb, false, out);
+    /// Takes in the theme as it is in this frame. False when another theme has come into use.
+    fn sync(&mut self, theme: &Theme) -> bool {
+        let now = slot_color(&theme.colors, self.slot);
+        let ours = self.asked && now == self.last;
+        if theme.id != self.theme {
+            // A built-in that the picker changed becomes a copy of itself.
+            if !(ours && is_built_in(&self.theme) && !is_built_in(&theme.id)) {
+                return false;
+            }
+            self.theme = theme.id.clone();
+        }
+        if theme.colors != self.seen {
+            if !ours {
+                self.before = theme.colors;
+                self.last = now;
+                self.hsv.follow(now);
+                self.typed = None;
+                self.picked = false;
+                self.dragged = false;
+                self.arrows = false;
+            }
+            self.seen = theme.colors;
+            self.asked = false;
+        }
+        true
     }
 
-    fn pick(&mut self, rgb: Rgb, from_pointer: bool, out: &mut Option<Picked>) {
+    /// The slot as it was before.
+    fn old(&self) -> Rgb {
+        slot_color(&self.before, self.slot)
+    }
+
+    /// A colour from the field or a swatch.
+    fn set(&mut self, rgb: Rgb, by: By, out: &mut Option<ThemeEdit>) {
+        self.hsv.follow(rgb);
+        self.pick(rgb, by, out);
+    }
+
+    fn pick(&mut self, rgb: Rgb, by: By, out: &mut Option<ThemeEdit>) {
         if rgb == self.last {
             return;
         }
         self.last = rgb;
-        *out = Some(Picked {
-            rgb,
-            same_drag: from_pointer && self.dragged,
-        });
-        self.dragged |= from_pointer;
+        self.asked = true;
+        self.picked = true;
+        let slot = self.slot;
+        let edit = match by {
+            By::Drag if self.dragged => ThemeEdit::DragColor(slot, rgb),
+            By::Typing { again: true } => ThemeEdit::DragColor(slot, rgb),
+            // Arrows close in time are one step, as a held key asks for many.
+            By::Arrows if self.arrows => ThemeEdit::Color(slot, rgb),
+            _ => ThemeEdit::PickColor(slot, rgb),
+        };
+        self.dragged = matches!(by, By::Drag);
+        self.arrows = matches!(by, By::Arrows);
+        *out = Some(edit);
+    }
+
+    /// Every colour of the theme as it was in `colors`, where the slot or one worked out from it
+    /// differs now.
+    fn go_back(
+        &mut self,
+        colors: ThemeColors,
+        now: &ThemeColors,
+        joins: bool,
+    ) -> Option<ThemeEdit> {
+        let rgb = slot_color(&colors, self.slot);
+        if rgb == self.last && *now == colors {
+            return None;
+        }
+        self.last = rgb;
+        self.hsv.follow(rgb);
+        self.asked = true;
+        self.dragged = false;
+        self.arrows = false;
+        Some(ThemeEdit::Colors {
+            slot: self.slot,
+            colors,
+            joins,
+        })
     }
 }
 
@@ -148,7 +246,7 @@ impl State {
         let Some(open) = self.open.take() else {
             return;
         };
-        if open.last != open.old {
+        if open.picked && open.last != open.old() {
             let mut used = USED.lock().unwrap_or_else(PoisonError::into_inner);
             used.retain(|c| *c != open.last);
             used.insert(0, open.last);
@@ -165,14 +263,15 @@ impl State {
     }
 }
 
-/// A swatch of the colour `now` that opens the picker. What was picked in this frame.
+/// A swatch of one colour of `theme` that opens the picker. What is to change in this frame.
 pub fn swatch(
     ui: &mut Ui,
     state: &mut State,
+    slot: ColorSlot,
     name: &str,
-    now: Rgb,
-    theme: &ThemeColors,
-) -> Option<Picked> {
+    theme: &Theme,
+) -> Option<ThemeEdit> {
+    let now = slot_color(&theme.colors, slot);
     let (rect, _) = ui.allocate_exact_size(vec2(32.0, 24.0), Sense::hover());
     // An id of its own: the page above may grow while the picker is open.
     let swatch = ui.interact(rect, Id::unique(("colour swatch", name)), Sense::click());
@@ -181,6 +280,7 @@ pub fn swatch(
     });
     paint_swatch(ui, rect, now);
     kit::ring(ui, &swatch);
+    let window = state.window.unwrap_or_else(|| ui.ctx().content_rect());
     let popup_id = Popup::default_response_id(&swatch);
     if swatch.clicked() {
         let again = state.open.as_ref().is_some_and(|o| o.of == swatch.id);
@@ -188,7 +288,8 @@ pub fn swatch(
         if again {
             Popup::close_id(ui.ctx(), popup_id);
         } else {
-            state.open = Some(Open::new(swatch.id, swatch.rect, now));
+            let anchor = swatch.rect.translate(-window.min.to_vec2());
+            state.open = Some(Open::new(swatch.id, anchor, slot, theme));
             Popup::open_id(ui.ctx(), popup_id);
         }
     }
@@ -196,19 +297,19 @@ pub fn swatch(
     // A popup that is not shown closes by itself.
     let mut open = state.open.take_if(|o| o.of == swatch.id);
     let open_now = open.as_mut()?;
-    if now != open_now.seen {
-        open_now.seen = now;
-        open_now.last = now;
-        open_now.hsv.follow(now);
+    if !open_now.sync(theme) {
+        state.open = open;
+        state.finish();
+        Popup::close_id(ui.ctx(), popup_id);
+        return None;
     }
     open_now.drawn = true;
 
-    let window = state.window.unwrap_or_else(|| ui.ctx().content_rect());
     let width = WIDTH.min(window.width() - 2.0 * EDGE);
     let height = window.height() - 2.0 * EDGE;
     let at = place(
         window,
-        open_now.anchor,
+        open_now.anchor.translate(window.min.to_vec2()),
         vec2(width, open_now.height.min(height)),
     );
 
@@ -234,7 +335,7 @@ pub fn swatch(
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         let square = (height - 176.0).clamp(64.0, 128.0);
-                        contents(ui, open_now, name, theme, square, &mut out);
+                        contents(ui, open_now, name, &theme.colors, square, &mut out);
                     });
             });
             escaped = ui.input(|i| i.key_pressed(Key::Escape));
@@ -245,10 +346,11 @@ pub fn swatch(
 
     if escaped {
         swatch.request_focus();
-        return (open_now.last != open_now.old).then_some(Picked {
-            rgb: open_now.old,
-            same_drag: false,
-        });
+        return if open_now.picked {
+            open_now.go_back(open_now.before, &theme.colors, false)
+        } else {
+            None
+        };
     }
     state.open = open;
     if !Popup::is_id_open(ui.ctx(), popup_id) {
@@ -279,8 +381,12 @@ fn contents(
     name: &str,
     theme: &ThemeColors,
     height: f32,
-    out: &mut Option<Picked>,
+    out: &mut Option<ThemeEdit>,
 ) {
+    // A new press starts a new drag, and a new undo step with it.
+    if ui.input(|i| i.pointer.primary_pressed()) {
+        open.dragged = false;
+    }
     let held = ui
         .horizontal(|ui| {
             let width = (ui.available_width() - HUE_WIDTH - 10.0).max(40.0);
@@ -296,17 +402,19 @@ fn contents(
 
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let label = format!("Back to the old colour {}", open.old);
-        if chip(ui, open.of.with("old"), vec2(34.0, 24.0), open.old, &label).clicked() {
+        let old = open.old();
+        let label = format!("Back to the old colour {old}");
+        if chip(ui, open.of.with("old"), vec2(34.0, 24.0), old, &label).clicked() && open.picked {
             open.typed = None;
-            open.set(open.old, out);
+            *out = open.go_back(open.before, theme, false);
+            open.picked = false;
         }
         let (rect, new) = ui.allocate_exact_size(vec2(34.0, 24.0), Sense::hover());
         let label = format!("New colour {}", open.last);
         new.widget_info(|| WidgetInfo::labeled(Role::Image, true, &label));
         paint_swatch(ui, rect, open.last);
         ui.add_space(10.0);
-        hex(ui, open, name, out);
+        hex(ui, open, name, theme, out);
     });
     if open
         .typed
@@ -343,7 +451,7 @@ fn chips(
     title: &str,
     each: &str,
     colors: &[Rgb],
-    out: &mut Option<Picked>,
+    out: &mut Option<ThemeEdit>,
 ) {
     kit::hint(ui, title);
     if colors.is_empty() {
@@ -360,7 +468,7 @@ fn chips(
                 let id = open.of.with((each, i));
                 if chip(ui, id, Vec2::splat(CHIP), *color, &label).clicked() {
                     open.typed = None;
-                    open.set(*color, out);
+                    open.set(*color, By::Swatch, out);
                 }
             }
         });
@@ -387,7 +495,13 @@ fn paint_swatch(ui: &Ui, rect: Rect, color: Rgb) {
 }
 
 /// Saturation across and brightness up. True while the pointer holds it.
-fn square(ui: &mut Ui, open: &mut Open, name: &str, size: Vec2, out: &mut Option<Picked>) -> bool {
+fn square(
+    ui: &mut Ui,
+    open: &mut Open,
+    name: &str,
+    size: Vec2,
+    out: &mut Option<ThemeEdit>,
+) -> bool {
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let response = ui.interact(rect, open.of.with("square"), Sense::click_and_drag());
     let label = format!("{name}: saturation and brightness");
@@ -396,14 +510,14 @@ fn square(ui: &mut Ui, open: &mut Open, name: &str, size: Vec2, out: &mut Option
         open.typed = None;
         open.hsv.s = ((at.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
         open.hsv.v = ((rect.bottom() - at.y) / rect.height()).clamp(0.0, 1.0);
-        open.pick(open.hsv.rgb(), true, out);
+        open.pick(open.hsv.rgb(), By::Drag, out);
     }
     let go = arrows(ui, &response) / 100.0;
     if go != Vec2::ZERO {
         open.typed = None;
         open.hsv.s = (open.hsv.s + go.x).clamp(0.0, 1.0);
         open.hsv.v = (open.hsv.v - go.y).clamp(0.0, 1.0);
-        open.pick(open.hsv.rgb(), false, out);
+        open.pick(open.hsv.rgb(), By::Arrows, out);
     }
     let Hsv { h, s, v } = open.hsv;
     ui.ctx().accesskit_node_builder(response.id, |node| {
@@ -450,19 +564,25 @@ fn square(ui: &mut Ui, open: &mut Open, name: &str, size: Vec2, out: &mut Option
 }
 
 /// The hues from top to bottom. True while the pointer holds it.
-fn strip(ui: &mut Ui, open: &mut Open, name: &str, height: f32, out: &mut Option<Picked>) -> bool {
+fn strip(
+    ui: &mut Ui,
+    open: &mut Open,
+    name: &str,
+    height: f32,
+    out: &mut Option<ThemeEdit>,
+) -> bool {
     let (rect, _) = ui.allocate_exact_size(vec2(HUE_WIDTH, height), Sense::hover());
     let response = ui.interact(rect, open.of.with("hue"), Sense::click_and_drag());
     if let Some(at) = pointer(&response) {
         open.typed = None;
         open.hsv.h = ((at.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
-        open.pick(open.hsv.rgb(), true, out);
+        open.pick(open.hsv.rgb(), By::Drag, out);
     }
     let go = arrows(ui, &response);
     if go != Vec2::ZERO {
         open.typed = None;
         open.hsv.h = (open.hsv.h + (go.x + go.y) / 360.0).clamp(0.0, 1.0);
-        open.pick(open.hsv.rgb(), false, out);
+        open.pick(open.hsv.rgb(), By::Arrows, out);
     }
     let degrees = f64::from((open.hsv.h * 360.0).round());
     let label = format!("{name}: hue");
@@ -553,9 +673,9 @@ fn parse(text: &str) -> Option<Rgb> {
     text.parse().ok()
 }
 
-/// The hex value. A whole colour applies as it is typed; anything else leaves the colour as it
-/// was before the typing.
-fn hex(ui: &mut Ui, open: &mut Open, name: &str, out: &mut Option<Picked>) {
+/// The hex value. A whole colour applies as it is typed; anything else leaves the colours as
+/// they were before the typing.
+fn hex(ui: &mut Ui, open: &mut Open, name: &str, theme: &ThemeColors, out: &mut Option<ThemeEdit>) {
     let id = open.of.with("hex");
     let mut text = match &open.typed {
         Some(typed) => typed.text.clone(),
@@ -577,9 +697,20 @@ fn hex(ui: &mut Ui, open: &mut Open, name: &str, out: &mut Option<Picked>) {
     let label = format!("{name} colour as hex");
     response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, &label));
     if response.changed() {
-        let before = open.typed.as_ref().map_or(open.last, |t| t.before);
-        open.set(parse(&text).unwrap_or(before), out);
-        open.typed = Some(Typed { text, before });
+        let mut typed = open.typed.take().unwrap_or(Typed {
+            text: String::new(),
+            before: *theme,
+            picked: false,
+        });
+        if let Some(rgb) = parse(&text) {
+            let again = typed.picked;
+            open.set(rgb, By::Typing { again }, out);
+            typed.picked |= out.is_some();
+        } else if typed.picked {
+            *out = open.go_back(typed.before, theme, true);
+        }
+        typed.text = text;
+        open.typed = Some(typed);
     }
     let wrong = open
         .typed
