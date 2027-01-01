@@ -17,7 +17,8 @@ use crate::layout_canvas::{self, name};
 use crate::{Request, SettingsUi, kit, layout_art, layout_box, layout_screen as screen, window};
 
 /// The sizes of a template, each edited by itself (BR-start-13).
-const SIZES: [(SizeClass, &str); 3] = [
+pub(crate) const SIZES: [(SizeClass, &str); 4] = [
+    (SizeClass::Large, "Large"),
     (SizeClass::Wide, "Wide"),
     (SizeClass::Medium, "Medium"),
     (SizeClass::Small, "Small"),
@@ -27,8 +28,8 @@ const SIZES: [(SizeClass, &str); 3] = [
 #[derive(Debug, Default)]
 pub struct State {
     selected: Option<PieceId>,
-    /// Which of [`SIZES`].
-    size: usize,
+    /// The size that was chosen. The wide one until then.
+    size: Option<SizeClass>,
     pub(crate) drag: Option<layout_canvas::Drag>,
     /// The canvas crops the picked picture.
     cropping: bool,
@@ -39,7 +40,7 @@ pub struct State {
 impl State {
     /// The size that is edited.
     pub(crate) fn size(&self) -> SizeClass {
-        SIZES[self.size].0
+        self.size.unwrap_or(SizeClass::Wide)
     }
 }
 
@@ -202,23 +203,28 @@ fn top(
         }
         ui.horizontal_wrapped(|ui| {
             ui.label("Size");
-            for (i, (size, label)) in SIZES.iter().enumerate() {
+            for (size, label) in SIZES {
                 let label = format!("{label} ({})", size.design_columns());
-                if kit::choice(ui, page.layout.size == i, &label).clicked() {
-                    page.layout.size = i;
+                if kit::choice(ui, page.layout.size() == size, &label).clicked() {
+                    page.layout.size = Some(size);
                     page.layout.drag = None;
                 }
             }
         });
         let size = page.layout.size();
         if size == SizeClass::Wide {
-            kit::hint(ui, "Medium and Small follow this size until you edit them.");
+            kit::hint(ui, "Large, Medium and Small follow this size until you edit them.");
             return;
         }
         ui.horizontal_wrapped(|ui| {
             if template.at(size).automatic {
                 ui.strong("Automatic");
-                ui.label(egui::RichText::new("follows the Wide size").color(kit::DIM));
+                let follows = if size == SizeClass::Large {
+                    "follows the Wide size, with larger pictures"
+                } else {
+                    "follows the Wide size"
+                };
+                ui.label(egui::RichText::new(follows).color(kit::DIM));
             } else {
                 ui.strong("Edited");
                 if kit::button_if(ui, true, "Reset this size").clicked() {
