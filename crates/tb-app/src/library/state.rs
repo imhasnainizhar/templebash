@@ -3,6 +3,7 @@
 use std::fmt;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use tb_core::input::{Key, Modifiers};
 use tb_plugins::{
@@ -265,6 +266,9 @@ pub(super) struct Busy {
     change: Option<String>,
     /// A change's, until the runner takes it along.
     permit: Option<Permit>,
+    since: Instant,
+    /// How long it has run, as last counted.
+    seconds: u64,
 }
 
 impl Busy {
@@ -275,6 +279,22 @@ impl Busy {
             done: done.into(),
             change: None,
             permit: None,
+            since: Instant::now(),
+            seconds: 0,
+        }
+    }
+
+    /// True when another whole second has passed.
+    pub fn count(&mut self, now: Instant) -> bool {
+        let seconds = now.saturating_duration_since(self.since).as_secs();
+        std::mem::replace(&mut self.seconds, seconds) != seconds
+    }
+
+    /// The label, with the seconds once there is one to tell.
+    pub fn line(&self) -> String {
+        match self.seconds {
+            0 => self.label.clone(),
+            n => format!("{} {n} s", self.label),
         }
     }
 
@@ -734,6 +754,8 @@ impl Library {
             done,
             change: Some(change),
             permit: Some(permit),
+            since: Instant::now(),
+            seconds: 0,
         });
         self.note = None;
         self.jobs.push(job);

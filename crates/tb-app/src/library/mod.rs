@@ -28,6 +28,8 @@ mod targets;
 #[cfg(test)]
 mod tests;
 mod view;
+#[cfg(test)]
+mod wait_tests;
 
 use jobs::CANCELLED;
 pub use jobs::{Changes, Runner, Tools};
@@ -257,6 +259,11 @@ impl Library {
         std::mem::take(&mut self.jobs)
     }
 
+    /// Something runs: a change, or a check.
+    pub fn busy(&self) -> bool {
+        self.busy.is_some()
+    }
+
     /// The change that is running, in words: closing the window now would cut it off.
     pub fn running(&self) -> Option<String> {
         self.busy.as_ref()?.change()
@@ -277,6 +284,11 @@ impl Library {
         for tool in asked.map(|s| s.tool).collect::<Vec<_>>() {
             self.list(tool);
         }
+    }
+
+    /// Counts the seconds of what runs. True when the screen must be drawn again.
+    pub fn count_seconds(&mut self, now: std::time::Instant) -> bool {
+        self.busy.as_mut().is_some_and(|busy| busy.count(now))
     }
 
     /// One line about something done for the screen, until the next key or click.
