@@ -52,6 +52,10 @@ A picture too wide for the window gets smaller first, and is then cropped around
 
 The built-in templates stand at the left edge of the window. In **Layout**, **In a wide window** puts a start screen at the left, in the middle, or spreads it out.
 
+With **Fill the window**, pictures grow in a wide window until they reach its edge or the next piece. Text boxes stay where you put them. **Pictures too tall** decides, for each size, what happens when a picture would get too tall: **Crop to fill** cuts it and still reaches the edge, **Never crop** stops it there.
+
+To set how far one picture grows, select it and pick **Up to a width** under **In a wide window**, then set **Widest**. Its own width keeps it at that size. With **Automatic**, detailed pictures grow and simple ones, such as the planet, keep their size.
+
 To crop a picture, select it in **Layout** and turn on **Crop the picture**. Drag an edge or corner to cut it, or drag the picture to choose the part that shows. **Show the whole picture** brings it all back.
 
 To resize a picture, select it and drag an edge or corner; a corner keeps the proportions unless Shift is held. **Width** and **Height** do the same, and **Original size** goes back.
