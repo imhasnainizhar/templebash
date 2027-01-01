@@ -1,6 +1,8 @@
+import { GitHubLink } from '../components/github-link.tsx';
 import { Logo } from '../components/logo.tsx';
 import { Stills } from '../components/stills.tsx';
-import { GUIDE_URL, RELEASES_URL, SOURCE_URL } from '../lib/links.ts';
+import { getStars } from '../lib/github.ts';
+import { GUIDE_URL, RELEASES_URL } from '../lib/links.ts';
 
 const INSTALL = [
   { os: 'Linux', files: '.deb .tar.gz .AppImage', label: 'Download for Linux: deb, tar.gz or AppImage' },
@@ -10,7 +12,10 @@ const INSTALL = [
 
 const AGENTS = ['Claude Code', 'Codex', 'Gemini CLI', 'Antigravity', 'Copilot CLI', 'Grok', 'Devin', 'Cursor'];
 
-export default function Page() {
+export const revalidate = 3600;
+
+export default async function Page() {
+  const stars = await getStars();
   return (
     <div className="tb">
       <header className="bar">
@@ -22,9 +27,7 @@ export default function Page() {
           <a className="tab" href={GUIDE_URL}>
             Guide
           </a>
-          <a className="tab" href={SOURCE_URL}>
-            Source
-          </a>
+          <GitHubLink stars={stars} />
           <a className="get" href={RELEASES_URL}>
             Download
           </a>
