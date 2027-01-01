@@ -141,6 +141,16 @@ fn crowded(piece: &Piece, others: &[&Piece], columns: u16, design: u16) -> bool 
         })
 }
 
+/// The columns of all the pictures that share rows with `piece`, its own among them.
+fn beside(piece: &Piece, others: &[&Piece]) -> u16 {
+    let level = others.iter().filter(|other| {
+        matches!(other.kind, PieceKind::Art { .. })
+            && other.y < piece.y.saturating_add(piece.height)
+            && piece.y < other.y.saturating_add(other.height)
+    });
+    level.fold(0, |all, other| all.saturating_add(other.width))
+}
+
 /// The `x` that `layout::place` draws at column `col` for art `cols` wide, in a size whose
 /// `design` columns are drawn in `width`. Art is not scaled, and art that is centred in the design
 /// stays centred, so there the scaled column is not always the answer.
@@ -359,10 +369,11 @@ pub fn place_narrowest(
                 // A picture with a size of its own shrinks in proportion, so that the pictures
                 // beside each other stay so.
                 let resizes = matches!(piece.kind, PieceKind::Art { size: Some(_), .. });
-                // Under a maximum width, the columns of a large size's pictures are not those
-                // of its 200 columns: there is nothing to shrink them by.
-                let held =
-                    drawn == SizeClass::Large && arranged.layout.mode == LayoutMode::MaxWidth;
+                // Under a maximum width, the columns of a large size are not those of its
+                // 200 columns: pictures that fit beside each other in them keep their widths.
+                let held = drawn == SizeClass::Large
+                    && arranged.layout.mode == LayoutMode::MaxWidth
+                    && beside(piece, &pieces) <= wide;
                 let offered = if resizes && !held && crowded(piece, &pieces, wide, design) {
                     scale(piece.width)
                 } else {
