@@ -362,7 +362,7 @@ pub(super) fn triptych() -> Template {
         pieces.extend(readings);
         pieces
     };
-    sized(
+    let template = sized(
         "gallery-triptych",
         "Gallery triptych",
         "Three tall pictures side by side, a short caption under each.",
@@ -476,6 +476,96 @@ pub(super) fn triptych() -> Template {
                     accented("", [date(), memory(), uptime()].concat()),
                 ),
             )],
+        )),
+    );
+    let tall = |piece, id, at, size, cut, title: &str, width| {
+        let art = hung(drawn(piece, id, at, size, cut), title, ColorRole::Text);
+        up_to(art, width)
+    };
+    large(
+        template,
+        placed(with(
+            vec![
+                tall(
+                    "art",
+                    "rocket-liftoff-large",
+                    (0, 0),
+                    (124, 38),
+                    crop(35, 0, 28, 0),
+                    "I.  Lift off",
+                    65,
+                ),
+                tall(
+                    "art-2",
+                    "waterfall-large",
+                    (67, 0),
+                    (124, 38),
+                    crop(34, 0, 28, 0),
+                    "II.  Falling water",
+                    66,
+                ),
+                tall(
+                    "art-3",
+                    "mars-windmill",
+                    (135, 0),
+                    (124, 38),
+                    crop(21, 0, 42, 0),
+                    "III.  Red wind",
+                    65,
+                ),
+            ],
+            vec![
+                caption(
+                    "lift",
+                    (0, 41),
+                    65,
+                    &["Every build starts on the ground."],
+                    &[
+                        "Read the command once, count down,",
+                        "then press Enter and watch it go.",
+                    ],
+                ),
+                caption(
+                    "fall",
+                    (67, 41),
+                    66,
+                    &["Long output keeps falling."],
+                    &[
+                        "Send it through less and take your time,",
+                        "or follow a log with tail -f.",
+                    ],
+                ),
+                caption(
+                    "wind",
+                    (135, 41),
+                    65,
+                    &["Two moons, one steady turbine."],
+                    &[
+                        "cd - takes you back to where you were,",
+                        "and Ctrl+R finds what you did there.",
+                    ],
+                ),
+            ],
+            vec![
+                reading(
+                    "today",
+                    (0, 45),
+                    65,
+                    [vec![line("", Field::Greeting)], date()].concat(),
+                ),
+                reading(
+                    "memory",
+                    (67, 45),
+                    66,
+                    [memory(), vec![line("Disk", Field::Disk)]].concat(),
+                ),
+                reading(
+                    "uptime",
+                    (135, 45),
+                    65,
+                    [uptime(), vec![line("Load", Field::Load)]].concat(),
+                ),
+            ],
         )),
     )
 }
