@@ -454,8 +454,8 @@ pub(super) fn night_shift() -> Template {
                 up_to(
                     framed(
                         trimmed(
-                            picture("art-4", "lighthouse-small", (76, 20), (32, 12)),
-                            crop(6, 1, 0, 1),
+                            picture("art-4", "lighthouse-small", (76, 18), (32, 14)),
+                            crop(6, 0, 0, 0),
                         ),
                         "Lighthouse",
                         ColorRole::Dim,

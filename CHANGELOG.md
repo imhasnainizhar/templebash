@@ -16,6 +16,7 @@ Text art fills a wide window.
 
 - Fill the window and Spread out no longer move text boxes apart. They stay where you put them.
 - The built-in templates are adjusted to wide windows: Big temple, Panorama, Magazine, Launch pad and three of the Galleries fill them with their main picture, and New Year's picture grows without being cropped.
+- Neon street shows the theme in its strip where the date ran on to a second line, and the two small frames of Gallery night shift start in the same row.
 
 ### Fixed
 

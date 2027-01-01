@@ -339,7 +339,7 @@ fn neon_street() -> Template {
     };
     let today = |at, width| {
         let lines = vec![
-            line(" Today    ", Field::Date),
+            line(" Theme    ", Field::ThemeName),
             line(" Window   ", Field::TerminalSize),
             line(" Processes", Field::Processes),
         ];
