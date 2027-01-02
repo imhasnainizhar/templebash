@@ -27,7 +27,7 @@ for (const id of new Set([...WIDE_PIECES, ...SMALL_PIECES, ...gallery])) {
 
 copyFileSync(new URL('../packaging/icon/templebash.svg', site), new URL('app/icon.svg', site));
 
-// Every built-in template, drawn by tb-core's own start screen code at its three sizes, in each theme,
+// Every built-in template, drawn by tb-core's own start screen code at its four sizes, in each theme,
 // with sample values. Nothing about a template is written by hand here.
 const DUMP = String.raw`
 use std::collections::HashMap;
@@ -35,7 +35,7 @@ use serde_json::{Map, json};
 use tb_core::builtin;
 use tb_core::color::ColorRole;
 use tb_core::start::{Screen, WIDE_REST, compose, pace};
-use tb_core::template::{Field, Fill, PieceKind};
+use tb_core::template::{Field, Fill, LARGE_COLUMNS, LARGE_ROWS, PieceKind};
 
 fn code(role: ColorRole) -> char {
     use ColorRole::*;
@@ -72,12 +72,19 @@ fn main() {
             .into();
             values.insert(Field::ThemeName, theme.name.clone());
             let mut sizes = Map::new();
-            for (size, columns, rows) in [("wide", 112u16, 35), ("medium", 76, 35), ("small", 44, 40)] {
+            // The large size in the window it is designed for, whose rows say how far pictures grow.
+            // The others with rows to spare, so that nothing gives way.
+            for (size, columns, rows, room) in [
+                ("large", LARGE_COLUMNS, LARGE_ROWS, LARGE_ROWS),
+                ("wide", 112, 35, 200),
+                ("medium", 76, 35, 200),
+                ("small", 44, 40, 200),
+            ] {
                 values.insert(Field::TerminalSize, format!("{columns}\u{d7}{rows}"));
                 let canvas = compose(&Screen {
                     template,
                     columns,
-                    rows: 200,
+                    rows: room,
                     cell_width: 8.4,
                     theme_art: &theme.art,
                     own_art: &[],
@@ -163,7 +170,7 @@ tb-core = { path = ${JSON.stringify(fileURLToPath(new URL('crates/tb-core', repo
   }
 }
 
-// One file per template: its rows once, then which rows make each theme's three sizes.
+// One file per template: its rows once, then which rows make each theme's four sizes.
 const templates = dumpTemplates();
 mkdirSync(new URL('templates/', out), { recursive: true });
 for (const { id, views } of templates) {

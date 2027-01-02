@@ -14,7 +14,7 @@ export function Templates() {
     <Section
       id="templates"
       title="Start-screen templates"
-      line="There are 28, each with a wide, a medium and a small size. Change one by drag and drop, or build your own."
+      line="There are 28, each with a large, a wide, a medium and a small size. Change one by drag and drop, or build your own."
     >
       <TemplateBrowser first="control-room" still={{ wide: still('wide'), small: still('small') }} />
     </Section>
