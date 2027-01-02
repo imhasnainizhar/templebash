@@ -10,6 +10,7 @@ import { PieceCanvas, useJson, useMedia, useNear } from './gallery-canvas.tsx';
 import styles from './templates.module.css';
 
 const SIZES = [
+  { size: 'large', name: 'Large', columns: 200 },
   { size: 'wide', name: 'Wide', columns: 112 },
   { size: 'medium', name: 'Medium', columns: 76 },
   { size: 'small', name: 'Small', columns: 44 },
@@ -19,7 +20,7 @@ type Size = (typeof SIZES)[number]['size'];
 
 type View = { columns: number; rows: number[]; fills: [column: number, row: number, width: number][] };
 
-// public/art/templates: each row once, then which rows make every theme's three sizes.
+// public/art/templates: each row once, then which rows make every theme's four sizes.
 type TemplateFile = {
   table: [line: string, roles: string][];
   views: Record<Theme, Record<Size, View>>;
